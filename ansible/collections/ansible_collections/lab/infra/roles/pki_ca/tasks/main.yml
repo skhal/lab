@@ -15,11 +15,11 @@
 
 - name: Check if certificate exists
   ansible.builtin.stat:
-    path: "{{ openssl_ca_crt_file }}"
-  register: openssl_ca_crt_stat_task
+    path: "{{ pki_ca_crt_file }}"
+  register: pki_ca_crt_stat_task
 
 - name: Generate CA certificate
-  when: not openssl_ca_crt_stat_task.stat.exists
+  when: not pki_ca_crt_stat_task.stat.exists
   block:
     - name: Prepare folders
       block:
@@ -32,7 +32,7 @@
             group: wheel
             mode: u=rwx,g=rx,o=rx
           loop:
-            - "{{ openssl_ca_crt_file | dirname }}"
+            - "{{ pki_ca_crt_file | dirname }}"
           loop_control:
             loop_var: _path
 
@@ -45,24 +45,24 @@
             group: wheel
             mode: u=rwx
           loop:
-            - "{{ openssl_ca_key_file | dirname }}"
+            - "{{ pki_ca_key_file | dirname }}"
           loop_control:
             loop_var: _path
 
         - name: Create CA private key
           become: true
           community.crypto.openssl_privatekey:
-            path: "{{ openssl_ca_key_file }}"
-            passphrase: "{{ openssl_ca_passphrase }}"
+            path: "{{ pki_ca_key_file }}"
+            passphrase: "{{ pki_ca_passphrase }}"
             cipher: auto
 
     - name: Create CA signing request
       become: true # to access private key
       community.crypto.openssl_csr_pipe:
-        privatekey_path: "{{ openssl_ca_key_file }}"
-        privatekey_passphrase: "{{ openssl_ca_passphrase }}"
-        organization_name: "{{ openssl_ca_organization | default(omit) }}"
-        common_name: "{{ openssl_ca_common_name }}"
+        privatekey_path: "{{ pki_ca_key_file }}"
+        privatekey_passphrase: "{{ pki_ca_passphrase }}"
+        organization_name: "{{ pki_ca_organization | default(omit) }}"
+        common_name: "{{ pki_ca_common_name }}"
         use_common_name_for_san: false
         basic_constraints:
           - "CA:TRUE"
@@ -70,14 +70,14 @@
         key_usage:
           - keyCertSign
         key_usage_critical: true
-      register: openssl_ca_csr_task
+      register: pki_ca_csr_task
 
     - name: Sign CA signing request
       become: true
       community.crypto.x509_certificate:
-        path: "{{ openssl_ca_crt_file }}"
-        csr_content: "{{ openssl_ca_csr_task.csr }}"
-        privatekey_path: "{{ openssl_ca_key_file }}"
-        privatekey_passphrase: "{{ openssl_ca_passphrase }}"
+        path: "{{ pki_ca_crt_file }}"
+        csr_content: "{{ pki_ca_csr_task.csr }}"
+        privatekey_path: "{{ pki_ca_key_file }}"
+        privatekey_passphrase: "{{ pki_ca_passphrase }}"
         provider: selfsigned
-      notify: "openssl_ca_rehash_certs"
+      notify: "pki_ca_rehash_certs"

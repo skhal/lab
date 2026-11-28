@@ -5,14 +5,8 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# opessl_ca_common_name is the CA identifier, use FQDN.
-openssl_ca_common_name: ""
-
 # openssl_ca_host is the CA hostname.
 openssl_ca_host: ""
-
-# openssl_ca_organization sets CA organization
-openssl_ca_organization: ""
 
 # openssl_ca_passphrase protects CA private key.
 openssl_ca_passphrase: ""

@@ -1,0 +1,13 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# pki_ca_common_name is the CA identifier, use FQDN.
+pki_ca_common_name: ""
+
+# pki_ca_organization sets CA organization
+pki_ca_organization: ""
+# keep-sorted end

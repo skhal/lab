@@ -16,11 +16,8 @@
 - name: Create Central Authority
   hosts: ssl.lab.net
   tags: create-ca
-  tasks:
-    - name: Generate CA
-      ansible.builtin.include_role:
-        name: openssl_ca
-        tasks_from: generate_ca
+  roles:
+    - role: lab.infra.pki_ca
 
 - name: Distribute CA certificate
   # every node on the cluster except the CA host
