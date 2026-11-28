@@ -16,7 +16,7 @@
 - name: Create folders
   become: true
   ansible.builtin.file:
-    name: "{{ openssl_ca_crt_file | dirname }}"
+    name: "{{ pki_trust_crt_file | dirname }}"
     state: directory
     owner: root
     group: wheel
@@ -24,16 +24,16 @@
 
 - name: Load CA certificate
   ansible.builtin.slurp:
-    src: "{{ openssl_ca_crt_file }}"
-  register: openssl_ca_crt_task
-  delegate_to: "{{ openssl_ca_host }}"
+    src: "{{ pki_trust_crt_file }}"
+  register: pki_trust_crt_task
+  delegate_to: "{{ pki_trust_host }}"
 
 - name: Write CA certificate
   become: true
   ansible.builtin.copy:
-    dest: "{{ openssl_ca_crt_file }}"
-    content: "{{ openssl_ca_crt_task.content | b64decode }}"
+    dest: "{{ pki_trust_crt_file }}"
+    content: "{{ pki_trust_crt_task.content | b64decode }}"
     owner: root
     group: wheel
     mode: u=rw,g=r,o=r
-  notify: openssl_ca_rehash_certs
+  notify: pki_trust_rehash_certs

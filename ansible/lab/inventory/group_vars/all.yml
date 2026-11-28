@@ -43,6 +43,7 @@ pkg_install:
   - neovim
   # keep-sorted end
 pkg_repos_hostname: pkg.lab.net
+pki_trust_host: ssl.lab.net
 ssh_allow_users:
   - "{{ ansible_user }}"
 timezone_name: America/Chicago

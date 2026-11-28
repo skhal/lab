@@ -24,4 +24,4 @@
   hosts: all:!ssl.lab.net
   tags: ca
   roles:
-    - role: openssl_ca
+    - role: pki_trust
