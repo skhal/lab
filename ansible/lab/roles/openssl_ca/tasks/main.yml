@@ -13,5 +13,29 @@
       - py312-cryptography
     state: present
 
-- name: Fetch CA certificate
-  ansible.builtin.include_tasks: "fetch_ca.yml"
+- name: Create folders
+  become: true
+  vars:
+    _crt_dir: "{{ openssl_ca_crt_file | dirname }}"
+  ansible.builtin.file:
+    name: "{{ _crt_dir }}"
+    state: directory
+    owner: root
+    group: wheel
+    mode: u=rwx,g=rx,o=rx
+
+- name: Load CA certificate
+  ansible.builtin.slurp:
+    src: "{{ openssl_ca_crt_file }}"
+  register: openssl_ca_crt_task
+  delegate_to: "{{ openssl_ca_host }}"
+
+- name: Write CA certificate
+  become: true
+  ansible.builtin.copy:
+    dest: "{{ openssl_ca_crt_file }}"
+    content: "{{ openssl_ca_crt_task.content | b64decode }}"
+    owner: root
+    group: wheel
+    mode: u=rw,g=r,o=r
+  notify: openssl_ca_rehash_certs
