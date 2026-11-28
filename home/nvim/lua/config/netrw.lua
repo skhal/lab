@@ -6,3 +6,13 @@
 local netrw = require("netrw")
 
 vim.keymap.set("n", "<localleader>fe", netrw.Open)
+
+-- g:netrw_chgwin is a window number set by :Lexplore. It is global but window
+-- numbers are per tab, so a stale value breaks opening files from netrw in
+-- another tab (E471 in NetrwBrowseChgDir). Reset it when switching tabs.
+vim.api.nvim_create_autocmd("TabLeave", {
+	group = vim.api.nvim_create_augroup("config-netrw", { clear = true }),
+	callback = function()
+		vim.g.netrw_chgwin = -1
+	end,
+})
