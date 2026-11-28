@@ -47,4 +47,4 @@
           source: pkgbuild.lab.net:/usr/local/etc/poudriere/ssl/pkg.pub
           target: /usr/local/etc/pkg/ssl/lab-ports.pub
   roles:
-    - role: pkg_repos
+    - role: lab.infra.pkg_repos

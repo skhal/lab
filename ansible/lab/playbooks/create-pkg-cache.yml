@@ -40,4 +40,4 @@
         orig: FreeBSD-ports
       # keep-sorted end
   roles:
-    - role: pkg_repos
+    - role: lab.infra.pkg_repos

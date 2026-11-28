@@ -8,7 +8,7 @@
 # pkg_repos_hostname is the hostname of the pkg(8) server.
 pkg_repos_hostname: ""
 
-# pkg_repos maps repositories to the configuration. The configuration is
+# pkg_repos_spec maps repositories to the configuration. The configuration is
 # installed in <localbase>/etc/pkg/repos/<name>.conf.
 #
 # The key is one of the supported repository names from the role's templates.
