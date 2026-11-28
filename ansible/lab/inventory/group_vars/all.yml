@@ -52,5 +52,5 @@ user_config:
     shell: /bin/tcsh
   root:
     shell: /bin/tcsh
-  # keep-sorted end
+    # keep-sorted end
 # keep-sorted end

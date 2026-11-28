@@ -36,5 +36,5 @@ ssl:
     ldap.lab.net: # OpenLDAP cert
     pkg.lab.net: # PKG server cert
     pkgbuild.lab.net: # Poudriere web cert
-# special group to skip plays during development
+# skip is a special group to skip plays during development
 skip:

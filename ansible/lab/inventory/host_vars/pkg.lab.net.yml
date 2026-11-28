@@ -31,7 +31,7 @@ openssl_gen_certs:
     common_name: lab-ports.pkg.lab.net
     group: www
     owner: www
-  # keep-sorted end
+    # keep-sorted end
 pkg_cache_listen_on: 10.0.0.5
 ssh_listen_addresses:
   - 10.0.0.5
