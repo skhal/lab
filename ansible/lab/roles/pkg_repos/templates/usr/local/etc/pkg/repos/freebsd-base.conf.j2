@@ -9,11 +9,11 @@
 # path      {{ template_fullpath | regex_replace('^.*ansible/', '') }}
 
 # Source: /etc/pkg/FreeBSD.conf
-freebsd-kmods: {
-  url: "pkg+https://freebsd-kmods.{{ local_pkg_hostname }}/${ABI}/kmods_quarterly_${VERSION_MINOR}",
+freebsd-base: {
+  url: "pkg+https://freebsd-base.{{ pkg_repos_hostname }}/${ABI}/base_release_${VERSION_MINOR}",
   mirror_type: "srv",
   signature_type: "fingerprints",
-  fingerprints: "/usr/share/keys/pkg",
+  fingerprints: "/usr/share/keys/pkgbase-15",
   enabled: yes,
   # Set priority that is higher than default repositories.
   priority: 1

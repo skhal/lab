@@ -30,8 +30,8 @@
       become: true
       ansible.builtin.script:
         cmd: pkg-mv-repo.sh {{ _repo.orig }} {{ _repo.name }}
-      register: local_pkg_update_pkg_repo_task
-      changed_when: local_pkg_update_pkg_repo_task.stdout != ''
+      register: pkg_repos_update_pkg_repo_task
+      changed_when: pkg_repos_update_pkg_repo_task.stdout != ''
 
 - name: Fetch public key
   when: _repo.rsa_fetch is defined
@@ -52,14 +52,14 @@
     - name: Load public key
       ansible.builtin.slurp:
         src: "{{ _src_path }}"
-      register: local_pkg_public_key_task
+      register: pkg_repos_public_key_task
       delegate_to: "{{ _src_host }}"
 
     - name: Write public key
       become: true
       ansible.builtin.copy:
         dest: "{{ _dst_path }}"
-        content: "{{ local_pkg_public_key_task.content | b64decode }}"
+        content: "{{ pkg_repos_public_key_task.content | b64decode }}"
         owner: root
         group: wheel
         mode: u=rw,g=r,o=r

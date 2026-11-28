@@ -30,7 +30,7 @@
   hosts: all
   tags: create-pkg-cache-repos
   vars:
-    local_pkg_repos:
+    pkg_repos_spec:
       # keep-sorted start
       freebsd-base:
         orig: FreeBSD-base
@@ -39,8 +39,5 @@
       freebsd-ports:
         orig: FreeBSD-ports
       # keep-sorted end
-  tasks:
-    - name: Add repos
-      ansible.builtin.include_role:
-        name: local_pkg
-        tasks_from: configure_repos
+  roles:
+    - role: pkg_repos

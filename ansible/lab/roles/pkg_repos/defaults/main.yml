@@ -5,10 +5,10 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# local_pkg_hostname is the hostname of the pkg(8) server.
-local_pkg_hostname: ""
+# pkg_repos_hostname is the hostname of the pkg(8) server.
+pkg_repos_hostname: ""
 
-# local_pkg_repos maps repositories to the configuration. The configuration is
+# pkg_repos maps repositories to the configuration. The configuration is
 # installed in <localbase>/etc/pkg/repos/<name>.conf.
 #
 # The key is one of the supported repository names from the role's templates.
@@ -24,5 +24,5 @@ local_pkg_hostname: ""
 #   source  string  remote public key location in the form of `host:path` where
 #                   the path is absolute.
 #   target  string  destination path to store the fetched RSA key.
-local_pkg_repos: "{{ undef(hint='a map of repository configurations to install') }}"
+pkg_repos_spec: "{{ undef(hint='a map of repository configurations to install') }}"
 # keep-sorted end

@@ -18,7 +18,7 @@
         mode: u=rwx,g=rx,o=rx
 
     - name: Configure
-      loop: "{{ local_pkg_repos | dict2items }}"
+      loop: "{{ pkg_repos_spec | dict2items }}"
       loop_control:
         loop_var: _item_repo
       vars:

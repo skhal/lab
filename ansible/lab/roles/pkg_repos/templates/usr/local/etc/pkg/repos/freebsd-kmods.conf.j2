@@ -9,12 +9,12 @@
 # path      {{ template_fullpath | regex_replace('^.*ansible/', '') }}
 
 # Source: /etc/pkg/FreeBSD.conf
-lab-ports: {
-  url: "pkg+https://lab-ports.{{ local_pkg_hostname }}/${ABI}/latest",
+freebsd-kmods: {
+  url: "pkg+https://freebsd-kmods.{{ pkg_repos_hostname }}/${ABI}/kmods_quarterly_${VERSION_MINOR}",
   mirror_type: "srv",
-  signature_type: "pubkey",
-  pubkey: "{{ _repo.rsa_fetch.target }}",
+  signature_type: "fingerprints",
+  fingerprints: "/usr/share/keys/pkg",
   enabled: yes,
   # Set priority that is higher than default repositories.
-  priority: 10
+  priority: 1
 }
