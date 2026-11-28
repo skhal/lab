@@ -15,10 +15,8 @@
 
 - name: Create folders
   become: true
-  vars:
-    _crt_dir: "{{ openssl_ca_crt_file | dirname }}"
   ansible.builtin.file:
-    name: "{{ _crt_dir }}"
+    name: "{{ openssl_ca_crt_file | dirname }}"
     state: directory
     owner: root
     group: wheel
