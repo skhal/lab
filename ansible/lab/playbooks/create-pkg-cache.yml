@@ -18,7 +18,7 @@
   hosts: pkg.lab.net
   tags: create-pkg-cache-cert
   roles:
-    - role: pki_cert
+    - role: lab.infra.pki_cert
 
 - name: Create caching PKG server
   hosts: pkg.lab.net

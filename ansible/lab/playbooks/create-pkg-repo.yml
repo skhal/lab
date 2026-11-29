@@ -29,7 +29,7 @@
   hosts: pkgbuild.lab.net
   tags: create-pkg-repo-cert
   roles:
-    - role: pki_cert
+    - role: lab.infra.pki_cert
 
 - name: Create PKG builder
   hosts: pkgbuild.lab.net
