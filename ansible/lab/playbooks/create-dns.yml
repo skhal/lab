@@ -16,7 +16,7 @@
 #   redirects to the authoritative name server for `*.lab.net` zone.
 #
 #   User `bind:bind` owns TLS certificate. The user does not exist until
-#   `dns_bind` role installs the package `bind`. Run it before `openssl_gen` to
+#   `dns_bind` role installs the package `bind`. Run it before `pki_cert` to
 #   generate a certificate.
 #
 #   A restart of the authoritative name server flushes the zones from the cache
@@ -27,7 +27,7 @@
   tags: create-dns-auth
   roles:
     - role: lab.infra.dns_bind
-    - role: openssl_gen
+    - role: pki_cert
 
 - name: Configure caching name server
   hosts: all

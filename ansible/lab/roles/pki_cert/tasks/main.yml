@@ -13,7 +13,7 @@
     state: present
 
 - name: "Generate certificates"
-  loop: "{{ openssl_gen_certs }}"
+  loop: "{{ pki_cert_spec }}"
   loop_control:
     loop_var: _cert
   ansible.builtin.include_tasks: _gen_cert.yml

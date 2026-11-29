@@ -14,7 +14,7 @@
 #   LDAP on cluster.
 #
 #   Run `openldap_server` role to install OpenLDAP and create `ldap:ldap` user
-#   before `openssl_gen` role to generate a TLS certificate owned by
+#   before `pki_cert` role to generate a TLS certificate owned by
 #   `ldap:ldap` user.
 ---
 - name: Create LDAP server
@@ -22,7 +22,7 @@
   tags: create-ldap-server
   roles:
     - role: openldap_server
-    - role: openssl_gen
+    - role: pki_cert
 
 - name: Add LDAP entries
   hosts: ldap.lab.net

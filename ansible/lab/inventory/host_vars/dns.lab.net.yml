@@ -21,7 +21,7 @@ dns_bind_tls:
     - TLSv1.3
 dns_bind_zones:
   - lab.net
-openssl_gen_certs:
+pki_cert_spec:
   - name: Bind Cert
     path: "/usr/local/etc/namedb/ssl/bind.crt"
     owner: bind

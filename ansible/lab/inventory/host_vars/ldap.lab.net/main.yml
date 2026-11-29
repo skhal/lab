@@ -12,7 +12,7 @@ certval_certificates:
 openldap_server_addr: 10.0.0.3
 openldap_server_bind_dn: cn=op,dc=lab,dc=net
 openldap_server_uri: ldap://ldap.lab.net
-openssl_gen_certs:
+pki_cert_spec:
   - name: OpenLDAP Cert
     path: "/usr/local/etc/openldap/ssl/ldap.crt"
     owner: ldap

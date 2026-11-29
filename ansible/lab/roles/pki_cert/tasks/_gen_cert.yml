@@ -68,28 +68,28 @@
         common_name: "{{ _common_name }}"
         subject_alt_name: "{{ _cert.san | default(omit) }}"
         use_common_name_for_san: false
-      register: openssl_gen_csr_task
+      register: pki_cert_csr_task
 
     - name: Load certificate if exists
       block:
         - name: Check if certificate exists
           ansible.builtin.stat:
             path: "{{ _cert.path }}"
-          register: openssl_gen_crt_stat_task
+          register: pki_cert_crt_stat_task
 
         - name: Load existing certificate
           ansible.builtin.slurp:
             src: "{{ _cert.path }}"
-          when: openssl_gen_crt_stat_task.stat.exists
-          register: openssl_gen_crt_task
+          when: pki_cert_crt_stat_task.stat.exists
+          register: pki_cert_crt_task
 
         - name: Check if certificate is about to expire
           community.crypto.x509_certificate_info:
-            content: "{{ openssl_gen_crt_task.content | b64decode }}"
+            content: "{{ pki_cert_crt_task.content | b64decode }}"
             valid_at:
-              renew: "+{{ openssl_gen_renew_before }}"
-          when: openssl_gen_crt_stat_task.stat.exists
-          register: openssl_gen_crt_info_task
+              renew: "+{{ pki_cert_renew_before }}"
+          when: pki_cert_crt_stat_task.stat.exists
+          register: pki_cert_crt_info_task
 
     - name: Sign certificate signing request
       ansible.builtin.include_role:
@@ -98,16 +98,16 @@
       vars:
         openssl_ca_sign_crt_base64: >-
           {{
-            openssl_gen_crt_task.content
-              if openssl_gen_crt_stat_task.stat.exists
+            pki_cert_crt_task.content
+              if pki_cert_crt_stat_task.stat.exists
               else undef()
           }}
-        openssl_ca_sign_csr: "{{ openssl_gen_csr_task.csr }}"
+        openssl_ca_sign_csr: "{{ pki_cert_csr_task.csr }}"
         # force renewal only when the certificate is within the renewal window
         openssl_ca_sign_force: >-
           {{
-            openssl_gen_crt_stat_task.stat.exists
-            and not openssl_gen_crt_info_task.valid_at.renew
+            pki_cert_crt_stat_task.stat.exists
+            and not pki_cert_crt_info_task.valid_at.renew
           }}
 
     - name: Write certificate

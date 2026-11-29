@@ -18,7 +18,7 @@
   hosts: pkg.lab.net
   tags: create-pkg-cache-cert
   roles:
-    - role: openssl_gen
+    - role: pki_cert
 
 - name: Create caching PKG server
   hosts: pkg.lab.net
@@ -38,6 +38,6 @@
         orig: FreeBSD-ports-kmods
       freebsd-ports:
         orig: FreeBSD-ports
-      # keep-sorted end
+  # keep-sorted end
   roles:
     - role: lab.infra.pkg_repos

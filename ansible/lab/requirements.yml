@@ -13,3 +13,6 @@ collections:
 
   - name: community.crypto
     version: 3.5.1
+
+  - name: ansible.posix
+    version: 2.2.2

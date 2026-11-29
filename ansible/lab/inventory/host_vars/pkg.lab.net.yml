@@ -9,7 +9,8 @@ ansible_jexec_over_ssh_jail_name: pkg
 certval_certificates:
   - name: "PKG Certificate"
     path: /usr/local/etc/nginx/ssl/pkg.crt
-openssl_gen_certs:
+pkg_cache_listen_on: 10.0.0.5
+pki_cert_spec:
   # keep-sorted start
   - name: PKG freebsd-base Cert
     path: "/usr/local/etc/nginx/ssl/pkg.freebsd-base.crt"
@@ -32,7 +33,6 @@ openssl_gen_certs:
     group: www
     owner: www
     # keep-sorted end
-pkg_cache_listen_on: 10.0.0.5
 ssh_listen_addresses:
   - 10.0.0.5
 # keep-sorted end
