@@ -6,7 +6,7 @@
 ---
 - name: Restart nginx
   become: true
-  listen: poudriere_restart_nginx
+  listen: pkg_poudriere_restart_nginx
   ansible.builtin.service:
     name: nginx
     state: restarted

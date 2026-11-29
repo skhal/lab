@@ -63,7 +63,7 @@
 
         - name: Allow make jobs
           become: true
-          when: poudriere_conf_allow_make_jobs is defined and poudriere_conf_allow_make_jobs
+          when: pkg_poudriere_conf_allow_make_jobs is defined and pkg_poudriere_conf_allow_make_jobs
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(ALLOW_MAKE_JOBS=.*)$"
@@ -72,35 +72,35 @@
 
         - name: Limit the number of workers
           become: true
-          when: poudriere_conf_parallel_jobs is defined
+          when: pkg_poudriere_conf_parallel_jobs is defined
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(PARALLEL_JOBS=.*)$"
-            line: "PARALLEL_JOBS={{ poudriere_conf_parallel_jobs }}"
+            line: "PARALLEL_JOBS={{ pkg_poudriere_conf_parallel_jobs }}"
 
         - name: Allow parallel make
           become: true
-          when: poudriere_conf_allow_make_jobs_packages is defined
+          when: pkg_poudriere_conf_allow_make_jobs_packages is defined
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(ALLOW_MAKE_JOBS_PACKAGES=.*)$"
-            line: "ALLOW_MAKE_JOBS_PACKAGES=\"{{ poudriere_conf_allow_make_jobs_packages | join(' ') }}\""
+            line: "ALLOW_MAKE_JOBS_PACKAGES=\"{{ pkg_poudriere_conf_allow_make_jobs_packages | join(' ') }}\""
 
         - name: Allow package fetch
-          when: poudriere_conf_package_fetch is defined
+          when: pkg_poudriere_conf_package_fetch is defined
           block:
             - name: Set package fetch url
               become: true
               ansible.builtin.lineinfile:
                 path: "{{ _conf_file }}"
                 regexp: "^#\\s*PACKAGE_FETCH_URL=.*$"
-                line: "PACKAGE_FETCH_URL={{ poudriere_conf_package_fetch.url }}"
+                line: "PACKAGE_FETCH_URL={{ pkg_poudriere_conf_package_fetch.url }}"
 
         - name: Setup ZFS
-          when: poudriere_conf_zfs_dset is defined
+          when: pkg_poudriere_conf_zfs_dset is defined
           vars:
-            _zpool: "{{ poudriere_conf_zfs_dset | split('/') | first }}"
-            _zrootfs: "{{ (poudriere_conf_zfs_dset | split('/'))[1:] | path_join }}"
+            _zpool: "{{ pkg_poudriere_conf_zfs_dset | split('/') | first }}"
+            _zrootfs: "{{ (pkg_poudriere_conf_zfs_dset | split('/'))[1:] | path_join }}"
           block:
             - name: Set ZFS pool
               become: true
@@ -117,8 +117,8 @@
                 line: "ZROOTFS={{ _zrootfs }}"
 
 - name: Install hook plugins
-  when: poudriere_hook_plugins is defined
-  loop: "{{ poudriere_hook_plugins | dict2items }}"
+  when: pkg_poudriere_hook_plugins is defined
+  loop: "{{ pkg_poudriere_hook_plugins | dict2items }}"
   loop_control:
     loop_var: _item_plugin
   vars:
@@ -141,18 +141,18 @@
                 | grep -q '^{{ _port_tree }}$'
           ignore_errors: true
           changed_when: false
-          register: poudriere_check_port_tree_task
+          register: pkg_poudriere_check_port_tree_task
 
         - name: Create port tree {{ _port_tree }}
-          when: poudriere_check_port_tree_task.rc != 0
+          when: pkg_poudriere_check_port_tree_task.rc != 0
           become: true
           ansible.builtin.command:
             cmd: poudriere ports -c
-          register: poudriere_create_port_tree_task
-          changed_when: poudriere_create_port_tree_task is succeeded
+          register: pkg_poudriere_create_port_tree_task
+          changed_when: pkg_poudriere_create_port_tree_task is succeeded
 
     - name: Create overlay port trees
-      loop: "{{ poudriere_port_trees }}"
+      loop: "{{ pkg_poudriere_port_trees }}"
       loop_control:
         loop_var: _port_tree
       ansible.builtin.include_tasks: _create_port_tree.yml
@@ -161,30 +161,30 @@
   ansible.builtin.include_tasks: _create_jail.yml
 
 - name: Setup web access
-  when: poudriere_web_access is defined
+  when: pkg_poudriere_web_access is defined
   ansible.builtin.include_tasks: _setup_web_access.yml
 
 - name: Bootstrap repository catalogue
-  when: poudriere_bootstrap is defined
+  when: pkg_poudriere_bootstrap is defined
   become: true
   ansible.builtin.shell:
     cmd: |
       poudriere bulk \
-        -j {{ poudriere_jail.name }} \
-        -O {{ poudriere_bootstrap.overlay }} \
-        {{ poudriere_bootstrap.package }}
-  register: poudriere_bootstrap_repo_catalogue_task
-  changed_when: poudriere_bootstrap_repo_catalogue_task is succeeded
+        -j {{ pkg_poudriere_jail.name }} \
+        -O {{ pkg_poudriere_bootstrap.overlay }} \
+        {{ pkg_poudriere_bootstrap.package }}
+  register: pkg_poudriere_bootstrap_repo_catalogue_task
+  changed_when: pkg_poudriere_bootstrap_repo_catalogue_task is succeeded
 
 - name: Link ABI
-  when: poudriere_abi_link is defined
+  when: pkg_poudriere_abi_link is defined
   become: true
   vars:
-    _prefix: "{{ (poudriere_basefs, 'data', 'packages') | path_join }}"
+    _prefix: "{{ (pkg_poudriere_basefs, 'data', 'packages') | path_join }}"
   ansible.builtin.file:
     # the link is relative to the destination
-    src: "{{ poudriere_abi_link.src }}"
-    dest: "{{ (_prefix, poudriere_abi_link.dst) | path_join }}"
+    src: "{{ pkg_poudriere_abi_link.src }}"
+    dest: "{{ (_prefix, pkg_poudriere_abi_link.dst) | path_join }}"
     owner: root
     group: wheel
     state: link

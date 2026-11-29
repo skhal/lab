@@ -37,7 +37,7 @@
         state: started
 
 - name: Configure Nginx
-  notify: poudriere_restart_nginx
+  notify: pkg_poudriere_restart_nginx
   block:
     - name: Configure Nginx
       become: true

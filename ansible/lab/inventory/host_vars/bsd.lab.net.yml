@@ -20,21 +20,21 @@ pkg_install:
   - doas
   - neovim
   # keep-sorted end
+pkg_poudriere_conf_allow_make_jobs: true
+pkg_poudriere_conf_package_fetch:
+  url: pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
+pkg_poudriere_conf_zfs_dset: zroot/usr/jail/bsd/poudriere
+pkg_poudriere_hook_plugins:
+  ca_cert:
+    CA_CERT: /usr/local/share/certs/ca.crt
+pkg_poudriere_jail:
+  name: 151amd64
+  pkgbase_uri: pkg+https://freebsd-base.pkg.lab.net
+  version: 15
 pki_keypair_rsa:
   path: /usr/local/etc/poudriere/ssl/pkg.pub
   owner: root
   group: wheel
-poudriere_conf_allow_make_jobs: true
-poudriere_conf_package_fetch:
-  url: pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
-poudriere_conf_zfs_dset: zroot/usr/jail/bsd/poudriere
-poudriere_hook_plugins:
-  ca_cert:
-    CA_CERT: /usr/local/share/certs/ca.crt
-poudriere_jail:
-  name: 151amd64
-  pkgbase_uri: pkg+https://freebsd-base.pkg.lab.net
-  version: 15
 ssh_allow_groups:
   - ssh
 ssh_listen_addresses:

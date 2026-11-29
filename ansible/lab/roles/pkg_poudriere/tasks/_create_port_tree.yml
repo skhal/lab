@@ -9,11 +9,11 @@
     # Given a repo:
     #   https://example.com/foo.git
     # construct _dest to be:
-    #   <poudriere_basefs>/ports/foo
+    #   <pkg_poudriere_basefs>/ports/foo
     _dest: >-
       {{
         [
-          poudriere_basefs,
+          pkg_poudriere_basefs,
           "ports",
           (_port_tree.repo | basename | splitext | first)
         ] | path_join
@@ -36,10 +36,10 @@
             | grep -q '^{{ _port_tree.name }}$'
       ignore_errors: true
       changed_when: false
-      register: poudriere_check_port_tree_task
+      register: pkg_poudriere_check_port_tree_task
 
     - name: Import port tree in poudriere
-      when: poudriere_check_port_tree_task.rc != 0
+      when: pkg_poudriere_check_port_tree_task.rc != 0
       become: true
       ansible.builtin.shell:
         cmd: |
@@ -48,5 +48,5 @@
             -M {{ [_dest, (_port_tree.path | default(''))] | path_join }} \
             -p {{ _port_tree.name }} \
             -m null
-      register: poudriere_import_port_tree_task
-      changed_when: poudriere_import_port_tree_task is succeeded
+      register: pkg_poudriere_import_port_tree_task
+      changed_when: pkg_poudriere_import_port_tree_task is succeeded

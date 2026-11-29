@@ -5,29 +5,29 @@
 
 ---
 # keep-sorted start
-poudriere_abi_link:
+pkg_poudriere_abi_link:
   src: 151amd64-default
   dst: 15amd64-default
-poudriere_bootstrap:
+pkg_poudriere_bootstrap:
   overlay: lab
   package: ports-mgmt/bootstrap-pkg-repo
-poudriere_cert: /usr/local/etc/nginx/ssl/poudriere.crt
-poudriere_cert_key: /usr/local/etc/nginx/ssl/private/poudriere.key
-poudriere_conf_allow_make_jobs: true
-poudriere_conf_package_fetch:
+pkg_poudriere_cert: /usr/local/etc/nginx/ssl/poudriere.crt
+pkg_poudriere_cert_key: /usr/local/etc/nginx/ssl/private/poudriere.key
+pkg_poudriere_conf_allow_make_jobs: true
+pkg_poudriere_conf_package_fetch:
   url: pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
-poudriere_conf_zfs_dset: zroot/usr/jail/pkgbuild/poudriere
-poudriere_hook_plugins:
+pkg_poudriere_conf_zfs_dset: zroot/usr/jail/pkgbuild/poudriere
+pkg_poudriere_hook_plugins:
   ca_cert:
     CA_CERT: /usr/local/share/certs/ca.crt
-poudriere_jail:
+pkg_poudriere_jail:
   name: 151amd64
   pkgbase_uri: pkg+https://freebsd-base.pkg.lab.net
   version: 15
-poudriere_port_trees:
+pkg_poudriere_port_trees:
   - name: lab
     repo: https://github.com/skhal/lab.git
     path: ports
-poudriere_web_access:
+pkg_poudriere_web_access:
   addr: 10.0.0.6
 # keep-sorted end
