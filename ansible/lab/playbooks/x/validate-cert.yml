@@ -33,4 +33,4 @@
   hosts: ssl
   tags: validate-cert-install
   roles:
-    - role: certval
+    - role: pki_certval

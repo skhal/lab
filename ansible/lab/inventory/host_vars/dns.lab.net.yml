@@ -6,9 +6,6 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: dns
-certval_certificates:
-  - name: "DNS Certificate"
-    path: /usr/local/etc/namedb/ssl/bind.crt
 dns_bind_listen_on:
   port: 853
   addr: 10.0.0.2
@@ -26,6 +23,9 @@ pki_cert_spec:
     path: "/usr/local/etc/namedb/ssl/bind.crt"
     owner: bind
     group: bind
+pki_certval_certificates:
+  - name: "DNS Certificate"
+    path: /usr/local/etc/namedb/ssl/bind.crt
 ssh_listen_addresses:
   - 10.0.0.2
 # keep-sorted end

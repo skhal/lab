@@ -6,9 +6,6 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: pkg
-certval_certificates:
-  - name: "PKG Certificate"
-    path: /usr/local/etc/nginx/ssl/pkg.crt
 pkg_cache_listen_on: 10.0.0.5
 pki_cert_spec:
   # keep-sorted start
@@ -33,6 +30,9 @@ pki_cert_spec:
     group: www
     owner: www
     # keep-sorted end
+pki_certval_certificates:
+  - name: "PKG Certificate"
+    path: /usr/local/etc/nginx/ssl/pkg.crt
 ssh_listen_addresses:
   - 10.0.0.5
 # keep-sorted end

@@ -6,9 +6,6 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: ssl
-certval_certificates:
-  - name: "CA Certificate"
-    path: "{{ pki_ca_crt_file }}"
 pki_ca_common_name: ca.ssl.lab.net
 pki_ca_crt_file: /usr/local/share/certs/ca.crt
 pki_ca_key_file: /usr/local/share/certs/private/ca.key
@@ -20,6 +17,9 @@ pki_ca_passphrase: !vault |
   62373462613331656331363666363334633061613230396136333565303564613138396439663463
   6137623263656133320a356666303832653733323361396633336136633430366261653064363639
   3831
+pki_certval_certificates:
+  - name: "CA Certificate"
+    path: "{{ pki_ca_crt_file }}"
 ssh_listen_addresses:
   - 10.0.0.4
 # keep-sorted end

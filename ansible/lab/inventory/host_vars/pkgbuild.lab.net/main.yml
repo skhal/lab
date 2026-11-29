@@ -6,9 +6,6 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: pkgbuild
-certval_certificates:
-  - name: "Poudriere Web Certificate"
-    path: "/usr/local/etc/nginx/ssl/poudriere.crt"
 pkg_install:
   # keep-sorted start
   - FreeBSD-zfs
@@ -24,6 +21,9 @@ pki_cert_spec:
     common_name: pkgbuild.lab.net
     group: www
     owner: www
+pki_certval_certificates:
+  - name: "Poudriere Web Certificate"
+    path: "/usr/local/etc/nginx/ssl/poudriere.crt"
 pki_keypair_rsa:
   path: /usr/local/etc/poudriere/ssl/pkg.pub
   owner: root

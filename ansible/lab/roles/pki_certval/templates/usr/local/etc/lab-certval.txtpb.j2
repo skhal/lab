@@ -12,14 +12,14 @@
 # proto-message: infra.cmd.certval.Config
 
 slack {
-  webhook: "{{ certval_slack_webhook }}"
+  webhook: "{{ pki_certval_slack_webhook }}"
 }
 
 discord {
-  webhook: "{{ certval_discord_webhook }}"
+  webhook: "{{ pki_certval_discord_webhook }}"
 }
 
-{% for cert in certval_certificates %}
+{% for cert in pki_certval_certificates %}
 certificate {
   name: "{{ cert.name }}"
   path: "{{ cert.path }}"
