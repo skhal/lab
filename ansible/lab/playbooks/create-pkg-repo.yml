@@ -35,7 +35,7 @@
   hosts: pkgbuild.lab.net
   tags: create-pkg-repo-build
   roles:
-    - role: pkg_poudriere
+    - role: lab.infra.pkg_poudriere
 
 - name: Install PKG repository
   hosts: all

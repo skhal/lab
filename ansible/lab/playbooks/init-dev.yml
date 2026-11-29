@@ -41,4 +41,4 @@
 #   hosts: dev
 #   tags: init-dev-poudriere
 #   roles:
-#     - role: pkg_poudriere
+#     - role: lab.infra.pkg_poudriere
