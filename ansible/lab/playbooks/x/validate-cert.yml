@@ -33,4 +33,4 @@
   hosts: ssl
   tags: validate-cert-install
   roles:
-    - role: pki_certval
+    - role: lab.infra.pki_certval
