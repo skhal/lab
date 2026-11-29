@@ -39,6 +39,18 @@ poetry-plugin-patch = { path = "poetry/plugin/patch", develop = true }
 package = "yamllint"
 patches = ["third_party/patch/yamllint/1.38.0/0001-Apply-directives-to-comment-lines.patch"]
 
+[tool.pyrefly]
+project-includes = ["ansible"]
+project-excludes = [
+  # keep-sorted start
+  "ansible/lab/.collections",  # third-party collections
+  "ansible/lab/typecheck",  # search path, see below
+  # keep-sorted end
+]
+python-version = "3.13"  # lowest supported, see requires-python
+# Resolve ansible.module_utils.lab.* the way Ansible does at runtime.
+search-path = ["ansible/lab/typecheck"]
+
 [tool.pytest.ini_options]
 addopts = [
   "--import-mode=importlib",

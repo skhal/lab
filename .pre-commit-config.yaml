@@ -272,6 +272,14 @@ repos:
     - --force-exclude
     language: system
     types_or: [python]
+  - id: py-typecheck
+    name: "Python type check"
+    description: "type check Python files under ansible/"
+    entry: poetry run pyrefly check
+    language: system
+    files: ^ansible/
+    types_or: [python]
+    pass_filenames: false
   - id: py-test
     name: "Python test"
     description: "run Python tests for changed packages"
