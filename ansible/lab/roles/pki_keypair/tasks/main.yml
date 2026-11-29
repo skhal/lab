@@ -4,9 +4,19 @@
 # license that can be found in the LICENSE file.
 
 ---
+- name: Install packages
+  become: true
+  community.general.pkgng:
+    name:
+      # keep-sorted start
+      - FreeBSD-openssl
+      - py312-cryptography
+      # keep-sorted end
+    state: present
+
 - name: Generate keys
   vars:
-    _public_key: "{{ openssl_gen_rsa.path }}"
+    _public_key: "{{ pki_keypair_rsa.path }}"
     _private_key: >-
       {{
         (
@@ -15,8 +25,8 @@
           _public_key | basename | splitext | first
         ) | path_join
       }}.key
-    _owner: "{{ openssl_gen_rsa.owner }}"
-    _group: "{{ openssl_gen_rsa.group }}"
+    _owner: "{{ pki_keypair_rsa.owner }}"
+    _group: "{{ pki_keypair_rsa.group }}"
   block:
     - name: Create public key path
       become: true

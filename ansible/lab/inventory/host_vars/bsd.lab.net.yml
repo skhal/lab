@@ -13,10 +13,6 @@ doas_conf:
     description: Permit user skhalatyan to run poudriere.
   - rule: permit setenv { PORTSDIR } skhalatyan as root  cmd make args makesum
     description: Permit user skhalatyan to generate distinfo for ports.
-openssl_gen_rsa:
-  path: /usr/local/etc/poudriere/ssl/pkg.pub
-  owner: root
-  group: wheel
 pkg_install:
   # keep-sorted start
   - FreeBSD-zfs
@@ -24,6 +20,10 @@ pkg_install:
   - doas
   - neovim
   # keep-sorted end
+pki_keypair_rsa:
+  path: /usr/local/etc/poudriere/ssl/pkg.pub
+  owner: root
+  group: wheel
 poudriere_conf_allow_make_jobs: true
 poudriere_conf_package_fetch:
   url: pkg+https://freebsd-ports.pkg.lab.net/\${ABI}

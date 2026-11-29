@@ -33,8 +33,7 @@
 
     - name: Generate RSA keys
       ansible.builtin.include_role:
-        name: openssl_gen
-        tasks_from: rsa
+        name: pki_keypair
 
     - name: Update {{ _conf_file }}
       block:
@@ -43,9 +42,9 @@
             _signing_key: >-
               {{
                 (
-                  openssl_gen_rsa.path | dirname,
+                  pki_keypair_rsa.path | dirname,
                   'private',
-                  openssl_gen_rsa.path | basename | splitext | first
+                  pki_keypair_rsa.path | basename | splitext | first
                 ) | path_join
               }}.key
           become: true

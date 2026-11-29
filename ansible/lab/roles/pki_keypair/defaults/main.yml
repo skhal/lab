@@ -1,0 +1,14 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# pki_keypair_rsa defines RSA key to generate. It expects the following
+# structure:
+#   - path  string  file name with path to store public key. The private key
+#                   will reside at the same path under private/ sub-folder,
+#                   with the same name and .key extension.
+#   - owner         user to own the keys
+#   - group         group to own the keys
+pki_keypair_rsa: "{{ undef(hint='RSA public certificate info') }}"
