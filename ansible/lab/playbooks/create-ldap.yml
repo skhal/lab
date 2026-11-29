@@ -13,15 +13,15 @@
 #   create-ldap sets up an OpenLDAP server with TLS and integrates PAM with
 #   LDAP on cluster.
 #
-#   Run `ldap_server` role to install OpenLDAP and create `ldap:ldap` user
-#   before `lab.infra.pki_cert` role to generate a TLS certificate owned by
-#   `ldap:ldap` user.
+#   Run `lab.infra.ldap_server` role to install OpenLDAP and create
+#   `ldap:ldap` user before `lab.infra.pki_cert` role to generate a TLS
+#   certificate owned by `ldap:ldap` user.
 ---
 - name: Create LDAP server
   hosts: ldap.lab.net
   tags: create-ldap-server
   roles:
-    - role: ldap_server
+    - role: lab.infra.ldap_server
     - role: lab.infra.pki_cert
 
 - name: Add LDAP entries
