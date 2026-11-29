@@ -27,7 +27,7 @@
     pkg_build_ports:
       - sysutils/lab-certval
   roles:
-    - role: pkg_build
+    - role: lab.infra.pkg_build
 
 - name: Certificate validation
   hosts: ssl
