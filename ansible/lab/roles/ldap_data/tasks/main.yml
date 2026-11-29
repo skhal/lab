@@ -20,3 +20,21 @@
   loop: "{{ ldap_data_entries }}"
   loop_control:
     loop_var: _entry
+    label: "{{ _entry.dn }}"
+
+- name: Set passwords
+  become: true
+  community.general.ldap_passwd:
+    server_uri: "{{ ldap_data_uri }}"
+    bind_dn: "{{ ldap_data_bind_dn }}"
+    bind_pw: "{{ ldap_data_bind_pw }}"
+    start_tls: true
+    validate_certs: true
+    # --- record
+    dn: "{{ _entry.dn }}"
+    passwd: "{{ _entry.passwd }}"
+  loop: "{{ ldap_data_passwords }}"
+  loop_control:
+    loop_var: _entry
+    label: "{{ _entry.dn }}"
+  no_log: true

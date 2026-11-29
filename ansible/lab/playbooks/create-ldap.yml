@@ -27,15 +27,8 @@
 - name: Add LDAP entries
   hosts: ldap.lab.net
   tags: create-ldap-db
-  tasks:
-    - name: Add entries
-      ansible.builtin.include_role:
-        name: ldap_data
-        tasks_from: add_entries
-    - name: Set passwords
-      ansible.builtin.include_role:
-        name: ldap_data
-        tasks_from: set_passwords
+  roles:
+    - role: ldap_data
 
 - name: Configure PAM with LDAP
   hosts: jails,!infra

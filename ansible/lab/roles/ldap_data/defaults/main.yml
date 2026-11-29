@@ -15,6 +15,12 @@ ldap_data_bind_pw: "{{ undef(hint='admin pass to bind to LDAP server') }}"
 # ldap_data_entries lists LDAP entries to add
 ldap_data_entries: []
 
+# ldap_data_passwords is a list of LDAP user passwords to set. Every item has
+# the following structure:
+#   dn  string      LDAP distinguished name
+#   passwd  string  vault-encrypted password
+ldap_data_passwords: []
+
 # ldap_data_uri defines the URI for LDAP server, e.g. ldap://example.com
 ldap_data_uri: "{{ undef(hint='LDAP server URI') }}"
 # keep-sorted end
