@@ -17,6 +17,6 @@
 
 - name: Add entries
   ansible.builtin.include_tasks: _add_entry.yml
-  loop: "{{ openldap_server_entries }}"
+  loop: "{{ ldap_data_entries }}"
   loop_control:
     loop_var: _entry

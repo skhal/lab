@@ -4,7 +4,7 @@
 # license that can be found in the LICENSE file.
 
 ---
-# NOTE: use the same password in ldap_server_root_pw and openldap_server_bind_pw.
+# NOTE: use the same password in ldap_server_root_pw and ldap_data_bind_pw.
 # keep-sorted start newline_separated=yes
 ldap_server_root_pw: !vault |
   $ANSIBLE_VAULT;1.1;AES256

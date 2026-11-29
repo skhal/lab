@@ -30,11 +30,11 @@
   tasks:
     - name: Add entries
       ansible.builtin.include_role:
-        name: openldap_server
+        name: ldap_data
         tasks_from: add_entries
     - name: Set passwords
       ansible.builtin.include_role:
-        name: openldap_server
+        name: ldap_data
         tasks_from: set_passwords
 
 - name: Configure PAM with LDAP

@@ -1,0 +1,20 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# ldap_data_bind_dn is the Distinguished Name for LDAP server
+# administrator.
+ldap_data_bind_dn: "{{ undef(hint='admin DN to bind to LDAP server') }}"
+
+# ldap_data_bind_pw is the password for LDAP server administrator.
+ldap_data_bind_pw: "{{ undef(hint='admin pass to bind to LDAP server') }}"
+
+# ldap_data_entries lists LDAP entries to add
+ldap_data_entries: []
+
+# ldap_data_uri defines the URI for LDAP server, e.g. ldap://example.com
+ldap_data_uri: "{{ undef(hint='LDAP server URI') }}"
+# keep-sorted end

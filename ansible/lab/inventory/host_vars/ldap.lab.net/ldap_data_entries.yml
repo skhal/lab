@@ -4,7 +4,7 @@
 # license that can be found in the LICENSE file.
 
 ---
-openldap_server_entries:
+ldap_data_entries:
   - name: root node
     dn: dc=lab,dc=net
     dc: lab
