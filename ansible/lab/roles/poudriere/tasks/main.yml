@@ -33,7 +33,7 @@
 
     - name: Generate RSA keys
       ansible.builtin.include_role:
-        name: pki_keypair
+        name: lab.infra.pki_keypair
 
     - name: Update {{ _conf_file }}
       block:
