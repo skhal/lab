@@ -8,6 +8,15 @@
 # pki_ca_common_name is the CA identifier, use FQDN.
 pki_ca_common_name: ""
 
+# pki_ca_crt_file is the path to the CA certificate.
+pki_ca_crt_file: "{{ undef(hint='CA certificate path') }}"
+
+# pki_ca_key_file is the path to the CA private key.
+pki_ca_key_file: "{{ undef(hint='CA private key path') }}"
+
 # pki_ca_organization sets CA organization
 pki_ca_organization: ""
+
+# pki_ca_passphrase is the CA private key passphrase.
+pki_ca_passphrase: "{{ undef(hint='CA private key passphrase') }}"
 # keep-sorted end

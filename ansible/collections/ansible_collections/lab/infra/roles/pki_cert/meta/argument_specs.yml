@@ -1,0 +1,78 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+argument_specs:
+  main:
+    short_description: Generate certificates signed by the CA
+    description:
+      - >-
+        Generate a private key and a certificate signing request on the host,
+        sign it with the CA on the CA host, and write the certificate.
+      - >-
+        The CA parameters default to pki_ca_* variables of the CA host from
+        hostvars.
+    options:
+      # keep-sorted start block=yes
+      pki_cert_ca_crt_file:
+        description:
+          - Path to the CA certificate on the CA host.
+          - Default is pki_ca_crt_file of the CA host.
+        type: str
+      pki_cert_ca_host:
+        description:
+          - CA hostname to sign certificates on.
+          - Default is pki_ca_host.
+        type: str
+      pki_cert_ca_key_file:
+        description:
+          - Path to the CA private key on the CA host.
+          - Default is pki_ca_key_file of the CA host.
+        type: str
+      pki_cert_ca_passphrase:
+        description:
+          - CA private key passphrase.
+          - Default is pki_ca_passphrase of the CA host.
+        type: str
+        no_log: true
+      pki_cert_renew_before:
+        description: Time before expiration to renew certificates, e.g. 15d.
+        type: str
+        default: 15d
+      pki_cert_spec:
+        description: Certificates to generate.
+        type: list
+        elements: dict
+        default: []
+        options:
+          # keep-sorted start block=yes
+          common_name:
+            description: Certificate common name. Default is the hostname.
+            type: str
+          group:
+            description: Group to own the certificate, the key, and folders.
+            type: str
+          key:
+            description:
+              - Path to the private key.
+              - Default is <dir>/private/<cert>.key for path <dir>/<cert>.crt.
+            type: str
+          name:
+            description: Certificate name for logging purposes.
+            type: str
+            required: true
+          owner:
+            description: User to own the certificate, the key, and folders.
+            type: str
+          path:
+            description: Path to the certificate .crt file.
+            type: str
+            required: true
+          san:
+            description: Subject alternative names.
+            type: list
+            elements: str
+          # keep-sorted end
+      # keep-sorted end

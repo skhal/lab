@@ -4,5 +4,17 @@
 # license that can be found in the LICENSE file.
 
 ---
-# pki_trust_host is the CA hostname.
-pki_trust_host: ""
+# keep-sorted start newline_separated=yes
+# pki_trust_ca_crt_file is the path to the CA certificate on the CA host.
+pki_trust_ca_crt_file: >-
+  {{
+    hostvars[pki_trust_ca_host].pki_ca_crt_file
+      | default(undef(hint='CA certificate path'))
+  }}
+
+# pki_trust_ca_host is the CA hostname to load the CA certificate from.
+pki_trust_ca_host: "{{ pki_ca_host | default(undef(hint='CA hostname')) }}"
+
+# pki_trust_crt_file is the path to write the CA certificate to.
+pki_trust_crt_file: /usr/local/share/certs/ca.crt
+# keep-sorted end

@@ -1,0 +1,38 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+argument_specs:
+  main:
+    short_description: Create a self-signed Certificate Authority
+    description:
+      - Generate the CA private key and a self-signed CA certificate.
+      - >-
+        Set pki_ca_crt_file, pki_ca_key_file, and pki_ca_passphrase in the CA
+        host inventory for the pki_cert and pki_trust roles to find them.
+    options:
+      # keep-sorted start block=yes
+      pki_ca_common_name:
+        description: CA identifier, use FQDN.
+        type: str
+        default: ""
+      pki_ca_crt_file:
+        description: Path to the CA certificate.
+        type: str
+        required: true
+      pki_ca_key_file:
+        description: Path to the CA private key.
+        type: str
+        required: true
+      pki_ca_organization:
+        description: CA organization.
+        type: str
+        default: ""
+      pki_ca_passphrase:
+        description: CA private key passphrase.
+        type: str
+        required: true
+        no_log: true
+      # keep-sorted end

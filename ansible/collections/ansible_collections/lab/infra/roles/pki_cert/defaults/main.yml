@@ -5,8 +5,30 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# pki_cert_ca_host is the CA hostname.
-pki_cert_ca_host: "{{ undef(hint='CA hostname to sign certificates') }}"
+# pki_cert_ca_crt_file is the path to the CA certificate on the CA host.
+pki_cert_ca_crt_file: >-
+  {{
+    hostvars[pki_cert_ca_host].pki_ca_crt_file
+      | default(undef(hint='CA certificate path'))
+  }}
+
+# pki_cert_ca_host is the CA hostname to sign certificates on.
+pki_cert_ca_host: >-
+  {{ pki_ca_host | default(undef(hint='CA hostname to sign certificates')) }}
+
+# pki_cert_ca_key_file is the path to the CA private key on the CA host.
+pki_cert_ca_key_file: >-
+  {{
+    hostvars[pki_cert_ca_host].pki_ca_key_file
+      | default(undef(hint='CA private key path'))
+  }}
+
+# pki_cert_ca_passphrase is the CA private key passphrase.
+pki_cert_ca_passphrase: >-
+  {{
+    hostvars[pki_cert_ca_host].pki_ca_passphrase
+      | default(undef(hint='CA private key passphrase'))
+  }}
 
 # pki_cert_renew_before is the time before expiration when to renew
 # certificates, e.g. 15d.

@@ -24,9 +24,9 @@
 
 - name: Load CA certificate
   ansible.builtin.slurp:
-    src: "{{ pki_trust_crt_file }}"
+    src: "{{ pki_trust_ca_crt_file }}"
   register: pki_trust_crt_task
-  delegate_to: "{{ pki_trust_host }}"
+  delegate_to: "{{ pki_trust_ca_host }}"
 
 - name: Write CA certificate
   become: true
