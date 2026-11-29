@@ -9,12 +9,12 @@ import importlib.util
 import os
 import sys
 import types
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 from unittest import mock
 
 import pytest
-from ansible.module_utils.lab.module import AnsibleModuleProxy
 
 _MODULE_PATH = (
     Path(__file__).parents[4] / "roles/jail_skel/library/zfs_create.py"
@@ -44,20 +44,20 @@ def zfs_create():
         yield mod
 
 
-def new_module(
-    mountpoints: dict[str, str], *, check_mode: bool
-) -> AnsibleModuleProxy:
+@dataclass(frozen=True)
+class FakeRunner:
+    check_mode: bool
+    mountpoints: dict[str, str]
+
     """Fakes `zfs get` and `zfs create` over a set of existing datasets."""
 
-    def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
+    def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
         if "get" in cmd:
-            mountpoint = mountpoints.get(cmd[-1])
+            mountpoint = self.mountpoints.get(cmd[-1])
             if mountpoint is None:
                 return 1, "", "dataset does not exist"
             return os.EX_OK, mountpoint + "\n", ""
         return os.EX_OK, "", ""
-
-    return AnsibleModuleProxy(run_command=run_command, check_mode=check_mode)
 
 
 @pytest.mark.parametrize(
@@ -80,7 +80,7 @@ def new_module(
 def test_get_mountpoint_in_check_mode(
     zfs_create, mountpoints, dset, want_mountpoint
 ):
-    module = new_module(mountpoints, check_mode=True)
+    module = FakeRunner(mountpoints=mountpoints, check_mode=True)
     zfs = zfs_create.ZFS(module)
 
     got, err = zfs_create.get_mountpoint_in_check_mode(zfs, dset)
@@ -90,7 +90,7 @@ def test_get_mountpoint_in_check_mode(
 
 
 def test_get_mountpoint_in_check_mode_no_parent(zfs_create):
-    module = new_module({}, check_mode=True)
+    module = FakeRunner(mountpoints={}, check_mode=True)
     zfs = zfs_create.ZFS(module)
 
     _, err = zfs_create.get_mountpoint_in_check_mode(zfs, "zroot/foo")
@@ -99,7 +99,9 @@ def test_get_mountpoint_in_check_mode_no_parent(zfs_create):
 
 
 def test_run_check_mode_new_dataset(zfs_create):
-    module = new_module({"zroot/foo": "/example/foo"}, check_mode=True)
+    module = FakeRunner(
+        mountpoints={"zroot/foo": "/example/foo"}, check_mode=True
+    )
     params = dict(name="zroot/foo/bar", props={}, parent_props={})
 
     got, err = zfs_create.run(module, params)

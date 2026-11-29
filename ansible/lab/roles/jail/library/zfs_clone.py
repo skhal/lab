@@ -11,7 +11,7 @@ from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.errors import Error
-from ansible.module_utils.lab.module import AnsibleModuleProxy
+from ansible.module_utils.lab.runner import Runner
 from ansible.module_utils.lab.zfs import ZFS
 
 
@@ -37,8 +37,8 @@ class Dataset:
 
 
 class Cloner:
-    def __init__(self, module: AnsibleModuleProxy) -> None:
-        self._module = module
+    def __init__(self, runner: Runner) -> None:
+        self._runner = runner
         self._changed = False
         self._diff = []
 
@@ -76,7 +76,7 @@ class Cloner:
         if (err := self._clone(origin, name, props)) is not None:
             return Dataset.nil(), err
 
-        if self._module.check_mode:
+        if self._runner.check_mode:
             # the clone is skipped in check mode: predict the dataset instead
             # of querying a dataset that does not exist.
             return self._predict_dset(name, origin), None
@@ -101,7 +101,7 @@ class Cloner:
         return dset
 
     def _get_dset_origin(self, name: str) -> tuple[Dataset, Error | None]:
-        zfs = ZFS(self._module)
+        zfs = ZFS(self._runner)
 
         props, err = zfs.get(name, zfs.Property.ORIGIN, zfs.Property.MOUNTPOINT)
         if err is not None:
@@ -112,7 +112,7 @@ class Cloner:
         return Dataset(name=name, origin=origin, mountpoint=mountpoint), None
 
     def _get_latest_snapshot(self, dset: str) -> tuple[str, Error | None]:
-        zfs = ZFS(self._module)
+        zfs = ZFS(self._runner)
 
         snapshots, err = zfs.list(dset, ZFS.FSType.SNAPSHOT)
         if err is not None:
@@ -126,7 +126,7 @@ class Cloner:
     def _clone(
         self, origin: str, dset: str, props: dict[ZFS.Property, str]
     ) -> Error | None:
-        zfs = ZFS(self._module)
+        zfs = ZFS(self._runner)
 
         if (err := zfs.clone(origin, dset, props)) is not None:
             return err
@@ -136,7 +136,7 @@ class Cloner:
 
 
 def run(
-    module: AnsibleModuleProxy,
+    runner: Runner,
     params: dict[str, Any],
 ) -> tuple[dict, Error | None]:
     dset = params["name"]
@@ -145,7 +145,7 @@ def run(
     if err != None:
         return {}, err
 
-    cloner = Cloner(module)
+    cloner = Cloner(runner)
 
     dset, err = cloner.clone(origin, dset, props)
     if err is not None:
@@ -185,15 +185,8 @@ def main() -> None:
         supports_check_mode=True,
     )
 
-    module_proxy = AnsibleModuleProxy(
-        run_command=lambda cmd: cast(
-            tuple[int, str, str], module.run_command(cmd)
-        ),
-        check_mode=module.check_mode,
-    )
-
     try:
-        res, err = run(module_proxy, module.params)
+        res, err = run(cast(Runner, module), module.params)
         if err is not None:
             module.fail_json(msg=str(err))
 

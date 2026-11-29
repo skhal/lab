@@ -9,11 +9,12 @@ import importlib.util
 import os
 import sys
 import types
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Sequence
 from unittest import mock
 
 import pytest
-from ansible.module_utils.lab.module import AnsibleModuleProxy
 
 _MODULE_PATH = (
     Path(__file__).parents[4] / "roles/jail_skel/library/pkg_bootstrap.py"
@@ -46,11 +47,16 @@ _KEYS = "/usr/share/keys"
 _ROOT = "/jail"
 
 
+@dataclass(frozen=True)
+class FakeRunner:
+    check_mode: bool
+
+    def run_command(self, _: Sequence[str]) -> tuple[int, str, str]:
+        return (os.EX_OK, "", "")
+
+
 def new_pkg(pkg_bootstrap, *, check_mode: bool):
-    module = AnsibleModuleProxy(
-        run_command=lambda cmd: (os.EX_OK, "", ""), check_mode=check_mode
-    )
-    return pkg_bootstrap.PKG(module)
+    return pkg_bootstrap.PKG(FakeRunner(check_mode=check_mode))
 
 
 @pytest.fixture

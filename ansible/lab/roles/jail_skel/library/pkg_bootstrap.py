@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 DOCUMENTATION = r"""
 module: pkg_bootstrap
 short_description: Install packages into empty, non-running jail
@@ -70,29 +72,42 @@ import traceback
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.errors import Error
+from ansible.module_utils.lab.runner import Runner
 
 
 class PKG:
+    """PKG bootstraps pkg(8) at jail's rootdir.
+
+    It copies the keys and installs packages.
+
+    Args:
+        runner: a callable that knows how to run commands whether Ansible runs
+                in the check mode.
+    """
+
     _KEYS_PATH = "/usr/share/keys"
 
     _PKG_CMD = "/usr/sbin/pkg"
 
-    def __init__(self, module: AnsibleModule):
-        self._module = module
+    def __init__(self, runner: Runner):  # noqa: D107
+        self._runner = runner
         self._installed_packages = []
         self._changed = False
         self._diff = []
 
     @property
     def installed_packages(self):
+        """List of installed packages."""
         return self._installed_packages
 
     @property
     def changed(self):
+        """True if the installed packages changed."""
         return self._changed
 
     @property
     def diff(self):
+        """Changes in installed packages."""
         return self._diff
 
     def bootstrap(self, rootdir: str) -> Error | None:
@@ -116,7 +131,7 @@ class PKG:
         if not files:
             return
 
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             try:
                 for src, dst, _ in files:
                     os.makedirs(os.path.dirname(dst), mode=0o755, exist_ok=True)
@@ -189,9 +204,9 @@ class PKG:
         # Get a list of installed package names.
         cmd = [PKG._PKG_CMD, "--rootdir", rootdir, "query", "%n"]
 
-        rc, stdout, stderr = self._module.run_command(cmd)
+        rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return [], Error(str(stderr.strip()))
+            return [], Error(stderr.strip())
 
         installed_packages = set(stdout.splitlines())
         if not installed_packages:
@@ -207,7 +222,7 @@ class PKG:
     def _install_packages(
         self, packages: list[str], rootdir: str
     ) -> Error | None:
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             cmd = [
                 PKG._PKG_CMD,
                 "--rootdir",
@@ -216,9 +231,9 @@ class PKG:
                 "--yes",
             ] + packages
 
-            rc, _, stderr = self._module.run_command(cmd)
+            rc, _, stderr = self._runner.run_command(cmd)
             if rc != os.EX_OK:
-                return Error(str(stderr.strip()))
+                return Error(stderr.strip())
 
         self._installed_packages = packages
 
@@ -238,7 +253,7 @@ def run(module: AnsibleModule) -> tuple[dict, Error | None]:
     path = module.params["path"]
     packages = module.params["packages"]
 
-    pkg = PKG(module)
+    pkg = PKG(cast(Runner, module))
 
     if (err := pkg.bootstrap(path)) is not None:
         return {}, err
@@ -268,7 +283,7 @@ def main() -> None:
 
     try:
         res, err = run(module)
-        if err != None:
+        if err is not None:
             module.fail_json(msg=str(err))
         module.exit_json(**res)
     except Exception:

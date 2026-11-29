@@ -6,40 +6,41 @@
 from __future__ import annotations
 
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Callable, Optional, Sequence, override
+from typing import Sequence, cast
 
 import pytest
-from ansible.module_utils.lab.errors import Error
-from ansible.module_utils.lab.module import AnsibleModuleProxy
+from ansible.module_utils.lab.runner import Runner
 from ansible.module_utils.lab.zfs import ZFS
 
 
-class FakeAnsibleModule(AnsibleModuleProxy):
+class FakeAnsibleModule:
     def __init__(
         self,
         *,
         run_command_return: tuple[int, str, str],
         check_mode: bool,
     ):
-        super().__init__(
-            run_command=lambda _: run_command_return, check_mode=check_mode
-        )
+        self._run_command_return = run_command_return
+        self._check_mode = check_mode
         self._cmd = None
         self._params = dict(
             run_command_return=run_command_return, check_mode=check_mode
         )
 
     @property
+    def check_mode(self) -> bool:
+        return self._check_mode
+
+    @property
     def cmd(self):
         return self._cmd
 
-    @override
     def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
         if self._cmd is None:
             self._cmd = [cmd]
         else:
             self._cmd.append(cmd)
-        return super().run_command(cmd)
+        return self._run_command_return
 
     def __repr__(self):
         return f"FakeAnsibleModule(run_command_return={self._params['run_command_return']}, check_mode={self._params['check_mode']})"
@@ -248,7 +249,7 @@ class TestZFS_Get:
     )
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(module)
+        zfs = ZFS(cast(Runner, module))
 
         props, err = zfs.get(args.name, *args.props)
 
@@ -276,7 +277,7 @@ class TestZFS_Clone:
 
         _: KW_ONLY
         err: bool = False
-        cmd: Optional[list[str]] = field(default=None)
+        cmd: list[str] | None = field(default=None)
 
     _PARAMS = (
         pytest.param(
@@ -371,7 +372,7 @@ class TestZFS_Clone:
     @pytest.mark.parametrize("module,args,want", _PARAMS, indirect=["module"])
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(module)
+        zfs = ZFS(cast(Runner, module))
 
         err = zfs.clone(args.snapshot, args.dset, args.props)
 
@@ -484,7 +485,7 @@ class TestZFS_Create:
     @pytest.mark.parametrize("module,args,want", _PARAMS, indirect=["module"])
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(module)
+        zfs = ZFS(cast(Runner, module))
 
         err = zfs.create(args.dset, args.props, args.parent_props)
 
@@ -569,7 +570,7 @@ class TestZFS_List:
     @pytest.mark.parametrize("module,args,want", _PARAMS, indirect=["module"])
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(module)
+        zfs = ZFS(cast(Runner, module))
 
         out, err = zfs.list(args.dset, args.fstype)
 

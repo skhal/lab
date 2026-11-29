@@ -13,6 +13,7 @@ from typing import cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.errors import Error
+from ansible.module_utils.lab.runner import Runner
 
 
 class UserNotFoundError(Error):
@@ -120,10 +121,8 @@ class PW:
         Name = "-n"
         # keep-sorted end
 
-    def __init__(
-        self, module: AnsibleModule, *, rootdir: str | None = None
-    ) -> None:
-        self._module = module
+    def __init__(self, runner: Runner, *, rootdir: str | None = None) -> None:
+        self._runner = runner
         self._rootdir = rootdir
         self._changed = False
         self._diff = []
@@ -137,7 +136,7 @@ class PW:
         return self._diff
 
     def useradd(self, u: User, supplemental_groups: set[int]) -> Error | None:
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             if (err := self._useradd(u, supplemental_groups)) is not None:
                 return err
 
@@ -183,7 +182,7 @@ class PW:
                 ]
             )
 
-        rc, _, stderr = self._module.run_command(cmd)
+        rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return Error(
                 f"{PW.Command.UserAdd}: {stderr.strip()}\n{u}"
@@ -191,7 +190,7 @@ class PW:
             )
 
     def usermod(self, u: User) -> Error | None:
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             if (err := self._usermod(u)) is not None:
                 return err
 
@@ -230,7 +229,7 @@ class PW:
             ]
         )
 
-        rc, _, stderr = self._module.run_command(cmd)
+        rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return Error(f"{PW.Command.UserModify}: {stderr.strip()}\n{u}")
 
@@ -240,7 +239,7 @@ class PW:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
         cmd.extend([PW.Command.UserShow, "-a"])
 
-        rc, stdout, stderr = self._run_command(cmd)
+        rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return [], Error(f"{PW.Command.UserShow}: {stderr.strip()}")
 
@@ -248,11 +247,8 @@ class PW:
 
         return users, None
 
-    def _run_command(self, cmd: list) -> tuple[int, str, str]:
-        return cast(tuple[int, str, str], self._module.run_command(cmd))
-
     def groupadd(self, g: Group) -> Error | None:
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             if (err := self._groupadd(g)) is not None:
                 return err
 
@@ -282,12 +278,12 @@ class PW:
             ]
         )
 
-        rc, _, stderr = self._module.run_command(cmd)
+        rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return Error(f"{PW.Command.GroupAdd}: {stderr.strip()}\n{g}")
 
     def groupmod(self, g: Group) -> Error | None:
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             if (err := self._groupmod(g)) is not None:
                 return err
 
@@ -320,7 +316,7 @@ class PW:
             ]
         )
 
-        rc, _, stderr = self._module.run_command(cmd)
+        rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return Error(f"{PW.Command.GroupModify}: {stderr.strip()}\n{g}")
 
@@ -330,7 +326,7 @@ class PW:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
         cmd.extend([PW.Command.GroupShow, "-a"])
 
-        rc, stdout, stderr = self._run_command(cmd)
+        rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return [], Error(f"{PW.Command.GroupShow}: {stderr.strip()}")
 
@@ -349,8 +345,8 @@ class AdminDB:
 
 
 class UserMigrator:
-    def __init__(self, module: AnsibleModule) -> None:
-        self._module = module
+    def __init__(self, runner: Runner) -> None:
+        self._runner = runner
         self._migrated_users = []
         self._migrated_groups = []
         self._changed = False
@@ -401,7 +397,7 @@ class UserMigrator:
     def _getent(
         self, rootdir: str | None = None
     ) -> tuple[AdminDB, Error | None]:
-        pw = PW(self._module, rootdir=rootdir)
+        pw = PW(self._runner, rootdir=rootdir)
 
         users, err = pw.usershow_all()
         if err is not None:
@@ -475,7 +471,7 @@ class UserMigrator:
         if db.empty():
             return
 
-        pw = PW(self._module, rootdir=rootdir)
+        pw = PW(self._runner, rootdir=rootdir)
 
         group_users = {}
         for g in db.groups:
@@ -503,7 +499,7 @@ class UserMigrator:
         if db.empty():
             return
 
-        pw = PW(self._module, rootdir=rootdir)
+        pw = PW(self._runner, rootdir=rootdir)
 
         for g in db.groups:
             if (err := pw.groupmod(g)) is not None:
@@ -525,7 +521,7 @@ def run(module: AnsibleModule) -> tuple[dict, Error | None]:
     users = module.params["name"]
     dest = module.params["dest"]
 
-    um = UserMigrator(module)
+    um = UserMigrator(cast(Runner, module))
 
     if (err := um.migrate(users, dest)) is not None:
         return {}, err

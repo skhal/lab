@@ -9,12 +9,12 @@ import importlib.util
 import os
 import sys
 import types
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Sequence
 from unittest import mock
 
 import pytest
-from ansible.module_utils.lab.module import AnsibleModuleProxy
 
 _MODULE_PATH = (
     Path(__file__).parents[4] / "roles/jail_skel/library/user_migrate.py"
@@ -56,6 +56,12 @@ def test_user_not_found_error(user_migrate, users, want):
     assert str(err) == want
 
 
+@dataclass(frozen=True)
+class FakeRunner:
+    run_command: Callable[[Sequence[str]], tuple[int, str, str]]
+    check_mode: bool
+
+
 def test_pw_rootdir_defaults_to_none(user_migrate):
     commands: list[Sequence[str]] = []
 
@@ -63,7 +69,7 @@ def test_pw_rootdir_defaults_to_none(user_migrate):
         commands.append(cmd)
         return os.EX_OK, "", ""
 
-    module = AnsibleModuleProxy(run_command=run_command, check_mode=False)
+    module = FakeRunner(run_command=run_command, check_mode=False)
     pw = user_migrate.PW(module)
     user = user_migrate.User(
         name="foo", uid=1001, gid=1001, gecos="", home="/home/foo", shell="sh"
@@ -79,7 +85,7 @@ def test_pw_useradd_error_reports_groups(user_migrate):
     def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
         return 1, "", "boom"
 
-    module = AnsibleModuleProxy(run_command=run_command, check_mode=False)
+    module = FakeRunner(run_command=run_command, check_mode=False)
     pw = user_migrate.PW(module)
     user = user_migrate.User(
         name="foo", uid=1001, gid=1001, gecos="", home="/home/foo", shell="sh"

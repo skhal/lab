@@ -5,10 +5,9 @@
 
 import os
 from enum import StrEnum, auto
-from typing import List
 
 from ansible.module_utils.lab.errors import Error
-from ansible.module_utils.lab.module import AnsibleModuleProxy
+from ansible.module_utils.lab.runner import Runner
 
 # from ansible.module_utils.basic import AnsibleModule
 
@@ -74,8 +73,8 @@ class ZFS:
     _CMD = "/sbin/zfs"
     _ALLOWED_CREATE_PROPS = [Property.CAN_MOUNT, Property.READ_ONLY]
 
-    def __init__(self, module: AnsibleModuleProxy) -> None:
-        self._module = module
+    def __init__(self, runner: Runner) -> None:
+        self._runner = runner
         self._changed = False
         self._diff = []
 
@@ -89,7 +88,7 @@ class ZFS:
 
     def get(
         self, dset: str, *props: Property
-    ) -> tuple[List[str], Error | None]:
+    ) -> tuple[list[str], Error | None]:
         cmd = [
             ZFS._CMD,
             ZFS.Command.GET,
@@ -101,7 +100,7 @@ class ZFS:
             dset,
         ]
 
-        rc, stdout, _ = self._module.run_command(cmd)
+        rc, stdout, _ = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return [], DatasetNotExistError(dset)
 
@@ -110,7 +109,7 @@ class ZFS:
     def clone(
         self, snapshot: str, dset: str, props: dict[Property, str]
     ) -> Error | None:
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             if (err := self._clone(snapshot, dset, props)) is not None:
                 return err
 
@@ -132,7 +131,7 @@ class ZFS:
             cmd.extend((ZFS.CloneFlag.OPTION, f"{prop}={val}"))
         cmd.extend((snapshot, dset))
 
-        rc, _, stderr = self._module.run_command(cmd)
+        rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             if "dataset does not exist" in stderr:
                 return DatasetNotExistError(snapshot)
@@ -160,7 +159,7 @@ class ZFS:
         if err != None:
             return err
 
-        if not self._module.check_mode:
+        if not self._runner.check_mode:
             if (err := self._create(dset, props)) is not None:
                 return err
 
@@ -196,11 +195,11 @@ class ZFS:
             cmd.extend((ZFS.CreateFlag.OPTION, f"{prop}={val}"))
         cmd.append(dset)
 
-        rc, _, stderr = self._module.run_command(cmd)
+        rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return Error(stderr)
 
-    def list(self, dset: str, type: FSType) -> tuple[List[str], Error | None]:
+    def list(self, dset: str, type: FSType) -> tuple[list[str], Error | None]:
         cmd = [
             ZFS._CMD,
             ZFS.Command.LIST,
@@ -214,7 +213,7 @@ class ZFS:
             dset,
         ]
 
-        rc, stdout, stderr = self._module.run_command(cmd)
+        rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             return [], Error(stderr.strip())
 

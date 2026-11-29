@@ -14,7 +14,6 @@ from typing import Sequence
 from unittest import mock
 
 import pytest
-from ansible.module_utils.lab.module import AnsibleModuleProxy
 
 _MODULE_PATH = Path(__file__).parents[4] / "roles/jail/library/zfs_clone.py"
 
@@ -50,10 +49,12 @@ class FakeZFS:
         self,
         datasets: dict[str, tuple[str, str]] | None = None,
         snapshots: dict[str, list[str]] | None = None,
+        check_mode: bool = False,
     ) -> None:
         self.datasets = datasets or {}
         self.snapshots = snapshots or {}
         self.cloned: list[tuple[str, str]] = []
+        self.check_mode = check_mode
 
     def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
         if "get" in cmd:
@@ -76,17 +77,12 @@ class FakeZFS:
 
         return 1, "", "unexpected command"
 
-    def module(self, *, check_mode: bool = False) -> AnsibleModuleProxy:
-        return AnsibleModuleProxy(
-            run_command=self.run_command, check_mode=check_mode
-        )
-
 
 def test_run_clone_new_dataset(zfs_clone):
     fake = FakeZFS(snapshots={"zroot/src": ["zroot/src@a", "zroot/src@b"]})
     params = dict(name="zroot/dst", origin="zroot/src@a", props={})
 
-    got, err = zfs_clone.run(fake.module(), params)
+    got, err = zfs_clone.run(fake, params)
 
     assert err is None
     assert fake.cloned == [("zroot/src@a", "zroot/dst")]
@@ -98,7 +94,7 @@ def test_run_clone_latest_snapshot(zfs_clone):
     fake = FakeZFS(snapshots={"zroot/src": ["zroot/src@a", "zroot/src@b"]})
     params = dict(name="zroot/dst", origin="zroot/src", props={})
 
-    got, err = zfs_clone.run(fake.module(), params)
+    got, err = zfs_clone.run(fake, params)
 
     assert err is None
     assert fake.cloned == [("zroot/src@b", "zroot/dst")]
@@ -114,10 +110,11 @@ def test_run_check_mode_new_dataset(zfs_clone, origin, want_origin):
     fake = FakeZFS(
         datasets={"zroot/jail": ("-", "/jail")},
         snapshots={"zroot/src": ["zroot/src@a", "zroot/src@b"]},
+        check_mode=True,
     )
     params = dict(name="zroot/jail/dst", origin=origin, props={})
 
-    got, err = zfs_clone.run(fake.module(check_mode=True), params)
+    got, err = zfs_clone.run(fake, params)
 
     assert err is None
     assert fake.cloned == []
@@ -129,10 +126,10 @@ def test_run_check_mode_new_dataset(zfs_clone, origin, want_origin):
 
 
 def test_run_check_mode_missing_parent(zfs_clone):
-    fake = FakeZFS(snapshots={"zroot/src": ["zroot/src@a"]})
+    fake = FakeZFS(snapshots={"zroot/src": ["zroot/src@a"]}, check_mode=True)
     params = dict(name="zroot/dst", origin="zroot/src@a", props={})
 
-    got, err = zfs_clone.run(fake.module(check_mode=True), params)
+    got, err = zfs_clone.run(fake, params)
 
     assert err is None
     assert got["mountpoint"] == "/zroot/dst"
@@ -140,10 +137,12 @@ def test_run_check_mode_missing_parent(zfs_clone):
 
 
 def test_run_check_mode_existing_dataset(zfs_clone):
-    fake = FakeZFS(datasets={"zroot/dst": ("zroot/src@a", "/dst")})
+    fake = FakeZFS(
+        datasets={"zroot/dst": ("zroot/src@a", "/dst")}, check_mode=True
+    )
     params = dict(name="zroot/dst", origin="zroot/src@a", props={})
 
-    got, err = zfs_clone.run(fake.module(check_mode=True), params)
+    got, err = zfs_clone.run(fake, params)
 
     assert err is None
     assert got["mountpoint"] == "/dst"
@@ -158,7 +157,7 @@ def test_run_existing_dataset_is_idempotent(zfs_clone, origin):
     )
     params = dict(name="zroot/dst", origin=origin, props={})
 
-    got, err = zfs_clone.run(fake.module(), params)
+    got, err = zfs_clone.run(fake, params)
 
     assert err is None
     assert fake.cloned == []
@@ -172,7 +171,7 @@ def test_run_existing_dataset_origin_mismatch(zfs_clone):
     fake = FakeZFS(datasets={"zroot/dst": ("zroot/src@a", "/dst")})
     params = dict(name="zroot/dst", origin="zroot/src@b", props={})
 
-    _, err = zfs_clone.run(fake.module(), params)
+    _, err = zfs_clone.run(fake, params)
 
     assert err is not None
     assert "origin 'zroot/src@a'" in str(err)

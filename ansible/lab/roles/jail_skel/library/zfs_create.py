@@ -11,7 +11,7 @@ from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.errors import Error
-from ansible.module_utils.lab.module import AnsibleModuleProxy
+from ansible.module_utils.lab.runner import Runner
 from ansible.module_utils.lab.zfs import ZFS
 
 
@@ -55,7 +55,7 @@ def get_mountpoint_in_check_mode(
 
 
 def run(
-    module: AnsibleModuleProxy,
+    runner: Runner,
     params: dict[str, Any],
 ) -> tuple[dict, Error | None]:
     props, err = ZFS.parse_create_properties(params["props"])
@@ -68,7 +68,7 @@ def run(
 
     name = params["name"]
 
-    zfs = ZFS(module)
+    zfs = ZFS(runner)
 
     res, err = zfs.get(name, ZFS.Property.MOUNTPOINT)
     if err != None:
@@ -76,12 +76,12 @@ def run(
         if err != None:
             return {}, err
 
-        if module.check_mode:
+        if runner.check_mode:
             mountpoint, err = get_mountpoint_in_check_mode(zfs, name)
             res = [mountpoint]
         else:
             res, err = zfs.get(name, ZFS.Property.MOUNTPOINT)
-        if err != None:
+        if err is not None:
             return {}, err
 
     mountpoint, *_ = res
@@ -121,16 +121,9 @@ def main() -> None:
         supports_check_mode=True,
     )
 
-    module_proxy = AnsibleModuleProxy(
-        run_command=lambda cmd: cast(
-            tuple[int, str, str], module.run_command(cmd)
-        ),
-        check_mode=module.check_mode,
-    )
-
     try:
-        res, err = run(module_proxy, module.params)
-        if err != None:
+        res, err = run(cast(Runner, module), module.params)
+        if err is not None:
             module.fail_json(
                 msg=str(err),
             )
