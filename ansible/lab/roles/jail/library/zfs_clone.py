@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import traceback
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.errors import Error
@@ -137,7 +137,7 @@ class Cloner:
 
 def run(
     module: AnsibleModuleProxy,
-    params: frozendict[str, Any],
+    params: dict[str, Any],
 ) -> tuple[dict, Error | None]:
     dset = params["name"]
     origin = params["origin"]
@@ -186,7 +186,9 @@ def main() -> None:
     )
 
     module_proxy = AnsibleModuleProxy(
-        run_command=lambda cmd: module.run_command(cmd),
+        run_command=lambda cmd: cast(
+            tuple[int, str, str], module.run_command(cmd)
+        ),
         check_mode=module.check_mode,
     )
 

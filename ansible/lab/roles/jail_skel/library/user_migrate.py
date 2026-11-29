@@ -9,6 +9,7 @@ import os
 import traceback
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
+from typing import cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.errors import Error
@@ -135,7 +136,7 @@ class PW:
     def diff(self):
         return self._diff
 
-    def useradd(self, u: User, supplemental_groups: list[int]) -> Error | None:
+    def useradd(self, u: User, supplemental_groups: set[int]) -> Error | None:
         if not self._module.check_mode:
             if (err := self._useradd(u, supplemental_groups)) is not None:
                 return err
@@ -150,7 +151,7 @@ class PW:
             }
         )
 
-    def _useradd(self, u: User, supplemental_groups: list[int]) -> Error | None:
+    def _useradd(self, u: User, supplemental_groups: set[int]) -> Error | None:
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -239,13 +240,16 @@ class PW:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
         cmd.extend([PW.Command.UserShow, "-a"])
 
-        rc, stdout, stderr = self._module.run_command(cmd)
+        rc, stdout, stderr = self._run_command(cmd)
         if rc != os.EX_OK:
             return [], Error(f"{PW.Command.UserShow}: {stderr.strip()}")
 
         users = list(parse_passwd_record(line) for line in stdout.splitlines())
 
         return users, None
+
+    def _run_command(self, cmd: list) -> tuple[int, str, str]:
+        return cast(tuple[int, str, str], self._module.run_command(cmd))
 
     def groupadd(self, g: Group) -> Error | None:
         if not self._module.check_mode:
@@ -326,7 +330,7 @@ class PW:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
         cmd.extend([PW.Command.GroupShow, "-a"])
 
-        rc, stdout, stderr = self._module.run_command(cmd)
+        rc, stdout, stderr = self._run_command(cmd)
         if rc != os.EX_OK:
             return [], Error(f"{PW.Command.GroupShow}: {stderr.strip()}")
 

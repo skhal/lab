@@ -191,7 +191,7 @@ class PKG:
 
         rc, stdout, stderr = self._module.run_command(cmd)
         if rc != os.EX_OK:
-            return [], Error(stderr.strip())
+            return [], Error(str(stderr.strip()))
 
         installed_packages = set(stdout.splitlines())
         if not installed_packages:
@@ -218,7 +218,7 @@ class PKG:
 
             rc, _, stderr = self._module.run_command(cmd)
             if rc != os.EX_OK:
-                return Error(stderr.strip())
+                return Error(str(stderr.strip()))
 
         self._installed_packages = packages
 

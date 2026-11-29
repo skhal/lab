@@ -8,12 +8,10 @@ import json
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass
-from functools import wraps
-from typing import Callable, Optional, override
+from typing import override
 
 from ansible.errors import AnsibleError
 from ansible.module_utils.common.text.converters import to_text
-from ansible.plugins.connection import ssh
 from ansible.plugins.connection.ssh import Connection as SSHConnection
 
 # keep-sorted start
@@ -116,7 +114,7 @@ class Connection(SSHConnection):
         self._escalator = None
         self._jexec_args = None
         self._jail = None
-        self._remote_host = None
+        self._remote_host: str | None = None
 
     @property
     def escalator(self) -> Escalator:
@@ -177,10 +175,11 @@ class Connection(SSHConnection):
 
     @property
     def remote_host(self) -> str:
-        if not self._remote_host:
-            self._remote_host = (
-                self.get_option("host") or self._play_context.remote_addr
-            )
+        if self._remote_host is None:
+            host = self.get_option("host") or self._play_context.remote_addr
+            if not isinstance(host, str) or not host:
+                raise AnsibleError(f"{self.transport}: remote host is not set")
+            self._remote_host = host
         return self._remote_host
 
     @override
