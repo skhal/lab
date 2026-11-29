@@ -30,7 +30,6 @@ dns_unbound_stub_zones:
 doas_conf:
   - rule: permit nopass :wheel
     description: Permit members of the wheel group to perform actions as root without password.
-openssl_ca_host: ssl.lab.net
 pkg_aliases:
   # keep-sorted start
   outdated: "version -vRL="
@@ -43,6 +42,7 @@ pkg_install:
   - neovim
   # keep-sorted end
 pkg_repos_hostname: pkg.lab.net
+pki_cert_ca_host: ssl.lab.net
 pki_trust_host: ssl.lab.net
 ssh_allow_users:
   - "{{ ansible_user }}"

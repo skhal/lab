@@ -5,9 +5,9 @@
 
 ---
 # keep-sorted start
-openssl_ca_crt_file: /usr/local/share/certs/ca.crt
-openssl_ca_key_file: /usr/local/share/certs/private/ca.key
-openssl_ca_passphrase: !vault |
+pki_cert_ca_crt_file: /usr/local/share/certs/ca.crt
+pki_cert_ca_key_file: /usr/local/share/certs/private/ca.key
+pki_cert_ca_passphrase: !vault |
   $ANSIBLE_VAULT;1.1;AES256
   66633861626466373831306664303136653263313765363638343935383263383232613139303239
   6531623631393330376330333233393432663438663635360a376266633131616134636435356661

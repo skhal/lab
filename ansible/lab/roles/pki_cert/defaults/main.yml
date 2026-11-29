@@ -5,6 +5,9 @@
 
 ---
 # keep-sorted start newline_separated=yes
+# pki_cert_ca_host is the CA hostname.
+pki_cert_ca_host: "{{ undef(hint='CA hostname to sign certificates') }}"
+
 # pki_cert_renew_before is the time before expiration when to renew
 # certificates, e.g. 15d.
 pki_cert_renew_before: 15d
