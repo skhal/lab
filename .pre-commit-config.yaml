@@ -400,6 +400,7 @@ repos:
     description: "keep lines sorted"
     entry: keep-sorted
     language: system
+    stages: [pre-commit]
   - id: no-binary
     name: "No binaries"
     description: "binaries are not allowed"
