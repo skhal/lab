@@ -24,10 +24,10 @@
   hosts: pkgbuild.lab.net
   tags: validate-cert-build
   vars:
-    pkgbuild_ports:
+    pkg_build_ports:
       - sysutils/lab-certval
   roles:
-    - role: pkgbuild
+    - role: pkg_build
 
 - name: Certificate validation
   hosts: ssl

@@ -5,7 +5,7 @@
 
 ---
 - name: Build ports
-  loop: "{{ pkgbuild_ports }}"
+  loop: "{{ pkg_build_ports }}"
   loop_control:
     loop_var: _port
   ansible.builtin.include_tasks: _build_port.yml

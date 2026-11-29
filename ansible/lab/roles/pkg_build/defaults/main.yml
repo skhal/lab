@@ -1,0 +1,16 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# pkg_build_jail is the name of poudriere jail to run the build.
+pkg_build_jail: "{{ undef(hint='poudriere jail for build') }}"
+
+# pkg_build_overlay is the name of the overlay ports tree.
+pkg_build_overlay: "{{ undef(hint='overlay ports tree') }}"
+
+# pkg_build_ports is the list of ports to build.
+pkg_build_ports: "{{ undef(hint='list of ports to build') }}"
+# keep-sorted end

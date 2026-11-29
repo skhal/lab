@@ -6,6 +6,8 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: pkgbuild
+pkg_build_jail: 151amd64
+pkg_build_overlay: lab
 pkg_install:
   # keep-sorted start
   - FreeBSD-zfs
@@ -13,8 +15,6 @@ pkg_install:
   - doas
   - neovim
   # keep-sorted end
-pkgbuild_jail: 151amd64
-pkgbuild_overlay: lab
 pki_cert_spec:
   - name: Poudriere Web Cert
     path: "/usr/local/etc/nginx/ssl/poudriere.crt"

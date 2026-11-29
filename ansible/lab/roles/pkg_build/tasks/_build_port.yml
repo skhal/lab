@@ -9,13 +9,13 @@
   ansible.builtin.shell:
     cmd: |
       poudriere bulk \
-        -j {{ pkgbuild_jail }} \
-        {% if pkgbuild_overlay is defined %}
-          -O {{ pkgbuild_overlay }} \
+        -j {{ pkg_build_jail }} \
+        {% if pkg_build_overlay is defined %}
+          -O {{ pkg_build_overlay }} \
         {% endif %}
         {{ _port }}
-  register: pkgbuild_build_port_task
-  failed_when: pkgbuild_build_port_task.rc != 0
+  register: pkg_build_build_port_task
+  failed_when: pkg_build_build_port_task.rc != 0
   vars:
     _regex: "Built ports:.*{{ _port }}"
-  changed_when: pkgbuild_build_port_task.stdout | regex_search(_regex) is not none
+  changed_when: pkg_build_build_port_task.stdout | regex_search(_regex) is not none
