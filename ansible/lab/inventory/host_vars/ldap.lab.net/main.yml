@@ -6,7 +6,7 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: ldap
-openldap_server_addr: 10.0.0.3
+ldap_server_addr: 10.0.0.3
 openldap_server_bind_dn: cn=op,dc=lab,dc=net
 openldap_server_uri: ldap://ldap.lab.net
 pki_cert_spec:

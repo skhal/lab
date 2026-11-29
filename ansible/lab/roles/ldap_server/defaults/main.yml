@@ -1,0 +1,10 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# ldap_server_addr is the ip-address to listen to.
+ldap_server_addr: "{{ undef(hint='LDAP server IP address') }}"
+# keep-sorted end

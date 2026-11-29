@@ -5,9 +5,6 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# openldap_server_addr is the ip-address to listen to.
-openldap_server_addr: "{{ undef(hint='LDAP server IP address') }}"
-
 # openldap_server_bind_dn is the Distinguished Name for LDAP server
 # administrator.
 openldap_server_bind_dn: "{{ undef(hint='admin DN to bind to LDAP server') }}"

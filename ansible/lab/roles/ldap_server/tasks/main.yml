@@ -23,19 +23,19 @@
         state: file
         suffix: .diff
         prefix: ansible.slapd.ldif.
-      register: openldap_server_tempfile_task
-      failed_when: openldap_server_tempfile_task.path is not defined
+      register: ldap_server_tempfile_task
+      failed_when: ldap_server_tempfile_task.path is not defined
 
     - name: Create patch
       ansible.builtin.template:
         src: usr/local/etc/openldap/slapd.ldif.diff.j2
-        dest: "{{ openldap_server_tempfile_task.path }}"
+        dest: "{{ ldap_server_tempfile_task.path }}"
         mode: u=rw,g=r,o=r
 
     - name: Patch configuration
       become: true
       ansible.posix.patch:
-        src: "{{ openldap_server_tempfile_task.path }}"
+        src: "{{ ldap_server_tempfile_task.path }}"
         remote_src: true
         dest: "{{ _cfg_file }}"
         backup: true
@@ -43,9 +43,9 @@
 
     - name: Clean patch
       ansible.builtin.file:
-        path: "{{ openldap_server_tempfile_task.path }}"
+        path: "{{ ldap_server_tempfile_task.path }}"
         state: absent
-      when: openldap_server_tempfile_task.path is defined
+      when: ldap_server_tempfile_task.path is defined
 
 - name: Create configuration database
   vars:
@@ -55,11 +55,11 @@
     - name: Check configuration database
       ansible.builtin.stat:
         path: "{{ _db_path }}"
-      register: openldap_server_stat_db_task
+      register: ldap_server_stat_db_task
 
     - name: Create config db
-      when: not openldap_server_stat_db_task.stat.exists
-      notify: "openldap_server_start"
+      when: not ldap_server_stat_db_task.stat.exists
+      notify: "ldap_server_start"
       block:
         - name: Create database tree
           become: true
@@ -83,8 +83,8 @@
                 -n0
                 -F {{ _db_path }}
                 -l {{ _cfg_file }}
-          register: openldap_server_slapadd_task
-          changed_when: openldap_server_slapadd_task is succeeded
+          register: ldap_server_slapadd_task
+          changed_when: ldap_server_slapadd_task is succeeded
 
         - name: Fix database ownership
           become: true
@@ -102,7 +102,7 @@
             loop_var: _path
 
 - name: Configure service
-  notify: "openldap_server_start"
+  notify: "ldap_server_start"
   vars:
     _rc_file: /usr/local/etc/rc.conf.d/slapd
   block:
@@ -131,7 +131,7 @@
         # noqa jinja[spacing]
         value: >-
           -h 'ldapi://%2Fvar%2Frun%2Fopenldap%2Fldapi
-          {%- if openldap_server_addr %} ldap://{{ openldap_server_addr }}{% endif -%}
+          {%- if ldap_server_addr %} ldap://{{ ldap_server_addr }}{% endif -%}
           ' -s 256
         path: "{{ _rc_file }}"
 
