@@ -28,8 +28,7 @@ pkg_install:
   - protobuf
   - protobuf-go
   - py312-pre-commit
-  - py312-pyrefly # Python type checker for pre-commit
-  - py312-ty # Python LSP
+  - py312-pyrefly # Python type checker and LSP
   - python315
   - ruff # Python linter in Rust
   - rust

@@ -32,6 +32,7 @@ poetry
 pre-commit
 protobuf
 protoc-gen-go
+pyrefly
 python
 ripgrep
 rsync
@@ -39,7 +40,6 @@ rust
 superhtml
 tmux
 tree
-ty
 universal-ctags
 unzip
 # keep-sorted end
