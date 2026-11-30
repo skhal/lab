@@ -3,6 +3,8 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+"""Clones a ZFS snapshot into a dataset with optional properties."""
+
 from __future__ import annotations
 
 import traceback
@@ -16,43 +18,67 @@ from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
 class SnapshotNotFoundError(Error):
-    def __init__(self, name: str) -> None:
+    """Means the snapshot is not found.
+
+    Args:
+        name: the snapshot name.
+    """
+
+    def __init__(self, name: str) -> None:  # noqa: D107
         super().__init__(f"snapshot '{name}' not found")
-
-
-class UnsupportedSnapshotError(Error):
-    def __init__(self, name: str) -> None:
-        super().__init__(f"unsupported snapshot '{name}'")
 
 
 @dataclass(frozen=True)
 class Dataset:
+    """Describes a ZFS dataset with selected properties."""
+
     name: str
     origin: str
     mountpoint: str
 
     @staticmethod
     def nil() -> Dataset:
+        """Constructs an zero value for the dataset."""
         return Dataset("", "", "")
 
 
 class Cloner:
+    """Clones a snapshot."""
+
     def __init__(self, runner: Runner) -> None:
+        """Initializes the cloner.
+
+        Args:
+            runner: runs the commands and reports whether Ansible runs in the
+                check mode.
+        """
         self._runner = runner
         self._changed = False
         self._diff = []
 
     @property
     def changed(self):
+        """Returns whether the state has changed."""
         return self._changed
 
     @property
     def diff(self):
+        """Returns a state diff with a list of created datasets."""
         return self._diff
 
     def clone(
         self, origin: str, name: str, props: dict[ZFS.Property, str]
     ) -> tuple[Dataset | None, Error | None]:
+        """Clones a snapshot into a dataset with optional properties.
+
+        Args:
+            origin: the snapshot to clone.
+            name: the target dataset.
+            props: a list of optional properties to set on the target dataset.
+
+        Returns:
+            A cloned dataset or an error upon a failure.
+        """
         dset = self._maybe_get_dset_origin(name)
 
         if "@" not in origin:
@@ -95,7 +121,7 @@ class Cloner:
 
     def _maybe_get_dset_origin(self, name: str) -> Dataset | None:
         dset, err = self._get_dset_origin(name)
-        if err != None:
+        if err is not None:
             return None
 
         return dset
@@ -139,10 +165,20 @@ def run(
     runner: Runner,
     params: dict[str, Any],
 ) -> tuple[dict, Error | None]:
+    """Runs the module.
+
+    Args:
+        runner: runs the commands and reports whether the check mode is active.
+        params: module params.
+
+    Returns:
+        A module summary with the cloned dataset properties (name, origin,
+        mountpoint, etc.), changed status and diff or an error upon a failure.
+    """
     dset = params["name"]
     origin = params["origin"]
     props, err = ZFS.parse_create_properties(params["props"])
-    if err != None:
+    if err is not None:
         return {}, err
 
     cloner = Cloner(runner)
@@ -166,6 +202,7 @@ def run(
 
 
 def main() -> None:
+    """Module's entry point."""
     spec_on_off_noauto = dict(type=str, choices=["on", "off", "noauto"])
     spec_on_off = dict(type=str, choices=["on", "off"])
 
