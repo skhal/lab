@@ -12,17 +12,15 @@ import traceback
 from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.lab.zfs import ZFS
-from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible.module_utils.lab.zfs import ZFS, DatasetNotExistError
+from ansible_collections.lab.general.plugins.module_utils.error import LabError
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
-def get_mountpoint_in_check_mode(
-    zfs: ZFS, dset: str
-) -> tuple[str, Error | None]:
+def get_mountpoint_in_check_mode(zfs: ZFS, dset: str) -> str:
     """Builds a mountpoint based on the first available parent dataset.
 
-    It does not fail if the dataset does not exist. Instead, it find the
+    It does not fail if the dataset does not exist. Instead, it finds the
     mountpoint of the first available parent dataset to use as a base. Then
     it appends the child datasets to that base.
 
@@ -35,69 +33,58 @@ def get_mountpoint_in_check_mode(
         cannot open 'zroot/yo': dataset does not exist
 
         >>> get_mountpoint_in_check_mode(zfs, "zroot/foo/bar/baz")
-        ("/example/foo/bar/baz", None)
+        "/example/foo/bar/baz"
+
+    Raises:
+        DatasetNotExistError: neither the dataset nor any parent exists.
+        CommandError: other zfs-get(8) command errors.
     """
     paths = []
     while True:
-        res, err = zfs.get(dset, ZFS.Property.MOUNTPOINT)
-        if err is not None:
+        try:
+            res = zfs.get(dset, ZFS.Property.MOUNTPOINT)
+        except DatasetNotExistError:
             parent, base = os.path.split(dset)
             if parent == "":
-                return "", err
+                raise
 
             paths.append(base)
             dset = parent
-
             continue
 
         (mountpoint,) = res
         paths.reverse()
-        return os.path.join(mountpoint, *paths), None
+        return os.path.join(mountpoint, *paths)
 
 
-def run(
-    runner: Runner,
-    params: dict[str, Any],
-) -> tuple[dict, Error | None]:
+def run(runner: Runner, params: dict[str, Any]) -> dict:
     """Runs the module."""
-    props, err = ZFS.parse_create_properties(params["props"])
-    if err is not None:
-        return {}, err
-
-    parent_props, err = ZFS.parse_create_properties(params["parent_props"])
-    if err is not None:
-        return {}, err
+    props = ZFS.parse_create_properties(params["props"])
+    parent_props = ZFS.parse_create_properties(params["parent_props"])
 
     name = params["name"]
 
     zfs = ZFS(runner)
 
-    res, err = zfs.get(name, ZFS.Property.MOUNTPOINT)
-    if err is not None:
-        err = zfs.create(name, props, parent_props)
-        if err is not None:
-            return {}, err
+    try:
+        res = zfs.get(name, ZFS.Property.MOUNTPOINT)
+    except DatasetNotExistError:
+        zfs.create(name, props, parent_props)
 
         if runner.check_mode:
-            mountpoint, err = get_mountpoint_in_check_mode(zfs, name)
-            res = [mountpoint]
+            res = [get_mountpoint_in_check_mode(zfs, name)]
         else:
-            res, err = zfs.get(name, ZFS.Property.MOUNTPOINT)
-        if err is not None:
-            return {}, err
+            res = zfs.get(name, ZFS.Property.MOUNTPOINT)
 
     mountpoint, *_ = res
 
-    return (
-        dict(
-            name=name, mountpoint=mountpoint, changed=zfs.changed, diff=zfs.diff
-        ),
-        None,
+    return dict(
+        name=name, mountpoint=mountpoint, changed=zfs.changed, diff=zfs.diff
     )
 
 
 def main() -> None:
-    """Modules entry point."""
+    """Module entry point."""
     spec_on_off_noauto = dict(type=str, choices=["on", "off", "noauto"])
     spec_on_off = dict(type=str, choices=["on", "off"])
 
@@ -125,13 +112,10 @@ def main() -> None:
     )
 
     try:
-        res, err = run(cast(Runner, module), module.params)
-        if err is not None:
-            module.fail_json(
-                msg=str(err),
-            )
-
+        res = run(cast(Runner, module), module.params)
         module.exit_json(**res)
+    except LabError as err:
+        module.fail_json(msg=str(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 

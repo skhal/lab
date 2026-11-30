@@ -12,20 +12,42 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.lab.zfs import ZFS
-from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible.module_utils.lab.zfs import ZFS, DatasetNotExistError
+from ansible_collections.lab.general.plugins.module_utils.error import LabError
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
-class SnapshotNotFoundError(Error):
-    """Means the snapshot is not found.
-
-    Args:
-        name: the snapshot name.
-    """
+class SnapshotNotFoundError(LabError):
+    """The snapshot is not found."""
 
     def __init__(self, name: str) -> None:  # noqa: D107
+        """Initializes the SnapshtoNotFoundError.
+
+        Args:
+            name: the snapshot name.
+        """
         super().__init__(f"snapshot '{name}' not found")
+        self.snapshot = name
+
+
+class OriginMismatchError(LabError):
+    """Dataset origin does not match the expectation."""
+
+    def __init__(self, dset: str, origin: str, want_origin: str) -> None:
+        """Initializes the OriginMismatchError.
+
+        Args:
+            dset: the dataset name.
+            origin: the dataset's origin.
+            want_origin: the expected origin.
+        """
+        super().__init__(
+            f"dataset '{dset}' origin '{origin}' does not match "
+            f"requested origin '{want_origin}'"
+        )
+        self.dset = dset
+        self.origin = origin
+        self.want_origin = want_origin
 
 
 @dataclass(frozen=True)
@@ -68,7 +90,7 @@ class Cloner:
 
     def clone(
         self, origin: str, name: str, props: dict[ZFS.Property, str]
-    ) -> tuple[Dataset | None, Error | None]:
+    ) -> Dataset:
         """Clones a snapshot into a dataset with optional properties.
 
         Args:
@@ -76,36 +98,33 @@ class Cloner:
             name: the target dataset.
             props: a list of optional properties to set on the target dataset.
 
+        Raises:
+            OriginMismatchError: the dataset exists with a different origin.
+            SnapshotNotFoundError: the origin dataset has no snapshots.
+            DatasetNotExistError: the origin snapshot does not exist.
+            CommandError: other zfs(8) command errors.
+
         Returns:
-            A cloned dataset or an error upon a failure.
+            A cloned dataset.
         """
         dset = self._maybe_get_dset_origin(name)
 
         if "@" not in origin:
             if dset:
-                return dset, None
-
-            snapshot, err = self._get_latest_snapshot(origin)
-            if err is not None:
-                return None, err
-
-            origin = snapshot
+                return dset
+            origin = self._get_latest_snapshot(origin)
 
         if dset:
             if dset.origin != origin:
-                return None, Error(
-                    f"dataset '{name}' origin '{dset.origin}' does not match "
-                    f"requested origin '{origin}'"
-                )
-            return dset, None
+                raise OriginMismatchError(name, dset.origin, origin)
+            return dset
 
-        if (err := self._clone(origin, name, props)) is not None:
-            return Dataset.nil(), err
+        self._clone(origin, name, props)
 
         if self._runner.check_mode:
             # the clone is skipped in check mode: predict the dataset instead
             # of querying a dataset that does not exist.
-            return self._predict_dset(name, origin), None
+            return self._predict_dset(name, origin)
 
         return self._get_dset_origin(name)
 
@@ -120,51 +139,42 @@ class Cloner:
         return Dataset(name=name, origin=origin, mountpoint=mountpoint)
 
     def _maybe_get_dset_origin(self, name: str) -> Dataset | None:
-        dset, err = self._get_dset_origin(name)
-        if err is not None:
+        try:
+            dset = self._get_dset_origin(name)
+        except DatasetNotExistError:
             return None
-
         return dset
 
-    def _get_dset_origin(self, name: str) -> tuple[Dataset, Error | None]:
+    def _get_dset_origin(self, name: str) -> Dataset:
+        zfs = ZFS(self._runner)
+        origin, mountpoint = zfs.get(
+            name, zfs.Property.ORIGIN, zfs.Property.MOUNTPOINT
+        )
+        return Dataset(name=name, origin=origin, mountpoint=mountpoint)
+
+    def _get_latest_snapshot(self, dset: str) -> str:
         zfs = ZFS(self._runner)
 
-        props, err = zfs.get(name, zfs.Property.ORIGIN, zfs.Property.MOUNTPOINT)
-        if err is not None:
-            return Dataset.nil(), err
-
-        origin, mountpoint = props
-
-        return Dataset(name=name, origin=origin, mountpoint=mountpoint), None
-
-    def _get_latest_snapshot(self, dset: str) -> tuple[str, Error | None]:
-        zfs = ZFS(self._runner)
-
-        snapshots, err = zfs.list(dset, ZFS.FSType.SNAPSHOT)
-        if err is not None:
-            return "", err
-
+        snapshots = zfs.list(dset, ZFS.FSType.SNAPSHOT)
         if not snapshots:
-            return "", SnapshotNotFoundError("latest")
+            raise SnapshotNotFoundError("latest")
 
-        return snapshots[-1], None
+        return snapshots[-1]
 
     def _clone(
         self, origin: str, dset: str, props: dict[ZFS.Property, str]
-    ) -> Error | None:
+    ) -> None:
         zfs = ZFS(self._runner)
+        zfs.clone(origin, dset, props)
 
-        if (err := zfs.clone(origin, dset, props)) is not None:
-            return err
-
-        self._changed |= zfs._changed
+        self._changed |= zfs.changed
         self._diff.extend(zfs.diff)
 
 
 def run(
     runner: Runner,
     params: dict[str, Any],
-) -> tuple[dict, Error | None]:
+) -> dict:
     """Runs the module.
 
     Args:
@@ -173,31 +183,21 @@ def run(
 
     Returns:
         A module summary with the cloned dataset properties (name, origin,
-        mountpoint, etc.), changed status and diff or an error upon a failure.
+        mountpoint, etc.), changed status and diff.
     """
     dset = params["name"]
     origin = params["origin"]
-    props, err = ZFS.parse_create_properties(params["props"])
-    if err is not None:
-        return {}, err
+    props = ZFS.parse_create_properties(params["props"])
 
     cloner = Cloner(runner)
+    dset = cloner.clone(origin, dset, props)
 
-    dset, err = cloner.clone(origin, dset, props)
-    if err is not None:
-        return {}, err
-
-    assert dset is not None
-
-    return (
-        dict(
-            name=dset.name,
-            origin=dset.origin,
-            mountpoint=dset.mountpoint,
-            changed=cloner.changed,
-            diff=cloner.diff,
-        ),
-        None,
+    return dict(
+        name=dset.name,
+        origin=dset.origin,
+        mountpoint=dset.mountpoint,
+        changed=cloner.changed,
+        diff=cloner.diff,
     )
 
 
@@ -223,11 +223,10 @@ def main() -> None:
     )
 
     try:
-        res, err = run(cast(Runner, module), module.params)
-        if err is not None:
-            module.fail_json(msg=str(err))
-
+        res = run(cast(Runner, module), module.params)
         module.exit_json(**res)
+    except LabError as err:
+        module.fail_json(msg=str(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 

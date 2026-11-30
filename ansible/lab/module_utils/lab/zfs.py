@@ -14,23 +14,24 @@ It implements some of the ZFS commands with selected flags. For example:
 import os
 from enum import StrEnum, auto
 
-from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible_collections.lab.general.plugins.module_utils.error import LabError
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
-class InvalidPropertyError(Error):
-    """The ZFS property is unknown or not allowed.
+class PropertyNotAllowedError(LabError):
+    """The ZFS property is not allowed.
 
     Args:
         name: the property name.
     """
 
     def __init__(self, name: str) -> None:  # noqa: D107
-        super().__init__(f"invalid property '{name}'")
+        super().__init__(f"property '{name}' is not allowed")
+        self.property = name
 
 
-class DatasetNotExistError(Error):
-    """The dataset does not exit.
+class DatasetNotExistError(LabError):
+    """The dataset does not exist.
 
     Args:
         name: the dataset name.
@@ -38,6 +39,20 @@ class DatasetNotExistError(Error):
 
     def __init__(self, name: str) -> None:  # noqa: D107
         super().__init__(f"can't open '{name}': dataset does not exist")
+        self.dataset = name
+
+
+class CommandError(LabError):
+    """Generic error of a failed zfs(8) command.
+
+    Args:
+        cmd: failed zfs(8) command.
+        stderr: command's standard error stream.
+    """
+
+    def __init__(self, cmd: str, stderr: str) -> None:  # noqa: D107
+        super().__init__(f"zfs {cmd} error:\n{stderr}")
+        self.cmd = cmd
 
 
 class ZFS:
@@ -124,18 +139,19 @@ class ZFS:
         """Returns a list of ZFS changes when the state changes."""
         return self._diff
 
-    def get(
-        self, dset: str, *props: Property
-    ) -> tuple[list[str], Error | None]:
+    def get(self, dset: str, *props: Property) -> list[str]:
         """Get a list of dataset properties.
 
         Args:
-            dset: the dataset name to get properties for.
+            dset: the dataset name.
             props: a list of properties to retrieve.
 
+        Raises:
+            DatasetNotExistError: requested dataset does not exist.
+            CommandError: other command errors.
+
         Returns:
-            A list of property values, sorted in the requested order, or an
-            error upon a failure.
+            A list of property values, sorted in the requested order.
         """
         cmd = [
             ZFS._CMD,
@@ -148,29 +164,29 @@ class ZFS:
             dset,
         ]
 
-        rc, stdout, _ = self._runner.run_command(cmd)
+        rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return [], DatasetNotExistError(dset)
+            if "dataset does not exist" in stderr:
+                raise DatasetNotExistError(dset)
+            raise CommandError(ZFS.Command.GET, stderr.strip())
 
-        return stdout.splitlines(), None
+        return stdout.splitlines()
 
     def clone(
         self, snapshot: str, dset: str, props: dict[Property, str]
-    ) -> Error | None:
+    ) -> None:
         """Clones a snapshot into a dataset with optional properties.
 
         Args:
             snapshot: the snapshot to clone.
-            dset: the target datasaet.
+            dset: the target dataset.
             props: an optional map of properties to apply to the target dataset.
 
-        Returns:
-            An error upon a failure.
+        Raises:
+            DatasetNotExistError: the snapshot does not exist.
+            CommandError: failed zfs-clone(8) standard error.
         """
-        if not self._runner.check_mode:
-            if (err := self._clone(snapshot, dset, props)) is not None:
-                return err
-
+        self._clone(snapshot, dset, props)
         self._changed = True
         self._diff.append(
             {
@@ -183,7 +199,10 @@ class ZFS:
 
     def _clone(
         self, snapshot: str, dset: str, props: dict[Property, str]
-    ) -> Error | None:
+    ) -> None:
+        if self._runner.check_mode:
+            return
+
         cmd = [ZFS._CMD, ZFS.Command.CLONE]
         for prop, val in props.items():
             cmd.extend((ZFS.CloneFlag.OPTION, f"{prop}={val}"))
@@ -192,21 +211,19 @@ class ZFS:
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
             if "dataset does not exist" in stderr:
-                return DatasetNotExistError(snapshot)
-            return Error(stderr.strip())
-
-        return None
+                raise DatasetNotExistError(snapshot)
+            raise CommandError(ZFS.Command.CLONE, stderr.strip())
 
     def create(
         self,
         dset: str,
         props: dict[Property, str] | None = None,
         parent_props: dict[Property, str] | None = None,
-    ) -> Error | None:
+    ) -> None:
         """Creates a ZFS dataset and missing parents.
 
         The dataset may get optional properties. Parent datasets get a separate
-        map of properties, e.g. parents are read-onle and the leaf dataset is
+        map of properties, e.g. parents are read-only and the leaf dataset is
         writable.
 
         Args:
@@ -214,21 +231,15 @@ class ZFS:
             props: dataset properties.
             parent_props: parent dataset properties.
 
-        Returns:
-            An error upon a failure.
+        Raises:
+            CommandError: failed command output.
         """
         if parent_props is None:
             parent_props = {}
         if props is None:
             props = {}
-        err = self._maybe_create_parent(dset, parent_props)
-        if err is not None:
-            return err
-
-        if not self._runner.check_mode:
-            if (err := self._create(dset, props)) is not None:
-                return err
-
+        self._maybe_create_parent(dset, parent_props)
+        self._create(dset, props)
         self._changed = True
         self._diff.append(
             {
@@ -244,18 +255,20 @@ class ZFS:
 
     def _maybe_create_parent(
         self, dset: str, props: dict[Property, str]
-    ) -> Error | None:
+    ) -> None:
         head, _ = os.path.split(dset)
         if "/" not in head:
             return
 
-        _, err = self.get(head, ZFS.Property.NAME)
-        if err is not None:
-            return self.create(head, props, props)
+        try:
+            self.get(head, ZFS.Property.NAME)
+        except DatasetNotExistError:
+            self.create(head, props, props)
 
-        return None
+    def _create(self, dset: str, props: dict[Property, str]) -> None:
+        if self._runner.check_mode:
+            return
 
-    def _create(self, dset: str, props: dict[Property, str]) -> Error | None:
         cmd = [ZFS._CMD, ZFS.Command.CREATE]
         for prop, val in props.items():
             cmd.extend((ZFS.CreateFlag.OPTION, f"{prop}={val}"))
@@ -263,18 +276,21 @@ class ZFS:
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return Error(stderr)
+            raise CommandError(ZFS.Command.CREATE, stderr.strip())
 
-    def list(self, dset: str, type: FSType) -> tuple[list[str], Error | None]:
+    def list(self, dset: str, type: FSType) -> list[str]:
         """Lists snapshots for a dataset.
 
         Args:
             dset: the target dataset.
             type: the file system type to list.
 
+        Raises:
+            DatasetNotExistError: requested dataset does not exist.
+            CommandError: failed command output.
+
         Returns:
-            A list of snapshots srted in zfs-list(8) order or an error in case
-            of a failure.
+            A list of snapshots sorted in zfs-list(8) order.
         """
         cmd = [
             ZFS._CMD,
@@ -291,20 +307,33 @@ class ZFS:
 
         rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return [], Error(stderr.strip())
+            if "dataset does not exist" in stderr:
+                raise DatasetNotExistError(dset)
+            raise CommandError(ZFS.Command.LIST, stderr.strip())
 
-        return stdout.splitlines(), None
+        return stdout.splitlines()
 
     @staticmethod
     def parse_create_properties(
         props: dict,
-    ) -> tuple[dict[Property, str], Error | None]:
-        """Converts ZFS properties from strings to strong types."""
+    ) -> dict[Property, str]:
+        """Builds a map of allowed zfs-create(8) properties.
+
+        It restricts what properties can be set with zfs-create(8).
+
+        Raises:
+            PropertyNotAllowedError: if the property is not allowed.
+
+        Returns:
+            A map of the allowed properties and their values.
+        """
         propByName = dict({str(p): p for p in ZFS._ALLOWED_CREATE_PROPS})
+
         parsed_props = {}
         for name, val in props.items():
             prop = propByName.get(name)
             if prop is None:
-                return {}, InvalidPropertyError(name)
+                raise PropertyNotAllowedError(name)
             parsed_props[prop] = val
-        return parsed_props, None
+
+        return parsed_props

@@ -5,11 +5,12 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Sequence, cast
+from typing import Any, Sequence, cast
 
 import pytest
-from ansible.module_utils.lab.zfs import ZFS
+from ansible.module_utils.lab.zfs import ZFS, CommandError, DatasetNotExistError
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
@@ -61,7 +62,7 @@ class TestZFS_Get:
         __test__ = False
 
         _: KW_ONLY
-        err: bool = False
+        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
         cmd: list[str] = field(default_factory=list)
         props: list[str] = field(default_factory=list)
 
@@ -117,14 +118,18 @@ class TestZFS_Get:
         ),
         pytest.param(
             ModuleParams(
-                run_command_return=(1, "", "zroot/test-dset does not exist"),
+                run_command_return=(
+                    1,
+                    "",
+                    "cannot open 'zroot/test-dset': dataset does not exist",
+                ),
             ),
             Args(
                 name="zroot/test-dset",
                 props=[ZFS.Property.NAME],
             ),
             Want(
-                err=True,
+                expect=pytest.raises(DatasetNotExistError),
                 cmd=[
                     "/sbin/zfs",
                     ZFS.Command.GET,
@@ -140,7 +145,11 @@ class TestZFS_Get:
         ),
         pytest.param(
             ModuleParams(
-                run_command_return=(1, "", "zroot/test-dset does not exist"),
+                run_command_return=(
+                    1,
+                    "",
+                    "cannot open 'zroot/test-dset': dataset does not exist",
+                ),
                 check_mode=True,
             ),
             Args(
@@ -148,7 +157,7 @@ class TestZFS_Get:
                 props=[ZFS.Property.NAME],
             ),
             Want(
-                err=True,
+                expect=pytest.raises(DatasetNotExistError),
                 cmd=[
                     "/sbin/zfs",
                     ZFS.Command.GET,
@@ -234,13 +243,11 @@ class TestZFS_Get:
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
         zfs = ZFS(cast(Runner, module))
 
-        props, err = zfs.get(args.name, *args.props)
+        props = []
+        with want.expect:
+            props = zfs.get(args.name, *args.props)
 
         assert module.cmd == [want.cmd]
-        if want.err:
-            assert err is not None
-        else:
-            assert err is None
         assert props == want.props
 
 
@@ -259,7 +266,7 @@ class TestZFS_Clone:
         __test__ = False
 
         _: KW_ONLY
-        err: bool = False
+        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
         cmd: list[str] | None = field(default=None)
 
     _PARAMS = (
@@ -288,7 +295,7 @@ class TestZFS_Clone:
                 dset="test-target",
             ),
             Want(
-                err=True,
+                expect=pytest.raises(CommandError),
                 cmd=[
                     "/sbin/zfs",
                     ZFS.Command.CLONE,
@@ -357,13 +364,10 @@ class TestZFS_Clone:
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
         zfs = ZFS(cast(Runner, module))
 
-        err = zfs.clone(args.snapshot, args.dset, args.props)
+        with want.expect:
+            zfs.clone(args.snapshot, args.dset, args.props)
 
         assert module.cmd == (None if want.cmd is None else [want.cmd])
-        if want.err:
-            assert err is not None
-        else:
-            assert err is None
 
 
 class TestZFS_Create:
@@ -381,7 +385,7 @@ class TestZFS_Create:
         __test__ = False
 
         _: KW_ONLY
-        err: bool = False
+        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
         cmd: list[list[str]] = field(default_factory=list)
 
     _PARAMS = (
@@ -409,7 +413,7 @@ class TestZFS_Create:
                 dset="zroot/test-target",
             ),
             Want(
-                err=True,
+                expect=pytest.raises(CommandError),
                 cmd=[
                     [
                         "/sbin/zfs",
@@ -470,13 +474,10 @@ class TestZFS_Create:
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
         zfs = ZFS(cast(Runner, module))
 
-        err = zfs.create(args.dset, args.props, args.parent_props)
+        with want.expect:
+            zfs.create(args.dset, args.props, args.parent_props)
 
         assert module.cmd == want.cmd
-        if want.err:
-            assert err is not None
-        else:
-            assert err is None
 
 
 class TestZFS_List:
@@ -493,7 +494,7 @@ class TestZFS_List:
         __test__ = False
 
         _: KW_ONLY
-        err: bool = False
+        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
         cmd: list[str] = field(default_factory=list)
         out: list[str] = field(default_factory=list)
 
@@ -534,7 +535,7 @@ class TestZFS_List:
                 fstype=ZFS.FSType.SNAPSHOT,
             ),
             Want(
-                err=True,
+                expect=pytest.raises(DatasetNotExistError),
                 cmd=[
                     "/sbin/zfs",
                     "list",
@@ -555,11 +556,9 @@ class TestZFS_List:
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
         zfs = ZFS(cast(Runner, module))
 
-        out, err = zfs.list(args.dset, args.fstype)
+        out = []
+        with want.expect:
+            out = zfs.list(args.dset, args.fstype)
 
         assert module.cmd == [want.cmd]
-        if want.err:
-            assert err is not None
-        else:
-            assert err is None
         assert out == want.out
