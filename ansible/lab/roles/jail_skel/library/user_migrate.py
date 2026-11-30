@@ -3,6 +3,13 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+"""Migrates users between different root dirs.
+
+user_migrate module migrates requested users from the source to the target root
+dir using pw(8), e.g. from the hosting system into a newly created jail. It also
+migrates supplemental groups as needed.
+"""
+
 from __future__ import annotations
 
 import os
@@ -17,12 +24,20 @@ from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
 class UserNotFoundError(Error):
-    def __init__(self, *users: str) -> None:
+    """Means requested users are not found.
+
+    Args:
+        users: a list of users that are not found.
+    """
+
+    def __init__(self, *users: str) -> None:  # noqa: D107
         super().__init__(f"users '{','.join(users)}' not found")
 
 
 @dataclass(eq=True, frozen=True)
 class User:
+    """Describes a user from `getent passwd`."""
+
     name: str
     uid: int
     gid: int
@@ -31,12 +46,17 @@ class User:
     shell: str
 
 
-# passwd record:
-#   % pw usershow root
-#   root:*:0:0::0:0:Charlie &:/root:/bin/tcsh
-#
-# ref: https://github.com/freebsd/freebsd-src/blob/9145e8a2ebe57b260e8e929043ed2052188eddae/lib/libutil/pw_util.c#L400-L403
 class PasswdIndex(IntEnum):
+    """Indices into the passwd(5) record.
+
+    A passwd record example is:
+      % pw usershow root
+      root:*:0:0::0:0:Charlie &:/root:/bin/tcsh
+
+    See the indices list at:
+    https://github.com/freebsd/freebsd-src/blob/9145e8a2ebe57b260e8e929043ed2052188eddae/lib/libutil/pw_util.c#L400-L403
+    """
+
     NAME = 0
     UID = 2
     GID = 3
@@ -46,6 +66,7 @@ class PasswdIndex(IntEnum):
 
 
 def parse_passwd_record(record: str) -> User:
+    """Parses a passwd(5) record."""
     tokens = record.split(sep=":")
     return User(
         name=tokens[PasswdIndex.NAME],
@@ -59,6 +80,8 @@ def parse_passwd_record(record: str) -> User:
 
 @dataclass(eq=True, frozen=True)
 class Group:
+    """Represents a group from `getent group`."""
+
     name: str
     gid: int
     users: frozenset[str]
@@ -70,12 +93,15 @@ class Group:
 #
 # ref: https://github.com/freebsd/freebsd-src/blob/208d30a8f594e5683992a71dd01747179a1f923d/lib/libutil/gr_util.c#L448-L457
 class GroupIndex(IntEnum):
+    """Indices into the group(5) record."""
+
     NAME = 0
     GID = 2
     USERS = 3
 
 
 def parse_group_record(record: str) -> Group:
+    """Parses a group(5) record."""
     tokens = record.split(sep=":")
     group = Group(
         name=tokens[GroupIndex.NAME],
@@ -86,9 +112,13 @@ def parse_group_record(record: str) -> Group:
 
 
 class PW:
+    """Wraps selected pw(8) commands to manage users and groups."""
+
     _CMD = "/usr/sbin/pw"
 
     class Command(StrEnum):
+        """Lists selected commands from pw(8)."""
+
         # keep-sorted start by_regex="(\w+)"
         GroupAdd = "groupadd"
         GroupModify = "groupmod"
@@ -99,10 +129,13 @@ class PW:
         # keep-sorted end
 
     class Flag(StrEnum):
+        """Lists selected pw(8) flags."""
+
         Rootdir = "-R"
 
-    # UserFlags lists used flags from pw(8) for useradd.
     class UserFlag(StrEnum):
+        """Lists selected pw(8) flags used in useradd."""
+
         # keep-sorted start by_regex=(-\w)
         GroupList = "-G"
         Comment = "-c"
@@ -115,6 +148,8 @@ class PW:
         # keep-sorted end
 
     class GroupFlag(StrEnum):
+        """Lists selected pw9*0 flags used in groupadd."""
+
         # keep-sorted start by_regex="(-\w)"
         NewMembers = "-M"
         GroupID = "-g"
@@ -122,30 +157,52 @@ class PW:
         # keep-sorted end
 
     def __init__(self, runner: Runner, *, rootdir: str | None = None) -> None:
+        """Initializes the PW.
+
+        Args:
+            runner: runs the commands and reports whether Ansible runs in the
+                check mode.
+            rootdir: the rootdir for the pw(8).
+        """
         self._runner = runner
         self._rootdir = rootdir
         self._changed = False
         self._diff = []
 
     @property
-    def changed(self):
+    def changed(self) -> bool:
+        """Indicates whether the state has changed."""
         return self._changed
 
     @property
     def diff(self):
+        """Returns a list of changes if the state mutates."""
         return self._diff
 
-    def useradd(self, u: User, supplemental_groups: set[int]) -> Error | None:
+    def useradd(
+        self, user: User, supplemental_groups: set[int]
+    ) -> Error | None:
+        """Adds a user along with supplemental groups to the system.
+
+        Args:
+            user: user to add
+            supplemental_groups: a collection of groups to add user to. The
+                groups must exist and should not include the user's primary
+                group.
+
+        Returns:
+            An error upon failure.
+        """
         if not self._runner.check_mode:
-            if (err := self._useradd(u, supplemental_groups)) is not None:
+            if (err := self._useradd(user, supplemental_groups)) is not None:
                 return err
 
         self._changed = True
         self._diff.append(
             {
-                "before_header": f"user: {u.name}",
+                "before_header": f"user: {user.name}",
                 "before": dict(state="absent"),
-                "after_header": f"user: {u.name}",
+                "after_header": f"user: {user.name}",
                 "after": dict(state="present"),
             }
         )
@@ -189,17 +246,25 @@ class PW:
                 f" groups:{supplemental_groups}"
             )
 
-    def usermod(self, u: User) -> Error | None:
+    def usermod(self, user: User) -> Error | None:
+        """Modifies a user.
+
+        Args:
+            user: user to modify.
+
+        Returns:
+            An error upon failure.
+        """
         if not self._runner.check_mode:
-            if (err := self._usermod(u)) is not None:
+            if (err := self._usermod(user)) is not None:
                 return err
 
         self._changed = True
         self._diff.append(
             {
-                "before_header": f"user: {u.name}",
+                "before_header": f"user: {user.name}",
                 "before": dict(state="present"),
-                "after_header": f"user: {u.name}",
+                "after_header": f"user: {user.name}",
                 "after": dict(state="updated"),
             }
         )
@@ -234,6 +299,11 @@ class PW:
             return Error(f"{PW.Command.UserModify}: {stderr.strip()}\n{u}")
 
     def usershow_all(self) -> tuple[list[User], Error | None]:
+        """Shows all users registered with the system.
+
+        Returns:
+            A list of users or an error.
+        """
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -247,17 +317,25 @@ class PW:
 
         return users, None
 
-    def groupadd(self, g: Group) -> Error | None:
+    def groupadd(self, group: Group) -> Error | None:
+        """Adds a group.
+
+        Args:
+            group: a group to add.
+
+        Returns:
+            An error upon a failure.
+        """
         if not self._runner.check_mode:
-            if (err := self._groupadd(g)) is not None:
+            if (err := self._groupadd(group)) is not None:
                 return err
 
         self._changed = True
         self._diff.append(
             {
-                "before_header": f"group: {g.name}",
+                "before_header": f"group: {group.name}",
                 "before": dict(state="absent"),
-                "after_header": f"group: {g.name}",
+                "after_header": f"group: {group.name}",
                 "after": dict(state="present"),
             }
         )
@@ -282,17 +360,25 @@ class PW:
         if rc != os.EX_OK:
             return Error(f"{PW.Command.GroupAdd}: {stderr.strip()}\n{g}")
 
-    def groupmod(self, g: Group) -> Error | None:
+    def groupmod(self, group: Group) -> Error | None:
+        """Modifies a group.
+
+        Args:
+            group: a group to add.
+
+        Returns:
+            An error upon a failure.
+        """
         if not self._runner.check_mode:
-            if (err := self._groupmod(g)) is not None:
+            if (err := self._groupmod(group)) is not None:
                 return err
 
         self._changed = True
         self._diff.append(
             {
-                "before_header": f"group: {g.name}",
+                "before_header": f"group: {group.name}",
                 "before": dict(state="present"),
-                "after_header": f"group: {g.name}",
+                "after_header": f"group: {group.name}",
                 "after": dict(state="updated"),
             }
         )
@@ -321,6 +407,11 @@ class PW:
             return Error(f"{PW.Command.GroupModify}: {stderr.strip()}\n{g}")
 
     def groupshow_all(self) -> tuple[list[Group], Error | None]:
+        """Lists all registered groups.
+
+        Returns:
+            A list of groups or an error.
+        """
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -337,15 +428,25 @@ class PW:
 
 @dataclass(frozen=True)
 class AdminDB:
+    """Collects registered users and groups."""
+
     users: list[User]
     groups: list[Group]
 
     def empty(self) -> bool:
+        """Returns whether the object is empty (a zero value)."""
         return not self.users and not self.groups
 
 
 class UserMigrator:
-    def __init__(self, runner: Runner) -> None:
+    """Migrates users between different root dirs.
+
+    Args:
+        runner: runs the commands and reports whether Ansible runs in the check
+            mode.
+    """
+
+    def __init__(self, runner: Runner) -> None:  # noqa: D107
         self._runner = runner
         self._migrated_users = []
         self._migrated_groups = []
@@ -354,21 +455,30 @@ class UserMigrator:
 
     @property
     def migrated_users(self) -> list[str]:
+        """Returns a list of migrated users."""
         return self._migrated_users
 
     @property
     def migrated_groups(self) -> list[str]:
+        """Returns a list of migrated groups."""
         return self._migrated_groups
 
     @property
     def changed(self) -> bool:
+        """Indicates whether anything migrated between the rootdirs."""
         return self._changed
 
     @property
     def diff(self) -> list[dict]:
+        """Lists changes if any."""
         return self._diff
 
     def migrate(self, users: list[str], dest: str) -> Error | None:
+        """Migrates users to the destination root dir.
+
+        Returns:
+            An error upon a failure.
+        """
         if not users:
             return
 
@@ -518,6 +628,11 @@ class UserMigrator:
 
 
 def run(module: AnsibleModule) -> tuple[dict, Error | None]:
+    """Runs the module.
+
+    Returns:
+        A dictionary of changes or an error.
+    """
     users = module.params["name"]
     dest = module.params["dest"]
 
@@ -538,6 +653,7 @@ def run(module: AnsibleModule) -> tuple[dict, Error | None]:
 
 
 def main() -> None:
+    """Module's entry point."""
     module = AnsibleModule(
         argument_spec=dict(
             name=dict(type="list", elements="str", required=True),
