@@ -3,72 +3,21 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+"""Bootstraps pkg(7) at a root path.
+
+pkg_bootstrap prepares a new root path for pkg(7) in the following steps:
+
+- copy public keys for canonical repositories.
+- install requested packages.
+"""
+
 from __future__ import annotations
-
-from typing import cast
-
-DOCUMENTATION = r"""
-module: pkg_bootstrap
-short_description: Install packages into empty, non-running jail
-description:
-    - Copy canonical pkg-repo(8) keys from the server into the jail.
-    - Install packages from the server using `pkg --rootfs`
-attributes:
-    platform:
-        platforms: FreeBSD
-    check_mode:
-        support: full
-    diff_mode:
-        support: full
-options:
-    path:
-        description:
-            - Jail location on the filesystem
-        type: str
-        required: true
-    packages:
-        description:
-            - A list of package names to install
-            - Do not include package version
-        type: list
-        required: true
-requirements:
-    - jail path must exist
-    - /sbin/mount (pkg: FreeBSD-runtime)
-    - /sbin/umount (pkg: FreeBSD-runtime)
-    - /usr/sbin/pkg (pkg: FreeBSD-pkg-bootstrap)
-author: Samvel Khalatyan (@skhal)
-"""
-
-EXAMPLES = r"""
-# Setup: a jail path /usr/jail/example exists
-
-# Install minimal jail set
-- name: Install packages
-  pkg_bootstrap:
-    path: /usr/jail/example
-    packages:
-        - FreeBSD-set-minimal-jail
-        - doas
-"""
-
-RETURN = r"""
-path:
-    description: Jail location
-    returned: always
-    type: str
-    sample: /usr/jail/example
-packages:
-    description: List of installed packaged
-    returned: always
-    type: list
-    sample: [FreeBSD-set-minimal-jail, doas]
-"""
 
 import filecmp
 import os
 import shutil
 import traceback
+from typing import cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.lab.general.plugins.module_utils.errors import Error
@@ -111,8 +60,7 @@ class PKG:
         return self._diff
 
     def bootstrap(self, rootdir: str) -> Error | None:
-        """bootstrap prepares rootdir to run pkg"""
-
+        """P prepares rootdir to run pkg."""
         return self._install_keys(rootdir)
 
     def _install_keys(self, rootdir: str) -> Error | None:
@@ -159,7 +107,6 @@ class PKG:
         Returns tuples of (source, destination, state), where state is the
         current state of the destination: absent or outdated.
         """
-
         files = []
 
         def onerror(err: OSError):
@@ -178,8 +125,7 @@ class PKG:
         return files
 
     def install(self, packages: list[str], *, rootdir: str) -> Error | None:
-        """install listed packaged"""
-
+        """Install packages."""
         if not packages:
             return
 
@@ -250,6 +196,7 @@ class PKG:
 
 
 def run(module: AnsibleModule) -> tuple[dict, Error | None]:
+    """Runs the module."""
     path = module.params["path"]
     packages = module.params["packages"]
 
@@ -273,6 +220,7 @@ def run(module: AnsibleModule) -> tuple[dict, Error | None]:
 
 
 def main() -> None:
+    """Module's entry point."""
     module = AnsibleModule(
         argument_spec=dict(
             path=dict(type="str", required=True),

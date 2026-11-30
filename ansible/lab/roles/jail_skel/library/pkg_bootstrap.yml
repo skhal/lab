@@ -1,0 +1,60 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+DOCUMENTATION:
+  module: pkg_bootstrap
+  short_description: Install packages into empty, non-running jail
+  description:
+    - Copy canonical pkg-repo(8) keys from the server into the jail.
+    - Install packages from the server using `pkg --rootfs`
+  attributes:
+    platform:
+      platforms: FreeBSD
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+  options:
+    path:
+      description:
+        - Jail location on the filesystem
+      type: str
+      required: true
+    packages:
+      description:
+        - A list of package names to install
+        - Do not include package version
+      type: list
+      required: true
+  requirements:
+    - jail path must exist
+    - /sbin/mount (pkg: FreeBSD-runtime)
+    - /sbin/umount (pkg: FreeBSD-runtime)
+    - /usr/sbin/pkg (pkg: FreeBSD-pkg-bootstrap)
+  author: Samvel Khalatyan (@skhal)
+
+EXAMPLES: |
+  # Setup: a jail path /usr/jail/example exists
+
+  # Install minimal jail set
+  - name: Install packages
+    pkg_bootstrap:
+      path: /usr/jail/example
+      packages:
+          - FreeBSD-set-minimal-jail
+          - doas
+
+RETURN:
+  path:
+    description: Jail location
+    returned: always
+    type: str
+    sample: /usr/jail/example
+  packages:
+    description: List of installed packaged
+    returned: always
+    type: list
+    sample: [FreeBSD-set-minimal-jail, doas]
