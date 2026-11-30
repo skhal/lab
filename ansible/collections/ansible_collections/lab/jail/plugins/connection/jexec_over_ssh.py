@@ -95,7 +95,6 @@ class Escalator:
 
     def escalate(self, cmd: list[str]) -> list[str]:
         """Pass command as is."""
-
         return cmd
 
 
@@ -179,22 +178,27 @@ class Connection(SSHConnection):
             raise JailNotFoundError(jail_name)
         return jails[jail_name]
 
-    @property
+    @cached_property
     def remote_host(self) -> str:
         """A remote host running the jail."""
-        if self._remote_host is None:
-            host = self.get_option("host") or self._play_context.remote_addr
-            if not isinstance(host, str) or not host:
-                raise AnsibleError(f"{self.transport}: remote host is not set")
-            self._remote_host = host
-        return self._remote_host
+        host = self.get_option("host") or self._play_context.remote_addr
+        if not isinstance(host, str) or not host:
+            raise AnsibleError(f"{self.transport}: remote host is not set")
+        return host
 
     @override
     def exec_command(
         self, cmd: str, in_data=None, sudoable=True
     ) -> tuple[int, bytes, bytes]:
-        """Execute a remote command cmd with optional stdin in_data and
-        escalated privileges when sudoable is set to True.
+        """Run a remote command with optional stdin and privilege escalation.
+
+        Args:
+            cmd: a command to run.
+            in_data: data to be passed to standard input when present.
+            sudoable: run command with escalated privileges when set to True.
+
+        Returns:
+            a tuple of the return code, stdout, and stderr.
         """
         self._display.vvv(
             f"{self.transport}: original command: {cmd}",
@@ -269,8 +273,17 @@ class Connection(SSHConnection):
 
     @contextmanager
     def _remote_mktemp(self):
-        """Creates a temporary file on the remote host. It removes the file upon
-        exit from the context."""
+        """Creates a temporary file on the remote host.
+
+        The file is removed upon exit from the context, even if the body
+        raises an exception.
+
+        Yields:
+            The path to the temporary file on the remote host.
+
+        Raises:
+            AnsibleError: mktemp(1) failed to create the file.
+        """
         cmd = [_MKTEMP_CMD, "--quiet", "-t", f"ansible.{self.transport}"]
         rc, out, _ = super().exec_command(" ".join(cmd))
         if rc != os.EX_OK:
