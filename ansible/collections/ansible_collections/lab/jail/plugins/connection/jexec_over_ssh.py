@@ -14,6 +14,7 @@ import json
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass
+from functools import cached_property
 from typing import override
 
 from ansible.errors import AnsibleError
@@ -134,25 +135,9 @@ class Connection(SSHConnection):
     transport = "jexec_over_ssh"  # plugin identifier
     has_pipelining = True  # send module code over stdin, no temp files
 
-    def __init__(self, *args, **kwargs) -> None:  # noqa: D107
-        super().__init__(*args, **kwargs)
-        self._escalator = None
-        self._jexec_args = None
-        self._jail = None
-        self._remote_host: str | None = None
-
-    @property
+    @cached_property
     def escalator(self) -> Escalator:
-        """Initializes and returns the escalator.
-
-        It caches the escalator value.
-        """
-
-        if not self._escalator:
-            self._escalator = self._init_escalator()
-        return self._escalator
-
-    def _init_escalator(self) -> Escalator:
+        """The privilege escalator selected by the escalator option."""
         escalator = self.get_option(Connection._OPT_ESCALATOR)
         match escalator:
             case "doas":
@@ -164,15 +149,9 @@ class Connection(SSHConnection):
             case _:
                 raise AnsibleError(f"unsupported escalator {escalator}")
 
-    @property
+    @cached_property
     def jexec_args(self) -> list[str]:
         """A list of arguments for jexec(8) command."""
-
-        if not self._jexec_args:
-            self._jexec_args = self._init_jexec_args()
-        return self._jexec_args
-
-    def _init_jexec_args(self) -> list[str]:
         args = [
             "-l",  # run in clean environment
         ]
@@ -181,15 +160,9 @@ class Connection(SSHConnection):
             args.extend(["-U", user])
         return args
 
-    @property
+    @cached_property
     def jail(self) -> Jail:
-        """Access to the jail properties."""
-        if not self._jail:
-            self._jail = self._init_jail()
-        return self._jail
-
-    def _init_jail(self) -> Jail:
-        """Pull jail properties from the remote host using jls(8)."""
+        """Access to the jail properties pulled from the remote using jls(8)."""
         jname = self.get_option(Connection._OPT_JAIL_NAME)
         cmd = [_JLS_CMD, "--libxo=json", "-j", jname, "jid", "name", "path"]
         rc, out, _ = super().exec_command(" ".join(cmd))
