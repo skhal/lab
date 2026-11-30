@@ -71,8 +71,8 @@ import shutil
 import traceback
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.lab.errors import Error
-from ansible.module_utils.lab.runner import Runner
+from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
 class PKG:

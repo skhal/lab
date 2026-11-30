@@ -48,8 +48,13 @@ project-excludes = [
   # keep-sorted end
 ]
 python-version = "3.13"  # lowest supported, see requires-python
-# Resolve ansible.module_utils.lab.* the way Ansible does at runtime.
-search-path = ["ansible/lab/typecheck"]
+# Resolve imports the way Ansible does at runtime:
+# - ansible_collections.* from collections_path (ansible/collections)
+# - ansible.module_utils.lab.* from module_utils (ansible/lab/typecheck)
+search-path = ["ansible/collections", "ansible/lab/typecheck"]
+# Do not infer the repo root as an import root: it makes the LSP suggest
+# ansible.collections.ansible_collections.* paths, which fail at runtime.
+disable-search-path-heuristics = true
 
 [tool.pytest.ini_options]
 addopts = [

@@ -9,8 +9,8 @@ from dataclasses import KW_ONLY, dataclass, field
 from typing import Sequence, cast
 
 import pytest
-from ansible.module_utils.lab.runner import Runner
 from ansible.module_utils.lab.zfs import ZFS
+from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
 class FakeAnsibleModule:

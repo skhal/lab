@@ -10,9 +10,9 @@ import traceback
 from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.lab.errors import Error
-from ansible.module_utils.lab.runner import Runner
 from ansible.module_utils.lab.zfs import ZFS
+from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
 def get_mountpoint_in_check_mode(
