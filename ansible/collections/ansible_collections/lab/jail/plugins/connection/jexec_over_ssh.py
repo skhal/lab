@@ -3,6 +3,12 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+"""It provides access to a jail via a hosting node using ssh and jexec.
+
+jexec_over_ssh connection plugin uses ssh(1) to connect to a remote host and
+then runs jexec(8) to run commands in the jail.
+"""
+
 import dataclasses
 import json
 import os
@@ -27,6 +33,13 @@ _SUDO_CMD = "sudo"
 
 @dataclass
 class Jail:
+    """It holds jail parameters.
+
+    Args:
+        name: the jail name.
+        path: path to the jail.
+    """
+
     name: str
     path: str
 
@@ -34,7 +47,7 @@ class Jail:
 class JailNotFoundError(AnsibleError):
     """JailNotFoundError means specified jail is not found."""
 
-    def __init__(self, name: str):
+    def __init__(self, name: str):  # noqa: D107
         super().__init__(f"jail {name} not found")
 
 
@@ -73,11 +86,21 @@ def as_jail_list(d: dict) -> dict | Jail:
 
 
 class Escalator:
+    """It is a protocol to escalate privileges.
+
+    Escalator implementations should wrap the command in corresponding
+    mechanism, e.g. doas, sudo, etc.
+    """
+
     def escalate(self, cmd: list[str]) -> list[str]:
+        """Pass command as is."""
+
         return cmd
 
 
 class DoasEscalator(Escalator):
+    """Runs command using doas(1)."""
+
     @override
     def escalate(self, cmd: list[str]) -> list[str]:
         return [
@@ -88,6 +111,8 @@ class DoasEscalator(Escalator):
 
 
 class SudoEscalator(Escalator):
+    """Runs commands using sudo(8)."""
+
     @override
     def escalate(self, cmd: list[str]) -> list[str]:
         return [
@@ -109,7 +134,7 @@ class Connection(SSHConnection):
     transport = "jexec_over_ssh"  # plugin identifier
     has_pipelining = True  # send module code over stdin, no temp files
 
-    def __init__(self, *args, **kwargs) -> None:
+    def __init__(self, *args, **kwargs) -> None:  # noqa: D107
         super().__init__(*args, **kwargs)
         self._escalator = None
         self._jexec_args = None
@@ -118,6 +143,11 @@ class Connection(SSHConnection):
 
     @property
     def escalator(self) -> Escalator:
+        """Initializes and returns the escalator.
+
+        It caches the escalator value.
+        """
+
         if not self._escalator:
             self._escalator = self._init_escalator()
         return self._escalator
@@ -136,6 +166,8 @@ class Connection(SSHConnection):
 
     @property
     def jexec_args(self) -> list[str]:
+        """A list of arguments for jexec(8) command."""
+
         if not self._jexec_args:
             self._jexec_args = self._init_jexec_args()
         return self._jexec_args
@@ -151,6 +183,7 @@ class Connection(SSHConnection):
 
     @property
     def jail(self) -> Jail:
+        """Access to the jail properties."""
         if not self._jail:
             self._jail = self._init_jail()
         return self._jail
@@ -175,6 +208,7 @@ class Connection(SSHConnection):
 
     @property
     def remote_host(self) -> str:
+        """A remote host running the jail."""
         if self._remote_host is None:
             host = self.get_option("host") or self._play_context.remote_addr
             if not isinstance(host, str) or not host:
