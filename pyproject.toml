@@ -74,14 +74,7 @@ ignore = [
 ]
 select = [
   "B",  # flake8-bugbear
-  "D100",  # public module docstring
-  "D101",  # public class docstring
-  "D102",  # public method docstring
-  "D103",  # public function docstring
-  "D104",  # public package docstring
-  "D105",  # magic method docstring
-  "D106",  # public nested class docstring
-  "D107",  # __init__ docstring
+  "D",  # pydocstyle, see convention below
   "E",  # pycodestyle errors
   "F",  # pyflakes
   "I",  # isort
@@ -100,3 +93,6 @@ known-first-party = ["poetry_plugin_patch"]
 "**/*_test.py" = ["D"]
 "**/test_*.py" = ["D"]
 "**/conftest.py" = ["D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
