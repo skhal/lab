@@ -13,37 +13,20 @@ from ansible.module_utils.lab.zfs import ZFS
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
+@dataclass(kw_only=True)
 class FakeAnsibleModule:
-    def __init__(
-        self,
-        *,
-        run_command_return: tuple[int, str, str],
-        check_mode: bool,
-    ):
-        self._run_command_return = run_command_return
-        self._check_mode = check_mode
-        self._cmd = None
-        self._params = dict(
-            run_command_return=run_command_return, check_mode=check_mode
-        )
-
-    @property
-    def check_mode(self) -> bool:
-        return self._check_mode
-
-    @property
-    def cmd(self):
-        return self._cmd
+    run_command_return: tuple[int, str, str]
+    check_mode: bool
+    cmd: list[Sequence[str]] | None = field(
+        default=None, init=False, repr=False
+    )
 
     def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
-        if self._cmd is None:
-            self._cmd = [cmd]
+        if self.cmd is None:
+            self.cmd = [cmd]
         else:
-            self._cmd.append(cmd)
-        return self._run_command_return
-
-    def __repr__(self):
-        return f"FakeAnsibleModule(run_command_return={self._params['run_command_return']}, check_mode={self._params['check_mode']})"
+            self.cmd.append(cmd)
+        return self.run_command_return
 
 
 @dataclass(frozen=True)
