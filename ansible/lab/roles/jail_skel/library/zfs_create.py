@@ -3,6 +3,8 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+"""Creates ZFS datasets and returns mountpoints."""
+
 from __future__ import annotations
 
 import os
@@ -18,7 +20,7 @@ from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 def get_mountpoint_in_check_mode(
     zfs: ZFS, dset: str
 ) -> tuple[str, Error | None]:
-    """builds a mountpoint based on the first available parent dataset.
+    """Builds a mountpoint based on the first available parent dataset.
 
     It does not fail if the dataset does not exist. Instead, it find the
     mountpoint of the first available parent dataset to use as a base. Then
@@ -35,11 +37,10 @@ def get_mountpoint_in_check_mode(
         >>> get_mountpoint_in_check_mode(zfs, "zroot/foo/bar/baz")
         ("/example/foo/bar/baz", None)
     """
-
     paths = []
     while True:
         res, err = zfs.get(dset, ZFS.Property.MOUNTPOINT)
-        if err != None:
+        if err is not None:
             parent, base = os.path.split(dset)
             if parent == "":
                 return "", err
@@ -58,12 +59,13 @@ def run(
     runner: Runner,
     params: dict[str, Any],
 ) -> tuple[dict, Error | None]:
+    """Runs the module."""
     props, err = ZFS.parse_create_properties(params["props"])
-    if err != None:
+    if err is not None:
         return {}, err
 
     parent_props, err = ZFS.parse_create_properties(params["parent_props"])
-    if err != None:
+    if err is not None:
         return {}, err
 
     name = params["name"]
@@ -71,9 +73,9 @@ def run(
     zfs = ZFS(runner)
 
     res, err = zfs.get(name, ZFS.Property.MOUNTPOINT)
-    if err != None:
+    if err is not None:
         err = zfs.create(name, props, parent_props)
-        if err != None:
+        if err is not None:
             return {}, err
 
         if runner.check_mode:
@@ -95,6 +97,7 @@ def run(
 
 
 def main() -> None:
+    """Modules entry point."""
     spec_on_off_noauto = dict(type=str, choices=["on", "off", "noauto"])
     spec_on_off = dict(type=str, choices=["on", "off"])
 
