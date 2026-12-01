@@ -7,7 +7,10 @@ version: 2
 updates:
 # Keeps action versions, and commit SHA pins, current.
 - package-ecosystem: github-actions
-  directory: /
+  # / covers .github/workflows, the glob covers the local composite actions.
+  directories:
+  - /
+  - /.github/actions/*
   schedule:
     interval: weekly
   groups:

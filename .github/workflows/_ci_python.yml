@@ -68,8 +68,8 @@ jobs:
         persist-credentials: false
 
     # Poetry must be installed before setup-python to enable dependency cache.
-    - name: Install Poetry
-      run: pipx install poetry
+    - name: Setup Poetry
+      uses: ./.github/actions/setup-poetry
 
     - name: Setup Python ${{ inputs.python-version }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
