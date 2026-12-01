@@ -54,6 +54,7 @@ def test_user_not_found_error(user_migrate, users, want):
     err = user_migrate.UserNotFoundError(*users)
 
     assert str(err) == want
+    assert err.users == users
 
 
 @dataclass(frozen=True)
@@ -75,13 +76,23 @@ def test_pw_rootdir_defaults_to_none(user_migrate):
         name="foo", uid=1001, gid=1001, gecos="", home="/home/foo", shell="sh"
     )
 
-    err = pw.useradd(user, [])
+    pw.useradd(user, set())
 
-    assert err is None
     assert user_migrate.PW.Flag.Rootdir not in commands[0]
 
 
-def test_pw_useradd_error_reports_groups(user_migrate):
+@pytest.mark.parametrize(
+    "groups, want_msg",
+    [
+        pytest.param(set(), "failed to add user foo\nboom", id="no groups"),
+        pytest.param(
+            {20, 10},
+            "failed to add user foo with supplemental groups 10,20\nboom",
+            id="groups",
+        ),
+    ],
+)
+def test_pw_useradd_error_reports_groups(user_migrate, groups, want_msg):
     def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
         return 1, "", "boom"
 
@@ -91,7 +102,10 @@ def test_pw_useradd_error_reports_groups(user_migrate):
         name="foo", uid=1001, gid=1001, gecos="", home="/home/foo", shell="sh"
     )
 
-    err = pw.useradd(user, [10, 20])
+    with pytest.raises(user_migrate.UserAddError) as exc:
+        pw.useradd(user, groups)
 
-    assert err is not None
-    assert "groups:[10, 20]" in str(err)
+    assert str(exc.value) == want_msg
+    assert exc.value.user == user
+    assert exc.value.supplemental_groups == sorted(groups)
+    assert not pw.changed

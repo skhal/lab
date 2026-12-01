@@ -19,19 +19,109 @@ from enum import IntEnum, StrEnum
 from typing import cast
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible_collections.lab.general.plugins.module_utils.error import LabError
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
-class UserNotFoundError(Error):
-    """Means requested users are not found.
+class GroupAddError(LabError):
+    """Failed to add a group."""
 
-    Args:
-        users: a list of users that are not found.
-    """
+    def __init__(self, group: Group, stderr: str) -> None:
+        """Initialize GroupAddError.
 
-    def __init__(self, *users: str) -> None:  # noqa: D107
+        Args:
+            group: failed group.
+            stderr: failed pw(8) standard error.
+        """
+        super().__init__(f"failed to add group {group.name}\n{stderr}")
+        self.group = group
+
+
+class GroupModError(LabError):
+    """Failed to modify group."""
+
+    def __init__(self, group: Group, stderr: str) -> None:
+        """Initialize GroupModError.
+
+        Args:
+            group: failed group.
+            stderr: failed pw(8) standard error.
+        """
+        super().__init__(f"failed to modify group {group.name}\n{stderr}")
+        self.group = group
+
+
+class GroupShowError(LabError):
+    """Failed to show group."""
+
+    def __init__(self, stderr: str) -> None:
+        """Initialize GroupShowError.
+
+        Args:
+            stderr: failed pw(8) standard error.
+        """
+        super().__init__(f"failed to show group\n{stderr}")
+
+
+class UserNotFoundError(LabError):
+    """Requested users are not found."""
+
+    def __init__(self, *users: str) -> None:
+        """Initialize UserNotFoundError.
+
+        Args:
+            users: a list of users that are not found.
+        """
         super().__init__(f"users '{','.join(users)}' not found")
+        self.users = list(users)
+
+
+class UserAddError(LabError):
+    """Failed to add user."""
+
+    def __init__(
+        self, user: User, supplemental_groups: list[int], stderr: str
+    ) -> None:
+        """Initialize UserAddError.
+
+        Args:
+            user: failed user.
+            supplemental_groups: optional list of supplemental group ids.
+            stderr: failed pw(8) standard error.
+        """
+        msg = f"failed to add user {user.name}"
+        if supplemental_groups:
+            groups = ",".join(str(gid) for gid in supplemental_groups)
+            msg += f" with supplemental groups {groups}"
+        super().__init__(f"{msg}\n{stderr}")
+        self.user = user
+        self.supplemental_groups = supplemental_groups
+
+
+class UserModError(LabError):
+    """Failed to modify user."""
+
+    def __init__(self, user: User, stderr: str) -> None:
+        """Initialize UserModError.
+
+        Args:
+            user: failed user.
+            stderr: failed pw(8) standard error.
+        """
+        super().__init__(f"failed to modify user {user.name}\n{stderr}")
+        self.user = user
+
+
+class UserShowError(LabError):
+    """Failed to show user."""
+
+    def __init__(self, stderr: str) -> None:
+        """Initialize UserShowError.
+
+        Args:
+            stderr: failed pw(8) standard error.
+        """
+        super().__init__(f"failed to show user\n{stderr}")
 
 
 @dataclass(eq=True, frozen=True)
@@ -179,9 +269,7 @@ class PW:
         """Returns a list of changes if the state mutates."""
         return self._diff
 
-    def useradd(
-        self, user: User, supplemental_groups: set[int]
-    ) -> Error | None:
+    def useradd(self, user: User, supplemental_groups: set[int]) -> None:
         """Adds a user along with supplemental groups to the system.
 
         Args:
@@ -190,12 +278,10 @@ class PW:
                 groups must exist and should not include the user's primary
                 group.
 
-        Returns:
-            An error upon failure.
+        Raises:
+            UserAddError: when pw useradd fails.
         """
-        if not self._runner.check_mode:
-            if (err := self._useradd(user, supplemental_groups)) is not None:
-                return err
+        self._useradd(user, supplemental_groups)
 
         self._changed = True
         self._diff.append(
@@ -207,7 +293,10 @@ class PW:
             }
         )
 
-    def _useradd(self, u: User, supplemental_groups: set[int]) -> Error | None:
+    def _useradd(self, user: User, supplemental_groups: set[int]) -> None:
+        if self._runner.check_mode:
+            return
+
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -216,18 +305,18 @@ class PW:
                 PW.Command.UserAdd,
                 # keep-sorted start group_start_regex=['^\s+PW\.UserFlags']
                 PW.UserFlag.Comment,
-                u.gecos,
+                user.gecos,
                 PW.UserFlag.CreateUserHome,
                 PW.UserFlag.GroupID,
-                str(u.gid),
+                str(user.gid),
                 PW.UserFlag.HomeDir,
-                u.home,
+                user.home,
                 PW.UserFlag.Name,
-                u.name,
+                user.name,
                 PW.UserFlag.Shell,
-                u.shell,
+                user.shell,
                 PW.UserFlag.UserID,
-                str(u.uid),
+                str(user.uid),
                 # keep-sorted end
             ]
         )
@@ -241,23 +330,20 @@ class PW:
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return Error(
-                f"{PW.Command.UserAdd}: {stderr.strip()}\n{u}"
-                f" groups:{supplemental_groups}"
+            raise UserAddError(
+                user, sorted(supplemental_groups), stderr.strip()
             )
 
-    def usermod(self, user: User) -> Error | None:
+    def usermod(self, user: User) -> None:
         """Modifies a user.
 
         Args:
             user: user to modify.
 
-        Returns:
-            An error upon failure.
+        Raises:
+            UserModError: when pw usermod fails.
         """
-        if not self._runner.check_mode:
-            if (err := self._usermod(user)) is not None:
-                return err
+        self._usermod(user)
 
         self._changed = True
         self._diff.append(
@@ -269,7 +355,10 @@ class PW:
             }
         )
 
-    def _usermod(self, u: User) -> Error | None:
+    def _usermod(self, user: User) -> None:
+        if self._runner.check_mode:
+            return
+
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -278,31 +367,34 @@ class PW:
                 PW.Command.UserModify,
                 # keep-sorted start group_start_regex=['^\s+PW\.UserFlags']
                 PW.UserFlag.Comment,
-                u.gecos,
+                user.gecos,
                 PW.UserFlag.CreateUserHome,
                 PW.UserFlag.GroupID,
-                str(u.gid),
+                str(user.gid),
                 PW.UserFlag.HomeDir,
-                u.home,
+                user.home,
                 PW.UserFlag.Name,
-                u.name,
+                user.name,
                 PW.UserFlag.Shell,
-                u.shell,
+                user.shell,
                 PW.UserFlag.UserID,
-                str(u.uid),
+                str(user.uid),
                 # keep-sorted end
             ]
         )
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return Error(f"{PW.Command.UserModify}: {stderr.strip()}\n{u}")
+            raise UserModError(user, stderr.strip())
 
-    def usershow_all(self) -> tuple[list[User], Error | None]:
+    def usershow_all(self) -> list[User]:
         """Shows all users registered with the system.
 
+        Raises:
+            UserShowError: when pw usershow fails.
+
         Returns:
-            A list of users or an error.
+            A list of users.
         """
         cmd = [PW._CMD]
         if self._rootdir is not None:
@@ -311,24 +403,20 @@ class PW:
 
         rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return [], Error(f"{PW.Command.UserShow}: {stderr.strip()}")
+            raise UserShowError(stderr.strip())
 
-        users = list(parse_passwd_record(line) for line in stdout.splitlines())
+        return list(parse_passwd_record(line) for line in stdout.splitlines())
 
-        return users, None
-
-    def groupadd(self, group: Group) -> Error | None:
+    def groupadd(self, group: Group) -> None:
         """Adds a group.
 
         Args:
             group: a group to add.
 
-        Returns:
-            An error upon a failure.
+        Raises:
+            GroupAddError: when pw groupadd fails.
         """
-        if not self._runner.check_mode:
-            if (err := self._groupadd(group)) is not None:
-                return err
+        self._groupadd(group)
 
         self._changed = True
         self._diff.append(
@@ -340,7 +428,10 @@ class PW:
             }
         )
 
-    def _groupadd(self, g: Group) -> Error | None:
+    def _groupadd(self, group: Group) -> None:
+        if self._runner.check_mode:
+            return
+
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -349,29 +440,27 @@ class PW:
                 PW.Command.GroupAdd,
                 # keep-sorted start group_start_regex=['^\s+PW\.GroupFlags']
                 PW.GroupFlag.GroupID,
-                str(g.gid),
+                str(group.gid),
                 PW.GroupFlag.Name,
-                g.name,
+                group.name,
                 # keep-sorted end
             ]
         )
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return Error(f"{PW.Command.GroupAdd}: {stderr.strip()}\n{g}")
+            raise GroupAddError(group, stderr.strip())
 
-    def groupmod(self, group: Group) -> Error | None:
+    def groupmod(self, group: Group) -> None:
         """Modifies a group.
 
         Args:
-            group: a group to add.
+            group: a group to modify.
 
-        Returns:
-            An error upon a failure.
+        Raises:
+            GroupModError: when pw groupmod fails.
         """
-        if not self._runner.check_mode:
-            if (err := self._groupmod(group)) is not None:
-                return err
+        self._groupmod(group)
 
         self._changed = True
         self._diff.append(
@@ -383,7 +472,10 @@ class PW:
             }
         )
 
-    def _groupmod(self, g: Group) -> Error | None:
+    def _groupmod(self, group: Group) -> None:
+        if self._runner.check_mode:
+            return
+
         cmd = [PW._CMD]
         if self._rootdir is not None:
             cmd.extend([PW.Flag.Rootdir, self._rootdir])
@@ -392,25 +484,28 @@ class PW:
                 PW.Command.GroupModify,
                 # keep-sorted start group_start_regex=['^\s+PW\.GroupFlags']
                 PW.GroupFlag.GroupID,
-                str(g.gid),
+                str(group.gid),
                 PW.GroupFlag.Name,
-                g.name,
+                group.name,
                 # want to preserve existing group members
                 PW.GroupFlag.NewMembers,
-                ",".join(g.users),
+                ",".join(group.users),
                 # keep-sorted end
             ]
         )
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return Error(f"{PW.Command.GroupModify}: {stderr.strip()}\n{g}")
+            raise GroupModError(group, stderr.strip())
 
-    def groupshow_all(self) -> tuple[list[Group], Error | None]:
+    def groupshow_all(self) -> list[Group]:
         """Lists all registered groups.
 
+        Raises:
+            GroupShowError: when pw groupshow fails.
+
         Returns:
-            A list of groups or an error.
+            A list of groups.
         """
         cmd = [PW._CMD]
         if self._rootdir is not None:
@@ -419,11 +514,9 @@ class PW:
 
         rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            return [], Error(f"{PW.Command.GroupShow}: {stderr.strip()}")
+            raise GroupShowError(stderr.strip())
 
-        groups = list(parse_group_record(line) for line in stdout.splitlines())
-
-        return groups, None
+        return list(parse_group_record(line) for line in stdout.splitlines())
 
 
 @dataclass(frozen=True)
@@ -473,51 +566,42 @@ class UserMigrator:
         """Lists changes if any."""
         return self._diff
 
-    def migrate(self, users: list[str], dest: str) -> Error | None:
+    def migrate(self, users: list[str], dest: str) -> None:
         """Migrates users to the destination root dir.
 
-        Returns:
-            An error upon a failure.
+        Raises:
+            UserNotFoundError: some of the users are missing at the source.
+            UserShowError, GroupShowError: failed to list users or groups.
+            UserAddError, GroupAddError: failed to add a user or a group.
+            UserModError, GroupModError: failed to modify a user or a group.
         """
         if not users:
             return
 
-        src_admdb, err = self._getent()
-        if err is not None:
-            return err
-
+        src_admdb = self._getent()
         if src_admdb.empty():
-            return Error(f"users '{','.join(users)}' not found")
+            raise UserNotFoundError(*users)
 
         # all requested users must be present at the source.
         src_admdb, src_missing_users = self._filter(src_admdb, users)
         if src_missing_users:
-            return UserNotFoundError(*src_missing_users)
+            raise UserNotFoundError(*src_missing_users)
 
         dst_admdb = AdminDB([], [])
         if os.path.exists(dest):
-            dst_admdb, err = self._getent(dest)
-            if err is not None:
-                return err
+            dst_admdb = self._getent(dest)
 
         add_admdb, mod_admdb = self._difference(src_admdb, dst_admdb)
 
-        return self._migrate(add_admdb, mod_admdb, dest)
+        self._migrate(add_admdb, mod_admdb, dest)
 
-    def _getent(
-        self, rootdir: str | None = None
-    ) -> tuple[AdminDB, Error | None]:
+    def _getent(self, rootdir: str | None = None) -> AdminDB:
         pw = PW(self._runner, rootdir=rootdir)
 
-        users, err = pw.usershow_all()
-        if err is not None:
-            return AdminDB([], []), err
+        users = pw.usershow_all()
+        groups = pw.groupshow_all()
 
-        groups, err = pw.groupshow_all()
-        if err is not None:
-            return AdminDB([], []), err
-
-        return AdminDB(users=users, groups=groups), None
+        return AdminDB(users=users, groups=groups)
 
     def _filter(
         self, db: AdminDB, users: list[str]
@@ -569,15 +653,11 @@ class UserMigrator:
 
         return add_from_x, mod_from_x
 
-    def _migrate(
-        self, add_db: AdminDB, mod_db: AdminDB, rootdir: str
-    ) -> Error | None:
-        if (err := self._add(add_db, rootdir)) is not None:
-            return err
+    def _migrate(self, add_db: AdminDB, mod_db: AdminDB, rootdir: str) -> None:
+        self._add(add_db, rootdir)
+        self._modify(mod_db, rootdir)
 
-        return self._modify(mod_db, rootdir)
-
-    def _add(self, db: AdminDB, rootdir: str) -> Error | None:
+    def _add(self, db: AdminDB, rootdir: str) -> None:
         if db.empty():
             return
 
@@ -587,8 +667,7 @@ class UserMigrator:
         for g in db.groups:
             for u in g.users:
                 group_users.setdefault(u, set()).add(g.gid)
-            if (err := pw.groupadd(g)) is not None:
-                return err
+            pw.groupadd(g)
 
         self._migrated_groups.extend(g.name for g in db.groups)
 
@@ -597,29 +676,26 @@ class UserMigrator:
             if u.gid in supplemental_groups:
                 supplemental_groups.remove(u.gid)
 
-            if (err := pw.useradd(u, supplemental_groups)) is not None:
-                return err
+            pw.useradd(u, supplemental_groups)
 
         self._migrated_users.extend(u.name for u in db.users)
 
         self._changed |= pw.changed
         self._diff.extend(pw.diff)
 
-    def _modify(self, db: AdminDB, rootdir: str) -> Error | None:
+    def _modify(self, db: AdminDB, rootdir: str) -> None:
         if db.empty():
             return
 
         pw = PW(self._runner, rootdir=rootdir)
 
         for g in db.groups:
-            if (err := pw.groupmod(g)) is not None:
-                return err
+            pw.groupmod(g)
 
         self._migrated_groups.extend(g.name for g in db.groups)
 
         for u in db.users:
-            if (err := pw.usermod(u)) is not None:
-                return err
+            pw.usermod(u)
 
         self._migrated_users.extend(u.name for u in db.users)
 
@@ -627,28 +703,23 @@ class UserMigrator:
         self._diff.extend(pw.diff)
 
 
-def run(module: AnsibleModule) -> tuple[dict, Error | None]:
+def run(module: AnsibleModule) -> dict:
     """Runs the module.
 
     Returns:
-        A dictionary of changes or an error.
+        A dictionary of changes.
     """
     users = module.params["name"]
     dest = module.params["dest"]
 
     um = UserMigrator(cast(Runner, module))
+    um.migrate(users, dest)
 
-    if (err := um.migrate(users, dest)) is not None:
-        return {}, err
-
-    return (
-        dict(
-            users=um.migrated_users,
-            groups=um.migrated_groups,
-            changed=um.changed,
-            diff=um.diff,
-        ),
-        None,
+    return dict(
+        users=um.migrated_users,
+        groups=um.migrated_groups,
+        changed=um.changed,
+        diff=um.diff,
     )
 
 
@@ -663,11 +734,10 @@ def main() -> None:
     )
 
     try:
-        res, err = run(module)
-        if err is not None:
-            module.fail_json(msg=str(err))
-
+        res = run(module)
         module.exit_json(**res)
+    except LabError as err:
+        module.fail_json(msg=str(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 
