@@ -14,7 +14,7 @@ ANSIBLE_LOG_PATH = ${HOME}/.ansible/log
 ANSIBLE_VAULT_PATH = ${HOME}/.ansible/vault
 ANSIBLE_PATHS = ${ANSIBLE_LOG_PATH} ${ANSIBLE_VAULT_PATH}
 
-install: ${ANSIBLE_PATHS} ansible-core ${INSTALL_PROJECTS} .PHONY
+install: ${ANSIBLE_PATHS} ${INSTALL_PROJECTS} .PHONY
 
 CREATE_PATH: .NOTMAIN .USE
 	@if ! test -d ${.TARGET}; then \
@@ -42,15 +42,11 @@ ${ANSIBLE_VAULT_PATH}::
 		fi; \
 	 done
 
-ansible-core: .PHONY
-	@echo ".. install ${.TARGET}"
-	@poetry -C ${GIT_WORKTREE}/ansible install --no-root
-
 REQUIREMENTS = ${.TARGET:H:S,$,/requirements.yml,}
 
 INSTALL_PROJECT: .NOTMAIN .USE
 	@echo ".. install ${REQUIREMENTS} to ${.TARGET}"
-	@poetry -C ${.TARGET:H} run \
+	@${HOME}/.local/bin/poetry  -C ${.TARGET:H} run \
 		ansible-galaxy collection install -r ${REQUIREMENTS} -p ${.TARGET}
 
 .for project in ${INSTALL_PROJECTS}

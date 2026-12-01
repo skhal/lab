@@ -65,6 +65,24 @@ runs on changes under that path.
 % ./refresh_commands         # gazelle + compile_commands.json
 ```
 
+### Python
+
+Each Python project has its own `pyproject.toml` and Poetry environment, such
+as `ansible/` and `poetry/plugin/patch`. The root `pyproject.toml` holds only
+the repository-wide Ruff config and the `lint` group for CI.
+
+`make -C home` bootstraps the environment of every project with a
+`pyproject.toml`, only when it does not exist yet. Later updates are manual:
+run `poetry sync` in the project after its `poetry.lock` changes, then
+`poetry patch` in projects with `[[tool.poetry-plugin-patch.spec]]`, such as
+`ansible/`, to re-apply the patches:
+
+```console
+% cd ansible
+% poetry sync
+% poetry patch
+```
+
 ### Ansible
 
 Python dependencies (`ansible-core`, `pytest`) are managed by Poetry from
@@ -79,13 +97,12 @@ tests from a project or collection folder with a `pytest.ini`, for example:
 Or activate the environment first: `eval $(poetry -C ansible env activate)`.
 
 Ansible collections (`requirements.yml` in each project, such as
-`ansible/lab/requirements.yml`) are not on PyPI. Poetry installs
-`ansible-core`; `ansible-galaxy` from that environment installs the
-collections into the project's `.collections` folder. `make -C home` does
-both, or by hand from the repository root:
+`ansible/lab/requirements.yml`) are not on PyPI. `ansible-galaxy` from the
+`ansible/` environment installs them into the project's `.collections`
+folder. `make -C home` does it after bootstrapping the environment, or by
+hand:
 
 ```console
-% poetry -C ansible install --no-root
 % cd ansible/lab
 % poetry run ansible-galaxy collection install \
     -r requirements.yml -p .collections
