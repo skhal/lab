@@ -32,6 +32,18 @@ lxml = { version = "^6.1.3", markers = "sys_platform == 'darwin'" }
 pyfakefs = ">=6.3.2"
 pytest = ">=9.2.0"
 
+# Linters and type checkers for CI: poetry install --with lint
+# Local development uses system packages (Homebrew, pkg) instead: PyPI has no
+# FreeBSD wheels, so Poetry would build these from source.
+[tool.poetry.group.lint]
+optional = true
+
+[tool.poetry.group.lint.dependencies]
+# keep-sorted start
+pyrefly = "1.5.1"
+ruff = "0.17.6"
+# keep-sorted end
+
 [tool.poetry.requires-plugins]
 poetry-plugin-patch = { path = "poetry/plugin/patch", develop = true }
 
