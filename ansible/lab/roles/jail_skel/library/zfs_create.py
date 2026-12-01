@@ -13,7 +13,10 @@ from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible.module_utils.lab.zfs import ZFS, DatasetNotExistError
-from ansible_collections.lab.general.plugins.module_utils.error import LabError
+from ansible_collections.lab.general.plugins.module_utils.error import (
+    LabError,
+    error_chain,
+)
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 
 
@@ -115,7 +118,7 @@ def main() -> None:
         res = run(cast(Runner, module), module.params)
         module.exit_json(**res)
     except LabError as err:
-        module.fail_json(msg=str(err))
+        module.fail_json(msg=error_chain(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 
