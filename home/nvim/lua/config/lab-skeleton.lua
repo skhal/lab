@@ -162,6 +162,15 @@ local registrations = {
 			end,
 		},
 	},
+	toml = {
+		find = function(file, _)
+			local f = "new.toml"
+			if file:find("pyproject%.toml$") ~= nil then
+				f = "new_pyproject.toml"
+			end
+			return f
+		end,
+	},
 	typescript = {
 		find = function(_, _)
 			return "new.ts"

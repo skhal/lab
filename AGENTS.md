@@ -201,3 +201,5 @@ committing. Commit only after they approve it.
 
 - Directory naming: follow [style/hier.md](style/hier.md) when creating,
   renaming or moving directories.
+- Python: follow [style/python.md](style/python.md) when writing Python code
+  or creating Python projects.
