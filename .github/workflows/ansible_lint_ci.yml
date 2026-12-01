@@ -54,9 +54,32 @@ jobs:
       with:
         persist-credentials: false
 
+    # pipx links the Poetry virtual environment to the Python of the runner
+    # image, so the cached Poetry is only valid for the same image.
+    - name: Runner Image
+      id: image
+      run: echo "version=${ImageOS}-${ImageVersion}" >> "${GITHUB_OUTPUT}"
+
+    - name: Cache Poetry
+      id: poetry
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ~/.local/pipx
+        key: poetry-${{ steps.image.outputs.version }}
+
     # Poetry must be installed before setup-python to enable dependency cache.
+    # Install it into its own pipx folder to cache only Poetry.
     - name: Install Poetry
-      run: pipx install poetry
+      env:
+        CACHE_HIT: ${{ steps.poetry.outputs.cache-hit }}
+      run: |
+        PIPX_HOME="${HOME}/.local/pipx"
+        PIPX_BIN_DIR="${PIPX_HOME}/bin"
+        export PIPX_HOME PIPX_BIN_DIR
+        if [ "${CACHE_HIT}" != true ]; then
+          pipx install poetry
+        fi
+        echo "${PIPX_BIN_DIR}" >> "${GITHUB_PATH}"
 
     - name: Setup Python ${{ env.PYTHON_VERSION }}
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
