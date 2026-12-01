@@ -18,12 +18,14 @@ on:
         type: string
       project:
         description: >-
-          Folder with pyproject.toml and poetry.lock to install dependencies from, relative to the repo root.
+          Folder with pyproject.toml and poetry.lock to install dependencies
+          from, relative to the repo root.
         type: string
         default: "."
       install-args:
         description: >-
-          Extra arguments to poetry install. Use an empty value to install the project itself along with its dependencies.
+          Extra arguments to poetry install. Use an empty value to install the
+          project itself along with its dependencies.
         type: string
         default: "--no-root"
   # Trigger from other workflows
@@ -38,12 +40,14 @@ on:
         type: string
       project:
         description: >-
-          Folder with pyproject.toml and poetry.lock to install dependencies from, relative to the repo root.
+          Folder with pyproject.toml and poetry.lock to install dependencies
+          from, relative to the repo root.
         type: string
         default: "."
       install-args:
         description: >-
-          Extra arguments to poetry install. Use an empty value to install the project itself along with its dependencies.
+          Extra arguments to poetry install. Use an empty value to install the
+          project itself along with its dependencies.
         type: string
         default: "--no-root"
 

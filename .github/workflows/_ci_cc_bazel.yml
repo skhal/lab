@@ -54,8 +54,11 @@ jobs:
         codename="$(lsb_release -cs)"
         keyring=/etc/apt/keyrings/apt.llvm.org.gpg
 
-        wget -qO llvm-snapshot.gpg.key https://apt.llvm.org/llvm-snapshot.gpg.key
-        gpg --show-keys --fingerprint llvm-snapshot.gpg.key | tr -d ' ' | grep -qx "${LLVM_KEY_FINGERPRINT}" || {
+        wget -qO llvm-snapshot.gpg.key \
+          https://apt.llvm.org/llvm-snapshot.gpg.key
+        gpg --show-keys --fingerprint llvm-snapshot.gpg.key |
+          tr -d ' ' |
+          grep -qx "${LLVM_KEY_FINGERPRINT}" || {
           echo "LLVM signing key ${LLVM_KEY_FINGERPRINT} not found" >&2
           exit 1
         }
@@ -64,8 +67,10 @@ jobs:
         gpg --dearmor <llvm-snapshot.gpg.key | sudo tee "${keyring}" >/dev/null
         rm llvm-snapshot.gpg.key
 
-        repo="https://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-${LLVM_VERSION} main"
-        echo "deb [signed-by=${keyring}] ${repo}" | sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
+        url="https://apt.llvm.org/${codename}/"
+        suite="llvm-toolchain-${codename}-${LLVM_VERSION}"
+        echo "deb [signed-by=${keyring}] ${url} ${suite} main" |
+          sudo tee /etc/apt/sources.list.d/llvm.list >/dev/null
 
         sudo apt-get update
         sudo apt-get install -y "clang-${LLVM_VERSION}"

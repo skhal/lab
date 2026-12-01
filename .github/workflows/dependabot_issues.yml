@@ -33,18 +33,28 @@ jobs:
         GH_TOKEN: ${{ secrets.ALERTS_TOKEN }}
         GH_REPO: ${{ github.repository }}
       run: |
+        tab="$(printf '\t')"
         gh api --paginate "repos/${GH_REPO}/dependabot/alerts?state=open" \
-          --jq '.[] | [.number, .html_url, .security_advisory.ghsa_id, .security_advisory.severity, .dependency.package.name, .security_advisory.summary] | @tsv' |
-        while IFS="$(printf '\t')" read -r number url ghsa severity package summary; do
+          --jq '.[] | [
+            .number,
+            .html_url,
+            .security_advisory.ghsa_id,
+            .security_advisory.severity,
+            .dependency.package.name,
+            .security_advisory.summary
+          ] | @tsv' |
+        while IFS="${tab}" read -r number url ghsa severity package summary; do
           # Look at closed issues too, so a closed one is not filed again.
-          existing="$(gh issue list --state all --search "\"${url}\" in:body" --json number --jq 'length')"
+          existing="$(gh issue list --state all --json number --jq length \
+            --search "\"${url}\" in:body")"
           if [ "${existing}" != "0" ]; then
             echo "alert ${number}: issue exists"
             continue
           fi
+          intro="Dependabot found a ${severity} vulnerability"
           gh issue create \
             --title "github: address dependabot alert ${number} in ${package}" \
-            --body "Dependabot found a ${severity} vulnerability in ${package} (${ghsa}):
+            --body "${intro} in ${package} (${ghsa}):
         ${url}
 
         > ${summary}"
