@@ -4,5 +4,7 @@
 # license that can be found in the LICENSE file.
 
 ---
+exclude_paths:
+  - .collections/ # third-party collections from requirements.yml
 skip_list:
   - name[template] # Allow Jinja tmeplating inside task names
