@@ -8,7 +8,16 @@ name: Go CI
 on:
   push:
     branches: ["main"]
-    paths: ['go/**']
+    paths:
+    - 'go/**'
+    - 'go.mod'
+    - 'go.sum'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - 'go/**'
+    - 'go.mod'
+    - 'go.sum'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'

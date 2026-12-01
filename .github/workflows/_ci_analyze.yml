@@ -11,7 +11,7 @@ on:
     inputs:
       base:
         description: >-
-          Commit to diff against, e.g. github.event.before of a push. Falls back to the parent of HEAD when empty, all zeros (new branch), or not fetchable (force push).
+          Commit to diff against, e.g. github.event.before of a push. Falls back to the parent of HEAD when empty, all zeros (new branch), or not fetchable (force push). Pull requests leave it empty: HEAD is the merge commit, and its first parent is the base branch, so the diff covers exactly the pull request changes.
         type: string
         default: ""
       py-root:
@@ -85,7 +85,7 @@ jobs:
       id: bzl_changes
       run: |
         detected=false
-        if grep -q '\(BUILD\|\.bazel\)$' "${RUNNER_TEMP}/changed_files"; then
+        if grep -q '\(BUILD\|\.bazel\|\.bazel\.lock\)$' "${RUNNER_TEMP}/changed_files"; then
           detected=true
         fi
         echo "detected=${detected}" | tee $GITHUB_OUTPUT
@@ -103,7 +103,7 @@ jobs:
       id: go_changes
       run: |
         detected=false
-        if grep -q '\.go$' "${RUNNER_TEMP}/changed_files"; then
+        if grep -q '\(\.go\|go\.mod\|go\.sum\)$' "${RUNNER_TEMP}/changed_files"; then
           detected=true
         fi
         echo "detected=${detected}" | tee $GITHUB_OUTPUT
@@ -112,7 +112,7 @@ jobs:
       id: py_changes
       run: |
         detected=false
-        if grep -q '\.py$' "${RUNNER_TEMP}/changed_files"; then
+        if grep -q '\(\.py\|pyproject\.toml\|poetry\.lock\)$' "${RUNNER_TEMP}/changed_files"; then
           detected=true
         fi
         echo "detected=${detected}" | tee $GITHUB_OUTPUT

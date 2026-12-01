@@ -8,7 +8,16 @@ name: Check CI
 on:
   push:
     branches: ["main"]
-    paths: ['check/**']
+    paths:
+    - 'check/**'
+    - 'go.mod'
+    - 'go.sum'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - 'check/**'
+    - 'go.mod'
+    - 'go.sum'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'

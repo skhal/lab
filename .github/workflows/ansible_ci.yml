@@ -8,7 +8,16 @@ name: Ansible CI
 on:
   push:
     branches: ["main"]
-    paths: ['ansible/**']
+    paths:
+    - 'ansible/**'
+    - 'poetry.lock'
+    - 'pyproject.toml'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - 'ansible/**'
+    - 'poetry.lock'
+    - 'pyproject.toml'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'

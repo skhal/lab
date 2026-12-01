@@ -8,7 +8,20 @@ name: Interview Questions CI
 on:
   push:
     branches: ["main"]
-    paths: ['iq/**']
+    paths:
+    - 'iq/**'
+    - 'MODULE.bazel'
+    - 'MODULE.bazel.lock'
+    - 'go.mod'
+    - 'go.sum'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - 'iq/**'
+    - 'MODULE.bazel'
+    - 'MODULE.bazel.lock'
+    - 'go.mod'
+    - 'go.sum'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'
