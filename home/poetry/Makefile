@@ -10,7 +10,7 @@ LOCAL_BIN_PATH= ${LOCAL_PATH}/bin
 LOCAL_SHARE_PATH = ${LOCAL_PATH}/share
 
 GIT_WORKTREE = ${git rev-parse --show-toplevel:L:sh:M*}
-PYPROJECTS = ${git -C ${GIT_WORKTREE} ls-files \*pyproject.toml:L:sh:S,^,${GIT_WORKTREE}/,}
+PYPROJECTS = ${git -C ${GIT_WORKTREE} ls-files pyproject.toml \*/pyproject.toml:L:sh:S,^,${GIT_WORKTREE}/,}
 
 VENV_PATH = ${LOCAL_SHARE_PATH}/poetry
 POETRY = ${LOCAL_BIN_PATH}/poetry

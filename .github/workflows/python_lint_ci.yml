@@ -72,7 +72,7 @@ jobs:
       run: |
         set -eu
         pyrefly="$(poetry env info -p)/bin/pyrefly"
-        git ls-files '*pyproject.toml' |
+        git ls-files pyproject.toml '*/pyproject.toml' |
           while IFS= read -r f; do
             d="$(dirname "${f}")"
             if ! grep -q '^\[tool\.pyrefly\]' "${f}"; then
