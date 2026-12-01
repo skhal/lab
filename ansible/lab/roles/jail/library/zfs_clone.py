@@ -101,7 +101,7 @@ class Cloner:
         Raises:
             OriginMismatchError: the dataset exists with a different origin.
             SnapshotNotFoundError: the origin dataset has no snapshots.
-            DatasetNotExistError: the origin snapshot does not exist.
+            DatasetNotExistError: the origin dataset or snapshot does not exist.
             CommandError: other zfs(8) command errors.
 
         Returns:
