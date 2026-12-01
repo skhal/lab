@@ -46,13 +46,11 @@ patches = ["path/to/file.patch"]
     @cached_property
     def pyproject_base(self) -> Path:
         """The root path of the Python project."""
-
         return self.poetry.pyproject_path.parent
 
     @cached_property
     def specs(self) -> list[dict]:
         """A list of patch specifications in the TOML config."""
-
         return (
             self.poetry.pyproject.data.get("tool", {})
             .get("poetry-plugin-patch", {})
@@ -67,7 +65,6 @@ patches = ["path/to/file.patch"]
             0: on success
             1: on failure
         """
-
         if not self.specs:
             return 0
 

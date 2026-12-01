@@ -20,5 +20,4 @@ class PatchApplicationPlugin(ApplicationPlugin):
     @property
     def commands(self) -> list[type[Command]]:
         """A list of new commands: PatchCommand."""
-
         return [PatchCommand]

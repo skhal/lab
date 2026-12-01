@@ -66,7 +66,6 @@ def patch(dist: Distribution, spec: PatchSpec) -> None:
         RemoveFolderError: failed to remove a folder from the distribution.
         UnlinkError: failed to remove a file from the distribution.
     """
-
     with tempfile.TemporaryDirectory() as tmp:
         _patch(Package(dist), spec, Path(tmp))
 
@@ -124,7 +123,6 @@ class _TreeCleaner:
 
     def clean(self, files: set[PackagePath]) -> None:
         """Remove files from the root, stale .pyc caches, and empty parents."""
-
         for f in files:
             abs_path = self._root / f
 
@@ -141,7 +139,6 @@ class _TreeCleaner:
 
     def _clean_empty_parents(self, path: Path) -> None:
         """Clean up empty parent folders up to self._root."""
-
         for parent in path.parents:
             if parent == self._root:
                 break
@@ -220,7 +217,6 @@ class _PatchApplier:
             InvalidPatchError: if any of the patches fail and the root is not
               already patched with files.
         """
-
         for i, patch in enumerate(patches):
             cmd = self._patch_command(patch) + (
                 _PatchApplier.PatchFlag.FORWARD,
@@ -248,13 +244,12 @@ class _PatchApplier:
         The function leaves the root in patched state.
 
         Args:
-            files: a list of patch files.
+            patches: a list of patch files.
 
         Returns:
             True: the reversed patches apply cleanly.
             False: otherwise
         """
-
         for patch in reversed(patches):
             cmd = self._patch_command(patch) + (
                 _PatchApplier.PatchFlag.REVERSE,
