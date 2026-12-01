@@ -284,6 +284,14 @@ repos:
     language: system
     types_or: [python]
     require_serial: true
+  - id: py-typecheck-hosts
+    name: "Python type check (managed hosts)"
+    description: "type check Ansible modules against the managed hosts Python"
+    entry: ./check/py-typecheck-hosts
+    language: system
+    files: ^ansible/
+    types_or: [python]
+    require_serial: true
   - id: py-test
     name: "Python test"
     description: "run Python tests for changed packages"

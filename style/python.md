@@ -134,4 +134,8 @@ currently Python 3.12, with Python libraries from packages, e.g.
 features. Module tests run on the controller and keep the same import for
 consistency.
 
+pre-commit and CI enforce the version: Ruff targets it for these files
+(`per-file-target-version`), and `check/py-typecheck-hosts` runs pyrefly with
+it, in addition to the regular checks with `requires-python`.
+
 Report errors from a module `main()` with `LabError` and `error_chain`.

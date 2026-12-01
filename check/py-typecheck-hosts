@@ -1,0 +1,58 @@
+#!/bin/sh
+#
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# Type check Ansible code that runs on the managed hosts, modules and
+# module_utils, against the Python version of the hosts: FreeBSD default
+# python3, see style/python.md. Check the given files, or all of them without
+# arguments. Keep the version and the patterns in sync with
+# per-file-target-version in pyproject.toml.
+#
+# Set PYREFLY to run a specific pyrefly binary, e.g. the one pinned in the
+# root lint group in CI.
+
+set -e
+
+python_version=3.12
+pyrefly=${PYREFLY:-pyrefly}
+
+is_host_file() {
+  case "$1" in
+    */tests/* | *_test.py | */conftest.py)
+      return 1
+      ;;
+    ansible/*/library/*.py | ansible/*/module_utils/*.py)
+      return 0
+      ;;
+    ansible/*/plugins/modules/*.py)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+if [ $# -eq 0 ]; then
+  set -- $(git ls-files 'ansible/*.py')
+fi
+
+files=
+for file_; do
+  if is_host_file "$file_"; then
+    files="$files $file_"
+  fi
+done
+
+if [ -z "$files" ]; then
+  exit 0
+fi
+
+# -P selects the ansible/ project and its environment but keeps the current
+# directory, so the repository-relative file paths still resolve.
+# shellcheck disable=SC2086 # split the file list into arguments
+poetry -P ansible run "$pyrefly" check \
+  --config ansible/pyproject.toml \
+  --python-version "$python_version" \
+  $files

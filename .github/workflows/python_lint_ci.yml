@@ -13,6 +13,7 @@ on:
     - '**/poetry.lock'
     - '**/pyproject.toml'
     - '.github/workflows/python_lint_ci.yml'
+    - 'check/py-typecheck-hosts'
   pull_request:
     branches: ["main"]
     paths:
@@ -20,6 +21,7 @@ on:
     - '**/poetry.lock'
     - '**/pyproject.toml'
     - '.github/workflows/python_lint_ci.yml'
+    - 'check/py-typecheck-hosts'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'
@@ -85,3 +87,10 @@ jobs:
             (cd "${d}" && poetry run "${pyrefly}" check)
             echo "::endgroup::"
           done
+
+    # Ansible modules and module_utils run on the managed hosts with FreeBSD
+    # default python3, see style/python.md. The Pyrefly step installs the
+    # ansible/ environment.
+    - name: Pyrefly Managed Hosts
+      run: |
+        PYREFLY="$(poetry env info -p)/bin/pyrefly" sh check/py-typecheck-hosts

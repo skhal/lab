@@ -41,6 +41,15 @@ ruff = "0.17.6"
 indent-width = 4
 line-length = 80
 
+# Ansible modules and module_utils run on the managed hosts with FreeBSD
+# default python3, see style/python.md. Keep the version and the patterns in
+# sync with check/py-typecheck-hosts. Ruff * also matches /, so the tests that
+# mirror these paths get the same target version.
+[tool.ruff.per-file-target-version]
+"ansible/*/library/*.py" = "py312"
+"ansible/*/module_utils/*.py" = "py312"
+"ansible/*/plugins/modules/*.py" = "py312"
+
 [tool.ruff.format]
 indent-style = "space"
 
