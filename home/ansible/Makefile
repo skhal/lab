@@ -10,11 +10,14 @@ GIT_WORKTREE = ${git rev-parse --show-toplevel:L:sh:M*}
 PROJECTS = ansible/lab ansible/mac
 INSTALL_PROJECTS = ${PROJECTS:S,^,${GIT_WORKTREE}/,:S,$,/.collections,}
 
+COLLECTIONS = ${git -C ${GIT_WORKTREE} ls-files \*/galaxy.yml:L:sh:H}
+INSTALL_COLLECTIONS = ${COLLECTIONS:S,^,${GIT_WORKTREE}/,:S,$,/.collections,}
+
 ANSIBLE_LOG_PATH = ${HOME}/.ansible/log
 ANSIBLE_VAULT_PATH = ${HOME}/.ansible/vault
 ANSIBLE_PATHS = ${ANSIBLE_LOG_PATH} ${ANSIBLE_VAULT_PATH}
 
-install: ${ANSIBLE_PATHS} ${INSTALL_PROJECTS} .PHONY
+install: ${ANSIBLE_PATHS} ${INSTALL_PROJECTS} ${INSTALL_COLLECTIONS} .PHONY
 
 CREATE_PATH: .NOTMAIN .USE
 	@if ! test -d ${.TARGET}; then \
@@ -51,4 +54,18 @@ INSTALL_PROJECT: .NOTMAIN .USE
 
 .for project in ${INSTALL_PROJECTS}
 ${project}: ${REQUIREMENTS} INSTALL_PROJECT
+.endfor
+
+GALAXY = ${.TARGET:H:S,$,/galaxy.yml,}
+
+# Install the dependencies from galaxy.yml. Put only the target on the path,
+# or ansible-galaxy finds the collection in the repository and skips them.
+INSTALL_COLLECTION: .NOTMAIN .USE
+	@echo ".. install ${GALAXY} dependencies to ${.TARGET}"
+	@ANSIBLE_COLLECTIONS_PATH=${.TARGET} ${HOME}/.local/bin/poetry \
+		-C ${.TARGET:H} run \
+		ansible-galaxy collection install ${.TARGET:H} -p ${.TARGET}
+
+.for collection in ${INSTALL_COLLECTIONS}
+${collection}: ${GALAXY} INSTALL_COLLECTION
 .endfor

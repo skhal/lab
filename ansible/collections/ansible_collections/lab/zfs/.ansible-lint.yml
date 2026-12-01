@@ -4,6 +4,9 @@
 # license that can be found in the LICENSE file.
 
 ---
+exclude_paths:
+  - .cache/ # default, dropped once exclude_paths is set
+  - .collections/ # dependencies from galaxy.yml, see ansible.cfg
 offline: true # do not install requirements.yml, see ansible-lint --offline
 skip_list:
   - galaxy[no-changelog] # no changelog: local unpublished collection.

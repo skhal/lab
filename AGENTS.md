@@ -108,6 +108,11 @@ hand:
     -r requirements.yml -p .collections
 ```
 
+The `lab.*` collections under `ansible/collections` install the dependencies
+from their `galaxy.yml` into their own `.collections` folder, see the
+collection `ansible.cfg`. `make -C home` does it too. Run `ansible-lint` from
+the project or collection folder.
+
 ### pre-commit
 
 ```console

@@ -24,6 +24,7 @@ issues: https://github.com/skhal/lab/issues
 
 dependencies:
   # keep-sorted start
+  ansible.posix: ">=2.2.2"
   community.crypto: ">=3.5.1"
   community.general: ">=14.0.1"
   # keep-sorted end
