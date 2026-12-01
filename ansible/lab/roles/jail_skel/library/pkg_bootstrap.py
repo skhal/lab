@@ -20,8 +20,19 @@ import traceback
 from typing import cast
 
 from ansible.module_utils.basic import AnsibleModule
-from ansible_collections.lab.general.plugins.module_utils.errors import Error
+from ansible_collections.lab.general.plugins.module_utils.error import (
+    LabError,
+    error_chain,
+)
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+
+
+class BootstrapError(LabError):
+    """Bootstrap failed."""
+
+
+class InstallError(LabError):
+    """Install failed."""
 
 
 class PKG:
@@ -59,23 +70,27 @@ class PKG:
         """Changes in installed packages."""
         return self._diff
 
-    def bootstrap(self, rootdir: str) -> Error | None:
-        """P prepares rootdir to run pkg."""
-        return self._install_keys(rootdir)
+    def bootstrap(self, rootdir: str) -> None:
+        """Prepares the rootdir to run pkg.
 
-    def _install_keys(self, rootdir: str) -> Error | None:
+        Raises:
+            BootstrapError: the pkg keys directory is missing, or listing or
+                copying the keys fails.
+        """
         _, _, tail = os.path.splitroot(PKG._KEYS_PATH)
         dest = os.path.join(rootdir, tail)
 
         # it is expected that the source has keys path. pkg(8) can't bootstrap
         # without keys. Fail loud if that's the case
         if not os.path.isdir(PKG._KEYS_PATH):
-            return Error(f"pkg keys directory not found: {PKG._KEYS_PATH}")
+            raise BootstrapError(
+                f"pkg keys directory not found: {PKG._KEYS_PATH}"
+            )
 
         try:
             files = self._stale_files(PKG._KEYS_PATH, dest)
         except OSError as err:
-            return Error(str(err))
+            raise BootstrapError("failed to detect stale files") from err
         if not files:
             return
 
@@ -85,7 +100,7 @@ class PKG:
                     os.makedirs(os.path.dirname(dst), mode=0o755, exist_ok=True)
                     shutil.copy2(src, dst)
             except OSError as err:
-                return Error(str(err))
+                raise BootstrapError("failed to copy keys") from err
 
         self._changed = True
         self._diff.extend(
@@ -124,65 +139,22 @@ class PKG:
 
         return files
 
-    def install(self, packages: list[str], *, rootdir: str) -> Error | None:
-        """Install packages."""
+    def install(self, packages: list[str], *, rootdir: str) -> None:
+        """Installs packages.
+
+        Raises:
+            InstallError: pkg query or pkg install fails.
+        """
         if not packages:
             return
 
-        return self._install(packages, rootdir)
-
-    def _install(self, packages: list[str], rootdir: str) -> Error | None:
-        missing_packages, err = self._filter_missing_packages(rootdir, packages)
-        if err is not None:
-            return err
-
+        missing_packages = self._filter_missing_packages(rootdir, packages)
         if not missing_packages:
             return
 
-        return self._install_packages(missing_packages, rootdir)
+        self._install_packages(missing_packages, rootdir)
 
-    def _filter_missing_packages(
-        self, rootdir: str, packages: list[str]
-    ) -> tuple[list[str], Error | None]:
-        if not os.path.exists(rootdir):
-            return packages, None
-
-        # Get a list of installed package names.
-        cmd = [PKG._PKG_CMD, "--rootdir", rootdir, "query", "%n"]
-
-        rc, stdout, stderr = self._runner.run_command(cmd)
-        if rc != os.EX_OK:
-            return [], Error(stderr.strip())
-
-        installed_packages = set(stdout.splitlines())
-        if not installed_packages:
-            return packages, None
-
-        # The requested package will get through if it includes the package
-        # version.
-        missing_packages = list(set(packages) - installed_packages)
-        missing_packages.sort()
-
-        return missing_packages, None
-
-    def _install_packages(
-        self, packages: list[str], rootdir: str
-    ) -> Error | None:
-        if not self._runner.check_mode:
-            cmd = [
-                PKG._PKG_CMD,
-                "--rootdir",
-                rootdir,
-                "install",
-                "--yes",
-            ] + packages
-
-            rc, _, stderr = self._runner.run_command(cmd)
-            if rc != os.EX_OK:
-                return Error(stderr.strip())
-
-        self._installed_packages = packages
-
+        self._installed_packages = missing_packages
         self._changed = True
         self._diff.extend(
             {
@@ -191,31 +163,67 @@ class PKG:
                 "after_header": p,
                 "after": dict(state="present"),
             }
-            for p in packages
+            for p in self._installed_packages
         )
 
+    def _filter_missing_packages(
+        self, rootdir: str, packages: list[str]
+    ) -> list[str]:
+        if not os.path.exists(rootdir):
+            return packages
 
-def run(module: AnsibleModule) -> tuple[dict, Error | None]:
+        # Get a list of installed package names.
+        cmd = [PKG._PKG_CMD, "--rootdir", rootdir, "query", "%n"]
+
+        rc, stdout, stderr = self._runner.run_command(cmd)
+        if rc != os.EX_OK:
+            raise InstallError(f"failed to query pkg\n{stderr.strip()}")
+
+        installed_packages = set(stdout.splitlines())
+        if not installed_packages:
+            return packages
+
+        # The requested package will get through if it includes the package
+        # version.
+        missing_packages = list(set(packages) - installed_packages)
+        missing_packages.sort()
+
+        return missing_packages
+
+    def _install_packages(self, packages: list[str], rootdir: str) -> None:
+        if self._runner.check_mode:
+            return
+
+        cmd = [
+            PKG._PKG_CMD,
+            "--rootdir",
+            rootdir,
+            "install",
+            "--yes",
+        ] + packages
+
+        rc, _, stderr = self._runner.run_command(cmd)
+        if rc != os.EX_OK:
+            raise InstallError(
+                f"failed to install packages: {' '.join(packages)}"
+                f"\n{stderr.strip()}"
+            )
+
+
+def run(module: AnsibleModule) -> dict:
     """Runs the module."""
     path = module.params["path"]
     packages = module.params["packages"]
 
     pkg = PKG(cast(Runner, module))
+    pkg.bootstrap(path)
+    pkg.install(packages, rootdir=path)
 
-    if (err := pkg.bootstrap(path)) is not None:
-        return {}, err
-
-    if (err := pkg.install(packages, rootdir=path)) is not None:
-        return {}, err
-
-    return (
-        dict(
-            path=path,
-            packages=pkg.installed_packages,
-            changed=pkg.changed,
-            diff=pkg.diff,
-        ),
-        None,
+    return dict(
+        path=path,
+        packages=pkg.installed_packages,
+        changed=pkg.changed,
+        diff=pkg.diff,
     )
 
 
@@ -230,10 +238,10 @@ def main() -> None:
     )
 
     try:
-        res, err = run(module)
-        if err is not None:
-            module.fail_json(msg=str(err))
+        res = run(module)
         module.exit_json(**res)
+    except LabError as err:
+        module.fail_json(msg=error_chain(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 

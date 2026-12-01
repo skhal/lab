@@ -9,7 +9,7 @@ import importlib.util
 import os
 import sys
 import types
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Sequence
 from unittest import mock
@@ -49,9 +49,23 @@ _ROOT = "/jail"
 
 @dataclass(frozen=True)
 class FakeRunner:
-    check_mode: bool
+    """Fakes pkg(8) commands.
 
-    def run_command(self, _: Sequence[str]) -> tuple[int, str, str]:
+    query and install are the results of `pkg query` and `pkg install`.
+    commands records every command that runs.
+    """
+
+    check_mode: bool
+    query: tuple[int, str, str] = (os.EX_OK, "", "")
+    install: tuple[int, str, str] = (os.EX_OK, "", "")
+    commands: list[Sequence[str]] = field(default_factory=list)
+
+    def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
+        self.commands.append(cmd)
+        if "query" in cmd:
+            return self.query
+        if "install" in cmd:
+            return self.install
         return (os.EX_OK, "", "")
 
 
@@ -79,9 +93,8 @@ def dest(path: str) -> Path:
 def test_fresh_install(pkg_bootstrap, keys):
     pkg = new_pkg(pkg_bootstrap, check_mode=False)
 
-    err = pkg.bootstrap(_ROOT)
+    pkg.bootstrap(_ROOT)
 
-    assert err is None, str(err)
     assert pkg.changed
     assert len(pkg.diff) == 2
     assert dest("pkg/trusted/a").read_text() == "A"
@@ -92,19 +105,17 @@ def test_existing_dest_dir(pkg_bootstrap, keys, fs):
     fs.create_dir(_ROOT + _KEYS)
     pkg = new_pkg(pkg_bootstrap, check_mode=False)
 
-    err = pkg.bootstrap(_ROOT)
+    pkg.bootstrap(_ROOT)
 
-    assert err is None, str(err)
     assert dest("pkg/trusted/a").read_text() == "A"
 
 
 def test_idempotent(pkg_bootstrap, keys):
-    assert new_pkg(pkg_bootstrap, check_mode=False).bootstrap(_ROOT) is None
+    new_pkg(pkg_bootstrap, check_mode=False).bootstrap(_ROOT)
     pkg = new_pkg(pkg_bootstrap, check_mode=False)
 
-    err = pkg.bootstrap(_ROOT)
+    pkg.bootstrap(_ROOT)
 
-    assert err is None, str(err)
     assert not pkg.changed
     assert pkg.diff == []
 
@@ -113,9 +124,8 @@ def test_outdated_file_is_replaced(pkg_bootstrap, keys, fs):
     fs.create_file(str(dest("pkg/trusted/a")), contents="old")
     pkg = new_pkg(pkg_bootstrap, check_mode=False)
 
-    err = pkg.bootstrap(_ROOT)
+    pkg.bootstrap(_ROOT)
 
-    assert err is None, str(err)
     assert dest("pkg/trusted/a").read_text() == "A"
     assert {d["before"]["state"] for d in pkg.diff} == {"outdated", "absent"}
 
@@ -123,9 +133,8 @@ def test_outdated_file_is_replaced(pkg_bootstrap, keys, fs):
 def test_check_mode(pkg_bootstrap, keys):
     pkg = new_pkg(pkg_bootstrap, check_mode=True)
 
-    err = pkg.bootstrap(_ROOT)
+    pkg.bootstrap(_ROOT)
 
-    assert err is None, str(err)
     assert pkg.changed
     assert len(pkg.diff) == 2
     assert not Path(_ROOT + _KEYS).exists()
@@ -137,10 +146,11 @@ def test_error_propagates(pkg_bootstrap, keys):
     with mock.patch.object(
         pkg_bootstrap.shutil, "copy2", side_effect=OSError("boom")
     ):
-        err = pkg.bootstrap(_ROOT)
+        with pytest.raises(pkg_bootstrap.BootstrapError) as exc:
+            pkg.bootstrap(_ROOT)
 
-    assert err is not None
-    assert "boom" in str(err)
+    assert "boom" in pkg_bootstrap.error_chain(exc.value)
+    assert not pkg.changed
 
 
 @pytest.mark.parametrize("check_mode", [False, True])
@@ -148,9 +158,92 @@ def test_missing_source_fails(pkg_bootstrap, fs, check_mode):
     fs.create_dir(_ROOT)
     pkg = new_pkg(pkg_bootstrap, check_mode=check_mode)
 
-    err = pkg.bootstrap(_ROOT)
+    with pytest.raises(pkg_bootstrap.BootstrapError) as exc:
+        pkg.bootstrap(_ROOT)
 
-    assert err is not None
-    assert _KEYS in str(err)
+    assert _KEYS in str(exc.value)
     assert not pkg.changed
     assert os.listdir(_ROOT) == []
+
+
+def _install_cmd(*packages: str) -> list[str]:
+    return ["/usr/sbin/pkg", "--rootdir", _ROOT, "install", "--yes", *packages]
+
+
+@pytest.fixture
+def root(pkg_bootstrap, fs):
+    """Creates the jail rootdir in the fake filesystem."""
+    fs.create_dir(_ROOT)
+    return _ROOT
+
+
+def test_install_missing_packages(pkg_bootstrap, root):
+    runner = FakeRunner(check_mode=False, query=(os.EX_OK, "vim\n", ""))
+    pkg = pkg_bootstrap.PKG(runner)
+
+    pkg.install(["vim", "git"], rootdir=root)
+
+    assert runner.commands[-1] == _install_cmd("git")
+    assert pkg.installed_packages == ["git"]
+    assert [d["after_header"] for d in pkg.diff] == ["git"]
+    assert pkg.changed
+
+
+def test_install_missing_rootdir(pkg_bootstrap, fs):
+    runner = FakeRunner(check_mode=False)
+    pkg = pkg_bootstrap.PKG(runner)
+
+    pkg.install(["git"], rootdir=_ROOT)
+
+    assert runner.commands == [_install_cmd("git")]
+    assert pkg.installed_packages == ["git"]
+    assert pkg.changed
+
+
+def test_install_all_present(pkg_bootstrap, root):
+    runner = FakeRunner(check_mode=False, query=(os.EX_OK, "git\nvim\n", ""))
+    pkg = pkg_bootstrap.PKG(runner)
+
+    pkg.install(["vim", "git"], rootdir=root)
+
+    assert all("install" not in cmd for cmd in runner.commands)
+    assert pkg.installed_packages == []
+    assert pkg.diff == []
+    assert not pkg.changed
+
+
+def test_install_check_mode(pkg_bootstrap, root):
+    runner = FakeRunner(check_mode=True, query=(os.EX_OK, "vim\n", ""))
+    pkg = pkg_bootstrap.PKG(runner)
+
+    pkg.install(["vim", "git"], rootdir=root)
+
+    assert all("install" not in cmd for cmd in runner.commands)
+    assert pkg.installed_packages == ["git"]
+    assert [d["after_header"] for d in pkg.diff] == ["git"]
+    assert pkg.changed
+
+
+def test_install_query_fails(pkg_bootstrap, root):
+    runner = FakeRunner(check_mode=False, query=(1, "", "boom"))
+    pkg = pkg_bootstrap.PKG(runner)
+
+    with pytest.raises(pkg_bootstrap.InstallError) as exc:
+        pkg.install(["git"], rootdir=root)
+
+    assert "boom" in str(exc.value)
+    assert not pkg.changed
+
+
+def test_install_fails(pkg_bootstrap, root):
+    runner = FakeRunner(check_mode=False, install=(1, "", "boom"))
+    pkg = pkg_bootstrap.PKG(runner)
+
+    with pytest.raises(pkg_bootstrap.InstallError) as exc:
+        pkg.install(["git"], rootdir=root)
+
+    assert "git" in str(exc.value)
+    assert "boom" in str(exc.value)
+    assert pkg.installed_packages == []
+    assert pkg.diff == []
+    assert not pkg.changed
