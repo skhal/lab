@@ -48,7 +48,7 @@ def module(request) -> FakeAnsibleModule:
     )
 
 
-class TestZFS_Get:
+class TestZFSGet:
     @dataclass(frozen=True)
     class Args:
         __test__ = False
@@ -278,7 +278,7 @@ class TestZFS_Get:
         assert props == want.props
 
 
-class TestZFS_Clone:
+class TestZFSClone:
     @dataclass(frozen=True)
     class Args:
         __test__ = False
@@ -397,7 +397,7 @@ class TestZFS_Clone:
         assert module.cmd == (None if want.cmd is None else [want.cmd])
 
 
-class TestZFS_Create:
+class TestZFSCreate:
     @dataclass(frozen=True)
     class Args:
         __test__ = False
@@ -507,7 +507,7 @@ class TestZFS_Create:
         assert module.cmd == want.cmd
 
 
-class TestZFS_List:
+class TestZFSList:
     @dataclass(frozen=True)
     class Args:
         __test__ = False

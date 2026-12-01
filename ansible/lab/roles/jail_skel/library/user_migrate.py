@@ -16,7 +16,7 @@ import os
 import traceback
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
-from typing import cast
+from typing import Any, cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.lab.general.plugins.module_utils.error import (
@@ -260,7 +260,7 @@ class PW:
         self._runner = runner
         self._rootdir = rootdir
         self._changed = False
-        self._diff = []
+        self._diff: list[dict[str, Any]] = []
 
     @property
     def changed(self) -> bool:
@@ -268,7 +268,7 @@ class PW:
         return self._changed
 
     @property
-    def diff(self):
+    def diff(self) -> list[dict[str, Any]]:
         """Returns a list of changes if the state mutates."""
         return self._diff
 
@@ -547,7 +547,7 @@ class UserMigrator:
         self._migrated_users = []
         self._migrated_groups = []
         self._changed = False
-        self._diff = []
+        self._diff: list[dict[str, Any]] = []
 
     @property
     def migrated_users(self) -> list[str]:
@@ -565,7 +565,7 @@ class UserMigrator:
         return self._changed
 
     @property
-    def diff(self) -> list[dict]:
+    def diff(self) -> list[dict[str, Any]]:
         """Lists changes if any."""
         return self._diff
 
@@ -745,5 +745,5 @@ def main() -> None:
         module.fail_json(msg=traceback.format_exc())
 
 
-if "__main__" == __name__:
+if __name__ == "__main__":
     main()

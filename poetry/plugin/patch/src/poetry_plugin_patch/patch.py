@@ -218,12 +218,14 @@ class _PatchApplier:
               already patched with files.
         """
         for i, patch in enumerate(patches):
-            cmd = self._patch_command(patch) + (
+            cmd = (
+                *self._patch_command(patch),
                 _PatchApplier.PatchFlag.FORWARD,
             )
 
             proc = subprocess.run(
                 tuple(str(a) for a in cmd),
+                check=False,  # inspect returncode below
                 text=True,
                 stdin=subprocess.DEVNULL,
                 stderr=subprocess.STDOUT,
@@ -251,12 +253,14 @@ class _PatchApplier:
             False: otherwise
         """
         for patch in reversed(patches):
-            cmd = self._patch_command(patch) + (
+            cmd = (
+                *self._patch_command(patch),
                 _PatchApplier.PatchFlag.REVERSE,
             )
 
             proc = subprocess.run(
                 tuple(str(a) for a in cmd),
+                check=False,  # inspect returncode below
                 text=True,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,

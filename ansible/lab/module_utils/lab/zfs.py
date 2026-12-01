@@ -14,6 +14,7 @@ It implements some of the ZFS commands with selected flags. For example:
 import builtins
 import os
 from enum import StrEnum, auto
+from typing import Any
 
 from ansible_collections.lab.general.plugins.module_utils.error import LabError
 from ansible_collections.lab.general.plugins.module_utils.runner import Runner
@@ -123,20 +124,20 @@ class ZFS:
         SNAPSHOT = auto()
 
     _CMD = "/sbin/zfs"
-    _ALLOWED_CREATE_PROPS = [Property.CAN_MOUNT, Property.READ_ONLY]
+    _ALLOWED_CREATE_PROPS = (Property.CAN_MOUNT, Property.READ_ONLY)
 
     def __init__(self, runner: Runner) -> None:  # noqa: D107
         self._runner = runner
         self._changed = False
-        self._diff = []
+        self._diff: builtins.list[dict[str, Any]] = []
 
     @property
-    def changed(self):
+    def changed(self) -> bool:
         """Reports whether the ZFS state has changed."""
         return self._changed
 
     @property
-    def diff(self):
+    def diff(self) -> builtins.list[dict[str, Any]]:
         """Returns a list of ZFS changes when the state changes."""
         return self._diff
 
@@ -328,11 +329,11 @@ class ZFS:
         Returns:
             A map of the allowed properties and their values.
         """
-        propByName = dict({str(p): p for p in ZFS._ALLOWED_CREATE_PROPS})
+        prop_by_name = dict({str(p): p for p in ZFS._ALLOWED_CREATE_PROPS})
 
         parsed_props = {}
         for name, val in props.items():
-            prop = propByName.get(name)
+            prop = prop_by_name.get(name)
             if prop is None:
                 raise PropertyNotAllowedError(name)
             parsed_props[prop] = val

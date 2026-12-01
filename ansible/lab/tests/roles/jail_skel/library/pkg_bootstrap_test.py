@@ -143,11 +143,13 @@ def test_check_mode(pkg_bootstrap, keys):
 def test_error_propagates(pkg_bootstrap, keys):
     pkg = new_pkg(pkg_bootstrap, check_mode=False)
 
-    with mock.patch.object(
-        pkg_bootstrap.shutil, "copy2", side_effect=OSError("boom")
+    with (
+        mock.patch.object(
+            pkg_bootstrap.shutil, "copy2", side_effect=OSError("boom")
+        ),
+        pytest.raises(pkg_bootstrap.BootstrapError) as exc,
     ):
-        with pytest.raises(pkg_bootstrap.BootstrapError) as exc:
-            pkg.bootstrap(_ROOT)
+        pkg.bootstrap(_ROOT)
 
     assert "boom" in pkg_bootstrap.error_chain(exc.value)
     assert not pkg.changed

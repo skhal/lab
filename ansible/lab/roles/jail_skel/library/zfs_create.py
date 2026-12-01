@@ -123,5 +123,5 @@ def main() -> None:
         module.fail_json(msg=traceback.format_exc())
 
 
-if "__main__" == __name__:
+if __name__ == "__main__":
     main()

@@ -12,6 +12,7 @@ then runs jexec(8) to run commands in the jail.
 import dataclasses
 import json
 import os
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cached_property
@@ -48,7 +49,7 @@ class Jail:
 class JailNotFoundError(AnsibleError):
     """JailNotFoundError means specified jail is not found."""
 
-    def __init__(self, name: str):  # noqa: D107
+    def __init__(self, name: str) -> None:  # noqa: D107
         super().__init__(f"jail {name} not found")
 
 
@@ -188,7 +189,7 @@ class Connection(SSHConnection):
 
     @override
     def exec_command(
-        self, cmd: str, in_data=None, sudoable=True
+        self, cmd: str, in_data: bytes | None = None, sudoable: bool = True
     ) -> tuple[int, bytes, bytes]:
         """Run a remote command with optional stdin and privilege escalation.
 
@@ -214,7 +215,10 @@ class Connection(SSHConnection):
         return self._exec_command(jexec_cmd, in_data, sudoable)
 
     def _exec_command(
-        self, command: list[str], in_data=None, sudoable=True
+        self,
+        command: list[str],
+        in_data: bytes | None = None,
+        sudoable: bool = True,
     ) -> tuple[int, bytes, bytes]:
         cmd = " ".join(command)
         self._display.vvv(
@@ -272,7 +276,7 @@ class Connection(SSHConnection):
         return self._exec_command(cp_cmd)
 
     @contextmanager
-    def _remote_mktemp(self):
+    def _remote_mktemp(self) -> Generator[str]:
         """Creates a temporary file on the remote host.
 
         The file is removed upon exit from the context, even if the body

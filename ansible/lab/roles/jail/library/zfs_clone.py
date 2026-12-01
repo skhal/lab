@@ -23,7 +23,7 @@ from ansible_collections.lab.general.plugins.module_utils.runner import Runner
 class SnapshotNotFoundError(LabError):
     """The snapshot is not found."""
 
-    def __init__(self, name: str) -> None:  # noqa: D107
+    def __init__(self, name: str) -> None:
         """Initializes the SnapshtoNotFoundError.
 
         Args:
@@ -79,15 +79,15 @@ class Cloner:
         """
         self._runner = runner
         self._changed = False
-        self._diff = []
+        self._diff: list[dict[str, Any]] = []
 
     @property
-    def changed(self):
+    def changed(self) -> bool:
         """Returns whether the state has changed."""
         return self._changed
 
     @property
-    def diff(self):
+    def diff(self) -> list[dict[str, Any]]:
         """Returns a state diff with a list of created datasets."""
         return self._diff
 
@@ -234,5 +234,5 @@ def main() -> None:
         module.fail_json(msg=traceback.format_exc())
 
 
-if "__main__" == __name__:
+if __name__ == "__main__":
     main()

@@ -17,7 +17,7 @@ import filecmp
 import os
 import shutil
 import traceback
-from typing import cast
+from typing import Any, NoReturn, cast
 
 from ansible.module_utils.basic import AnsibleModule
 from ansible_collections.lab.general.plugins.module_utils.error import (
@@ -49,24 +49,24 @@ class PKG:
 
     _PKG_CMD = "/usr/sbin/pkg"
 
-    def __init__(self, runner: Runner):  # noqa: D107
+    def __init__(self, runner: Runner) -> None:  # noqa: D107
         self._runner = runner
-        self._installed_packages = []
+        self._installed_packages: list[str] = []
         self._changed = False
-        self._diff = []
+        self._diff: list[dict[str, Any]] = []
 
     @property
-    def installed_packages(self):
+    def installed_packages(self) -> list[str]:
         """List of installed packages."""
         return self._installed_packages
 
     @property
-    def changed(self):
+    def changed(self) -> bool:
         """True if the installed packages changed."""
         return self._changed
 
     @property
-    def diff(self):
+    def diff(self) -> list[dict[str, Any]]:
         """Changes in installed packages."""
         return self._diff
 
@@ -124,7 +124,7 @@ class PKG:
         """
         files = []
 
-        def onerror(err: OSError):
+        def onerror(err: OSError) -> NoReturn:
             raise err
 
         for dirpath, _, filenames in os.walk(src_root, onerror=onerror):
@@ -200,7 +200,8 @@ class PKG:
             rootdir,
             "install",
             "--yes",
-        ] + packages
+            *packages,
+        ]
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
@@ -246,5 +247,5 @@ def main() -> None:
         module.fail_json(msg=traceback.format_exc())
 
 
-if "__main__" == __name__:
+if __name__ == "__main__":
     main()
