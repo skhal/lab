@@ -9,9 +9,13 @@ LOCAL_PATH = ${HOME}/.local
 LOCAL_BIN_PATH= ${LOCAL_PATH}/bin
 LOCAL_SHARE_PATH = ${LOCAL_PATH}/share
 
-VENV_PATH = ${LOCAL_SHARE_PATH}/poetry
+GIT_WORKTREE = ${git rev-parse --show-toplevel:L:sh:M*}
+PYPROJECTS = ${git -C ${GIT_WORKTREE} ls-files \*pyproject.toml:L:sh:S,^,${GIT_WORKTREE}/,}
 
-install: ${LOCAL_BIN_PATH}/poetry
+VENV_PATH = ${LOCAL_SHARE_PATH}/poetry
+POETRY = ${LOCAL_BIN_PATH}/poetry
+
+install: ${POETRY} ${PYPROJECTS:H}
 
 ${LOCAL_BIN_PATH}:
 	@echo ".. create ${.TARGET}" && mkdir ${.TARGET}
@@ -20,7 +24,25 @@ ${VENV_PATH}:
 	@echo ".. initialize virtual environment: ${.TARGET:T}" && \
 		python3.15 -m venv ${.TARGET}
 
-${LOCAL_BIN_PATH}/poetry: ${LOCAL_BIN_PATH} ${VENV_PATH}
-	@echo ".. install poetry" && \
-		${VENV_PATH}/bin/pip install poetry && \
-		ln -s ${VENV_PATH}/bin/poetry ${.TARGET}
+${POETRY}: ${LOCAL_BIN_PATH} ${VENV_PATH}
+	@if ! test -L ${.TARGET}; then \
+		echo ".. install poetry" && \
+			${VENV_PATH}/bin/pip install poetry && \
+			ln -sf ${VENV_PATH}/bin/poetry ${.TARGET}; \
+	 fi
+
+.for pyproject in ${PYPROJECTS:H}
+${pyproject}: ${POETRY} .PHONY
+	@set -e; \
+		if ! ${POETRY} -C ${.TARGET} env info -p >/dev/null 2>&1; then \
+			echo ".. init poetry env in ${.TARGET}"; \
+			${POETRY} -C ${.TARGET} sync || { \
+					${POETRY} -C ${.TARGET} env remove --all; \
+					exit 1; \
+				}; \
+			if grep -q '^\[\[tool.poetry-plugin-patch.spec\]\]' ${.TARGET}/pyproject.toml; then \
+				echo ".. patch poetry env ${.TARGET}"; \
+				${POETRY} -C ${.TARGET} patch; \
+			fi; \
+		fi
+.endfor
