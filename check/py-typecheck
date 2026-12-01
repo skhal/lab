@@ -1,0 +1,35 @@
+#!/bin/sh
+#
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# Type check Python projects with changed files. A project is the nearest
+# folder above a file with a pyproject.toml that configures pyrefly. Run
+# pyrefly from the project folder, in the project environment, so that it
+# picks up the project config and installed packages.
+
+set -e
+
+for file_; do
+  path_=$(dirname "$file_")
+  while true; do
+    case "$path_" in
+      "." | "/")
+        break
+        ;;
+    esac
+
+    if grep -qs '^\[tool\.pyrefly\]' "$path_"/pyproject.toml; then
+      echo "$path_"
+      break
+    fi
+
+    path_=$(dirname "$path_")
+  done
+done \
+  | sort -u \
+  | while read -r path_; do
+    (cd "$path_" && poetry run pyrefly check) || exit 1
+  done

@@ -274,12 +274,11 @@ repos:
     types_or: [python]
   - id: py-typecheck
     name: "Python type check"
-    description: "type check Python files under ansible/"
-    entry: poetry -C ansible run pyrefly check
+    description: "type check Python projects with changed files"
+    entry: ./check/py-typecheck
     language: system
-    files: ^ansible/
     types_or: [python]
-    pass_filenames: false
+    require_serial: true
   - id: py-test
     name: "Python test"
     description: "run Python tests for changed packages"
