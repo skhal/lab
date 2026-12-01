@@ -5,7 +5,13 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+# Run tests in Python packages with changed files. A package is the nearest
+# folder above a file with pytest config.
+
 set -e
+
+# pytest reads config from pytest.ini or from pyproject.toml.
+pyproject_config='^\[tool\.pytest(\.ini_options)?\]'
 
 for file_; do
   path_=$(dirname "$file_")
@@ -16,7 +22,8 @@ for file_; do
         ;;
     esac
 
-    if [ -f "$path_"/pytest.ini ]; then
+    if [ -f "$path_"/pytest.ini ] \
+      || grep -Eqs "$pyproject_config" "$path_"/pyproject.toml; then
       echo "$path_"
       break
     fi
