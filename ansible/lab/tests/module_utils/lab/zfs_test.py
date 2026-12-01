@@ -148,6 +148,33 @@ class TestZFS_Get:
                 run_command_return=(
                     1,
                     "",
+                    "cannot open 'zroot/test-dset': permission denied",
+                ),
+            ),
+            Args(
+                name="zroot/test-dset",
+                props=[ZFS.Property.NAME],
+            ),
+            Want(
+                expect=pytest.raises(CommandError),
+                cmd=[
+                    "/sbin/zfs",
+                    ZFS.Command.GET,
+                    ZFS.GetFlag.NO_HEADER,
+                    ZFS.GetFlag.PARSABLE_VALUE,
+                    ZFS.GetFlag.COLUMN,
+                    "value",
+                    ZFS.Property.NAME,
+                    "zroot/test-dset",
+                ],
+            ),
+            id="command fails, get name",
+        ),
+        pytest.param(
+            ModuleParams(
+                run_command_return=(
+                    1,
+                    "",
                     "cannot open 'zroot/test-dset': dataset does not exist",
                 ),
                 check_mode=True,
@@ -548,6 +575,33 @@ class TestZFS_List:
                 ],
             ),
             id="dataset does not exist",
+        ),
+        pytest.param(
+            ModuleParams(
+                run_command_return=(
+                    1,
+                    "",
+                    "cannot open 'zroot/test-dset': permission denied",
+                )
+            ),
+            Args(
+                dset="zroot/test-dset",
+                fstype=ZFS.FSType.SNAPSHOT,
+            ),
+            Want(
+                expect=pytest.raises(CommandError),
+                cmd=[
+                    "/sbin/zfs",
+                    "list",
+                    "-H",
+                    "-o",
+                    "name",
+                    "-t",
+                    "snapshot",
+                    "zroot/test-dset",
+                ],
+            ),
+            id="command fails",
         ),
     )
 
