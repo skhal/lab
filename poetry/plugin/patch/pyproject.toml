@@ -25,6 +25,12 @@ build-backend = "poetry.core.masonry.api"
 [tool.poetry]
 packages = [{ include = "poetry_plugin_patch", from = "src" }]
 
+[tool.pyrefly]
+project-includes = ["src", "tests"]
+python-version = "3.14"  # lowest supported, see requires-python
+# Resolve poetry_plugin_patch from src/ the way pytest does (pythonpath).
+search-path = ["src"]
+
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
 pythonpath = ["src"]
