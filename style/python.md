@@ -71,7 +71,11 @@ Follow the Google docstring convention (`pydocstyle` with
 - Every module, public class, function, and method has a docstring.
 - Document constructor arguments in an `Args:` section of `__init__`, not of
   the class: editors show the `__init__` docstring while you type a call.
-- Document what a function raises in `Raises:`.
+- A one-line docstring is fine for a simple function. Otherwise, the
+  `Returns:`, `Yields:`, and `Raises:` sections must match the code (Ruff
+  `DOC` rules).
+- List in `Raises:` every exception a caller may see, including exceptions
+  propagated from callees.
 
 Tests do not need docstrings.
 

@@ -138,7 +138,11 @@ class _TreeCleaner:
             raise UnlinkError(path) from ex
 
     def _clean_empty_parents(self, path: Path) -> None:
-        """Clean up empty parent folders up to self._root."""
+        """Clean up empty parent folders up to self._root.
+
+        Raises:
+            RemoveFolderError: failed to remove a parent folder.
+        """
         for parent in path.parents:
             if parent == self._root:
                 break

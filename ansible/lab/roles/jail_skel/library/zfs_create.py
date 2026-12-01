@@ -38,6 +38,10 @@ def get_mountpoint_in_check_mode(zfs: ZFS, dset: str) -> str:
         >>> get_mountpoint_in_check_mode(zfs, "zroot/foo/bar/baz")
         "/example/foo/bar/baz"
 
+    Returns:
+        The mountpoint of the dataset, built from the first existing parent
+        dataset when the dataset does not exist.
+
     Raises:
         DatasetNotExistError: neither the dataset nor any parent exists.
         CommandError: other zfs-get(8) command errors.

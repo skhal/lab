@@ -119,8 +119,9 @@ class PKG:
     ) -> list[tuple[str, str, str]]:
         """Lists files that are missing or differ in dest_root.
 
-        Returns tuples of (source, destination, state), where state is the
-        current state of the destination: absent or outdated.
+        Returns:
+            Tuples of (source, destination, state), where state is the current
+            state of the destination: absent or outdated.
         """
         files = []
 

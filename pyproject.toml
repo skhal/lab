@@ -45,6 +45,20 @@ line-length = 80
 indent-style = "space"
 
 [tool.ruff.lint]
+# DOC rules are in preview. Enable only the preview rules listed by full code.
+explicit-preview-rules = true
+preview = true
+extend-select = [
+  # pydoclint: Returns, Yields, and Raises sections match the code. DOC502
+  # stays off: Raises lists exceptions callers may see, including propagated.
+  # keep-sorted start
+  "DOC201",  # docstring-missing-returns
+  "DOC202",  # docstring-extraneous-returns
+  "DOC402",  # docstring-missing-yields
+  "DOC403",  # docstring-extraneous-yields
+  "DOC501",  # docstring-missing-exception
+  # keep-sorted end
+]
 ignore = [
   "UP035",  # import from collections.abc: noisy in existing code
 ]
@@ -71,10 +85,14 @@ known-first-party = ["poetry_plugin_patch"]
 "**/__init__.py" = ["D", "F401"]
 # Tests do not need docstrings or annotations. Pylint refactor checks do not
 # fit tests: fakes branch on many inputs and assertions compare to literals.
-"**/tests/**" = ["ANN", "D", "PLR"]
-"**/*_test.py" = ["ANN", "D", "PLR"]
-"**/test_*.py" = ["ANN", "D", "PLR"]
-"**/conftest.py" = ["ANN", "D", "PLR"]
+"**/tests/**" = ["ANN", "D", "DOC", "PLR"]
+"**/*_test.py" = ["ANN", "D", "DOC", "PLR"]
+"**/test_*.py" = ["ANN", "D", "DOC", "PLR"]
+"**/conftest.py" = ["ANN", "D", "DOC", "PLR"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
+[tool.ruff.lint.pydoclint]
+# Google style allows a one-line docstring for simple functions.
+ignore-one-line-docstrings = true

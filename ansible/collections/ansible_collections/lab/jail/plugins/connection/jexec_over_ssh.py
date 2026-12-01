@@ -76,6 +76,10 @@ def as_jail_list(d: dict) -> dict | Jail:
         dict(jail=[
             Jail(name="foo", path="/jail/foo"),
         ])
+
+    Returns:
+        The value under "jail-information", a Jail for a jail record, or d
+        unchanged otherwise.
     """
     jail_information_key = "jail-information"
     if jail_information_key in d:
@@ -137,7 +141,11 @@ class Connection(SSHConnection):
 
     @cached_property
     def escalator(self) -> Escalator:
-        """The privilege escalator selected by the escalator option."""
+        """The privilege escalator selected by the escalator option.
+
+        Raises:
+            AnsibleError: the escalator option is not supported.
+        """
         escalator = self.get_option(Connection._OPT_ESCALATOR)
         match escalator:
             case "doas":
@@ -162,7 +170,11 @@ class Connection(SSHConnection):
 
     @cached_property
     def jail(self) -> Jail:
-        """Access to the jail properties pulled from the remote using jls(8)."""
+        """Access to the jail properties pulled from the remote using jls(8).
+
+        Raises:
+            JailNotFoundError: the jail does not exist on the remote host.
+        """
         jname = self.get_option(Connection._OPT_JAIL_NAME)
         cmd = [_JLS_CMD, "--libxo=json", "-j", jname, "jid", "name", "path"]
         rc, out, _ = super().exec_command(" ".join(cmd))
@@ -181,7 +193,11 @@ class Connection(SSHConnection):
 
     @cached_property
     def remote_host(self) -> str:
-        """A remote host running the jail."""
+        """A remote host running the jail.
+
+        Raises:
+            AnsibleError: the remote host is not set.
+        """
         host = self.get_option("host") or self._play_context.remote_addr
         if not isinstance(host, str) or not host:
             raise AnsibleError(f"{self.transport}: remote host is not set")
