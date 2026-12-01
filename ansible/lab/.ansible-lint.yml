@@ -5,6 +5,8 @@
 
 ---
 exclude_paths:
+  - .cache/ # default, dropped once exclude_paths is set
   - .collections/ # third-party collections from requirements.yml
+offline: true # do not install requirements.yml, see ansible-lint --offline
 skip_list:
   - name[template] # Allow Jinja tmeplating inside task names

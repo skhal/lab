@@ -4,6 +4,7 @@
 # license that can be found in the LICENSE file.
 
 ---
+offline: true # do not install requirements.yml, see ansible-lint --offline
 skip_list:
   - galaxy[no-changelog] # no changelog: local unpublished collection.
 
