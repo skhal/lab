@@ -275,7 +275,7 @@ repos:
   - id: py-typecheck
     name: "Python type check"
     description: "type check Python files under ansible/"
-    entry: poetry run pyrefly check
+    entry: poetry -C ansible run pyrefly check
     language: system
     files: ^ansible/
     types_or: [python]

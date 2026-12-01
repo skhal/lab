@@ -10,14 +10,10 @@ on:
     branches: ["main"]
     paths:
     - 'ansible/**'
-    - 'poetry.lock'
-    - 'pyproject.toml'
   pull_request:
     branches: ["main"]
     paths:
     - 'ansible/**'
-    - 'poetry.lock'
-    - 'pyproject.toml'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'
@@ -48,4 +44,5 @@ jobs:
     uses: ./.github/workflows/_ci_python.yml
     with:
       package: ${{ matrix.package }}
+      project: ./ansible
       python-version: ${{ matrix.python-version }}

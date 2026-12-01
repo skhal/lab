@@ -46,6 +46,8 @@ func TestCheck(t *testing.T) {
 			},
 			wantCmd: "poetry",
 			wantArgs: []string{
+				"-P",
+				"A",
 				"run",
 				"ansible-lint",
 				"--project-dir",
@@ -67,6 +69,8 @@ func TestCheck(t *testing.T) {
 			},
 			wantCmd: "poetry",
 			wantArgs: []string{
+				"-P",
+				"A",
 				"run",
 				"ansible-lint",
 				"--project-dir",
@@ -88,6 +92,8 @@ func TestCheck(t *testing.T) {
 			},
 			wantCmd: "poetry",
 			wantArgs: []string{
+				"-P",
+				"A",
 				"run",
 				"ansible-lint",
 				"--project-dir",
@@ -111,6 +117,8 @@ func TestCheck(t *testing.T) {
 			},
 			wantCmd: "poetry",
 			wantArgs: []string{
+				"-P",
+				"A",
 				"run",
 				"ansible-lint",
 				"--project-dir",
@@ -132,6 +140,8 @@ func TestCheck(t *testing.T) {
 			},
 			wantCmd: "poetry",
 			wantArgs: []string{
+				"-P",
+				"A",
 				"run",
 				"ansible-lint",
 				"--project-dir",
@@ -153,6 +163,8 @@ func TestCheck(t *testing.T) {
 			},
 			wantCmd: "poetry",
 			wantArgs: []string{
+				"-P",
+				"A",
 				"run",
 				"ansible-lint",
 				"--project-dir",

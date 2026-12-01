@@ -26,7 +26,8 @@ updates:
   commit-message:
     prefix: "go:"
 
-# Covers Poetry: pyproject.toml and poetry.lock.
+# Covers Poetry: pyproject.toml and poetry.lock. The root project pins the
+# repo-wide lint tools; ansible/ has its own environment.
 - package-ecosystem: pip
   directory: /
   schedule:
@@ -36,6 +37,16 @@ updates:
       patterns: ["*"]
   commit-message:
     prefix: "python:"
+
+- package-ecosystem: pip
+  directory: /ansible
+  schedule:
+    interval: weekly
+  groups:
+    ansible:
+      patterns: ["*"]
+  commit-message:
+    prefix: "ansible:"
 
 - package-ecosystem: bazel
   directory: /

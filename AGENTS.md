@@ -67,26 +67,28 @@ runs on changes under that path.
 
 ### Ansible
 
-Python dependencies (`ansible-core`, `pytest`) are managed by Poetry from the
-root `pyproject.toml`. Activate the environment and run the tests from the
-`ansible/` folder:
+Python dependencies (`ansible-core`, `pytest`) are managed by Poetry from
+`ansible/pyproject.toml`, separate from the root `pyproject.toml`. Run the
+tests from a project or collection folder with a `pytest.ini`, for example:
 
 ```console
-% eval $(poetry env activate)
-% cd ansible
-% pytest
+% cd ansible/lab
+% poetry run pytest
 ```
 
-Or without activating the environment: `poetry run pytest`.
+Or activate the environment first: `eval $(poetry -C ansible env activate)`.
 
-Ansible collections (`ansible/requirements.yml`) are not on PyPI. Poetry
-installs `ansible-core`; `ansible-galaxy` from that environment installs the
-collections into `~/.ansible/collections`. `make -C home` does both, or by hand
-from the repository root:
+Ansible collections (`requirements.yml` in each project, such as
+`ansible/lab/requirements.yml`) are not on PyPI. Poetry installs
+`ansible-core`; `ansible-galaxy` from that environment installs the
+collections into the project's `.collections` folder. `make -C home` does
+both, or by hand from the repository root:
 
 ```console
-% poetry install --no-root
-% poetry run ansible-galaxy collection install -r ansible/requirements.yml
+% poetry -C ansible install --no-root
+% cd ansible/lab
+% poetry run ansible-galaxy collection install \
+    -r requirements.yml -p .collections
 ```
 
 ### pre-commit

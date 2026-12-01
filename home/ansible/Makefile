@@ -44,7 +44,7 @@ ${ANSIBLE_VAULT_PATH}::
 
 ansible-core: .PHONY
 	@echo ".. install ${.TARGET}"
-	@poetry -C ${GIT_WORKTREE} install --no-root
+	@poetry -C ${GIT_WORKTREE}/ansible install --no-root
 
 REQUIREMENTS = ${.TARGET:H:S,$,/requirements.yml,}
 

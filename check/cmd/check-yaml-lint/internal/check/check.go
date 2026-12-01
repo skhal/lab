@@ -136,7 +136,12 @@ func (chr checker) checkProject(base Base, files Files) error {
 	mapFunc := func(f string) string { return filepath.Join(base.Path, f) }
 	files = labslices.MapFunc(files, mapFunc)
 
+	// -P selects the Poetry project with the nearest pyproject.toml above
+	// base, e.g. ansible/, while relative file paths still resolve from the
+	// current directory.
 	args := append([]string{
+		"-P",
+		base.Path,
 		"run",
 		"ansible-lint",
 		"--project-dir",
