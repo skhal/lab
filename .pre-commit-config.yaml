@@ -111,6 +111,7 @@ repos:
     entry: ./check/go-fix
     language: system
     types_or: [go]
+    require_serial: true
     exclude: |
       (?x)^(
          .*\.pb\.go
@@ -122,6 +123,7 @@ repos:
     entry: ./check/go-vet
     language: system
     types_or: [go]
+    require_serial: true
     exclude: |
       (?x)^(
          .*\.pb\.go
@@ -133,6 +135,7 @@ repos:
     entry: ./check/go-staticcheck
     language: system
     types_or: [go]
+    require_serial: true
     exclude: |
       (?x)^(
          .*\.pb\.go
@@ -144,6 +147,7 @@ repos:
     entry: ./check/go-fieldalignment
     language: system
     types_or: [go]
+    require_serial: true
     exclude: |
       (?x)^(
          .*\.pb\.go
@@ -158,6 +162,7 @@ repos:
     language: system
     types_or: [go]
     pass_filenames: true
+    require_serial: true
     exclude: |
       (?x)^(
         nvim/plugin/lab-skeleton/share/new.*
