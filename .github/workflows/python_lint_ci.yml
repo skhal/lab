@@ -1,0 +1,87 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+name: Python Lint CI
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+    - '**.py'
+    - '**/poetry.lock'
+    - '**/pyproject.toml'
+    - '.github/workflows/python_lint_ci.yml'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - '**.py'
+    - '**/poetry.lock'
+    - '**/pyproject.toml'
+    - '.github/workflows/python_lint_ci.yml'
+  schedule:
+  # Everyday Monday at 6:00 UTC
+  - cron: '0 6 * * MON'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    defaults:
+      run:
+        shell: sh
+    runs-on: ubuntu-latest
+    env:
+      # Lowest supported version, see requires-python.
+      PYTHON_VERSION: "3.14"
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+
+    # Poetry must be installed before setup-python to enable dependency cache.
+    - name: Install Poetry
+      run: pipx install poetry
+
+    - name: Setup Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: poetry
+        cache-dependency-path: '**/poetry.lock'
+
+    # The root project pins the repository-wide lint tools in the lint group.
+    - name: Install Lint Tools
+      run: |
+        poetry env use "${PYTHON_VERSION}"
+        poetry install --with lint
+
+    - name: Ruff Check
+      run: poetry run ruff check --output-format github .
+
+    - name: Ruff Format
+      run: poetry run ruff format --check .
+
+    # Type check each project in its own environment with its own config,
+    # using the pinned pyrefly from the root environment.
+    - name: Pyrefly
+      run: |
+        set -eu
+        pyrefly="$(poetry env info -p)/bin/pyrefly"
+        git ls-files '*pyproject.toml' |
+          while IFS= read -r f; do
+            d="$(dirname "${f}")"
+            if ! grep -q '^\[tool\.pyrefly\]' "${f}"; then
+              echo "::notice file=${f}::skip pyrefly: no [tool.pyrefly]"
+              continue
+            fi
+            echo "::group::pyrefly ${d}"
+            poetry -C "${d}" env use "${PYTHON_VERSION}"
+            poetry -C "${d}" install
+            (cd "${d}" && poetry run "${pyrefly}" check)
+            echo "::endgroup::"
+          done
