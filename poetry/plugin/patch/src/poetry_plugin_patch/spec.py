@@ -31,7 +31,7 @@ class PatchSpec:
     strip: int = 1
 
     @classmethod
-    def parse(cls, spec: dict, base: Path) -> "PatchSpec":
+    def parse(cls, spec: dict, base: Path) -> PatchSpec:
         """Validate spec params and create a new PatchSpec.
 
         The patch files must be relative to the pyproject in the spec but
@@ -47,7 +47,6 @@ class PatchSpec:
         Raises:
             InvalidSpecError: when spec parameters are invalid.
         """
-
         names = {f.name for f in fields(cls)}
         if unknown := sorted(set(spec) - names):
             raise InvalidSpecError(

@@ -11,6 +11,7 @@ It implements some of the ZFS commands with selected flags. For example:
 - ZFS.clone() clones a snapshot
 """
 
+import builtins
 import os
 from enum import StrEnum, auto
 
@@ -139,7 +140,7 @@ class ZFS:
         """Returns a list of ZFS changes when the state changes."""
         return self._diff
 
-    def get(self, dset: str, *props: Property) -> list[str]:
+    def get(self, dset: str, *props: Property) -> builtins.list[str]:
         """Get a list of dataset properties.
 
         Args:
@@ -278,7 +279,7 @@ class ZFS:
         if rc != os.EX_OK:
             raise CommandError(ZFS.Command.CREATE, stderr.strip())
 
-    def list(self, dset: str, type: FSType) -> list[str]:
+    def list(self, dset: str, type: FSType) -> builtins.list[str]:
         """Lists snapshots for a dataset.
 
         Args:

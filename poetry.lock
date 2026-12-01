@@ -61,7 +61,7 @@ filelock = {version = ">=3.20.3", markers = "python_version >= \"3.11\""}
 jsonschema = ">=4.10.0"
 packaging = ">=22.0"
 pathspec = ">=1.0.3,<1.2.0"
-pyyaml = ">=6.0.1"
+pyyaml = {version = ">=6.0.1", markers = "python_version >= \"3.14\""}
 referencing = ">=0.36.2"
 ruamel-yaml = ">=0.18.11"
 subprocess-tee = ">=0.4.1"
@@ -1373,5 +1373,5 @@ dev = ["doc8", "flake8", "flake8-import-order", "rstcheck[sphinx]", "ruff", "sph
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.13"
-content-hash = "63e279f3969fc8fbc5e7a07980209f38dde8ca57c9cbf2eaca5af43bcdf547d5"
+python-versions = ">=3.14,<4.0"
+content-hash = "1f5deb99dd87032a554ee915bfe0859d36c7b5b2e27f25f7d89125176ab1b18a"

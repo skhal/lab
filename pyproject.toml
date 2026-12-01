@@ -8,7 +8,7 @@ name = "lab"
 version = "0.0.0"
 description = "R&D Lab"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14,<4.0"
 license = "BSD-3-Clause"
 authors = [{ name = "Samvel Khalatyan", email = "sn.khalatyan@gmail.com" }]
 
@@ -59,7 +59,7 @@ project-excludes = [
   "ansible/lab/typecheck",  # search path, see below
   # keep-sorted end
 ]
-python-version = "3.13"  # lowest supported, see requires-python
+python-version = "3.14"  # lowest supported, see requires-python
 # Resolve imports the way Ansible does at runtime:
 # - ansible_collections.* from collections_path (ansible/collections)
 # - ansible.module_utils.lab.* from module_utils (ansible/lab/typecheck)
