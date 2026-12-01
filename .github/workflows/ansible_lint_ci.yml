@@ -83,9 +83,20 @@ jobs:
           >> "${GITHUB_ENV}"
         echo "ANSIBLE_LOG_PATH=${RUNNER_TEMP}/ansible.log" >> "${GITHUB_ENV}"
 
+    # Cache the collections downloaded from Galaxy. The key changes with the
+    # file that lists them, so editing it downloads them again.
+    - name: Cache Collections
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+      with:
+        path: ${{ matrix.path }}/.collections
+        key: >-
+          collections-${{ matrix.path }}-${{ hashFiles(
+          format('{0}/requirements.yml', matrix.path),
+          format('{0}/galaxy.yml', matrix.path)) }}
+
     # A collection installs the dependencies from its galaxy.yml, with only
     # .collections on the path, see its ansible.cfg. A project installs its
-    # requirements.yml.
+    # requirements.yml. With a cache hit, it finds them installed and returns.
     - name: Install Collections
       working-directory: ${{ matrix.path }}
       run: |
