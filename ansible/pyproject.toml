@@ -30,6 +30,7 @@ libvirt-python = { version = "^12.9.0", markers = "sys_platform == 'darwin'" }
 lxml = { version = "^6.2.0", markers = "sys_platform == 'darwin'" }
 pyfakefs = ">=6.3.2"
 pytest = ">=9.2.0"
+pytest-cov = "^7.1.0"
 
 [tool.poetry.requires-plugins]
 poetry-plugin-patch = { path = "../poetry/plugin/patch", develop = true }
