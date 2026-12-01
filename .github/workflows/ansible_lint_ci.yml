@@ -1,0 +1,104 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+name: Ansible Lint CI
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+    - '.github/workflows/ansible_lint_ci.yml'
+    - 'ansible/**'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - '.github/workflows/ansible_lint_ci.yml'
+    - 'ansible/**'
+  schedule:
+  # Everyday Monday at 6:00 UTC
+  - cron: '0 6 * * MON'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    defaults:
+      run:
+        shell: sh
+    runs-on: ubuntu-latest
+    env:
+      # Controller Python to run ansible-lint: the lowest version in
+      # ansible/pyproject.toml. Module code that runs on the managed hosts is
+      # checked against their Python in python_lint_ci.yml.
+      PYTHON_VERSION: "3.14"
+    strategy:
+      fail-fast: false
+      matrix:
+        # Ansible projects (requirements.yml) and collections (galaxy.yml).
+        path:
+        # keep-sorted start
+        - ansible/collections/ansible_collections/lab/general
+        - ansible/collections/ansible_collections/lab/infra
+        - ansible/collections/ansible_collections/lab/jail
+        - ansible/collections/ansible_collections/lab/zfs
+        - ansible/lab
+        - ansible/mac
+        # keep-sorted end
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+
+    # Poetry must be installed before setup-python to enable dependency cache.
+    - name: Install Poetry
+      run: pipx install poetry
+
+    - name: Setup Python ${{ env.PYTHON_VERSION }}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      with:
+        python-version: ${{ env.PYTHON_VERSION }}
+        cache: poetry
+        cache-dependency-path: ansible/poetry.lock
+
+    # Apply the yamllint patch like a local setup does, see AGENTS.md.
+    - name: Install Ansible
+      working-directory: ansible
+      run: |
+        poetry env use "${PYTHON_VERSION}"
+        poetry sync
+        poetry patch
+
+    # The project ansible.cfg points to a vault password file and a log file
+    # in the home folder. Syntax checks need the vault password file to exist,
+    # not the password itself.
+    - name: Setup Ansible Files
+      run: |
+        echo ci > "${RUNNER_TEMP}/vault_pass"
+        echo "ANSIBLE_VAULT_PASSWORD_FILE=${RUNNER_TEMP}/vault_pass" \
+          >> "${GITHUB_ENV}"
+        echo "ANSIBLE_LOG_PATH=${RUNNER_TEMP}/ansible.log" >> "${GITHUB_ENV}"
+
+    # A collection installs the dependencies from its galaxy.yml, with only
+    # .collections on the path, see its ansible.cfg. A project installs its
+    # requirements.yml.
+    - name: Install Collections
+      working-directory: ${{ matrix.path }}
+      run: |
+        if [ -f galaxy.yml ]; then
+          ANSIBLE_COLLECTIONS_PATH=.collections poetry run \
+            ansible-galaxy collection install . -p .collections
+        else
+          poetry run ansible-galaxy collection install \
+            -r requirements.yml -p .collections
+        fi
+
+    # Run from the project or collection folder to pick up its ansible.cfg
+    # and .ansible-lint.yml, which sets offline mode.
+    - name: Ansible Lint
+      working-directory: ${{ matrix.path }}
+      run: poetry run ansible-lint
