@@ -23,14 +23,18 @@ GO_INSTALL_OPTS = -ldflags "-s -w -linkmode external -extldflags -static"
 GO_INSTALL_OPTS =
 .endif
 
-PACKAGES_FILE = packages.txt
+# Packages for every OS, then for this OS if the list exists.
+PACKAGES_FILES = packages.txt
+.if exists(packages.${.MAKE.OS}.txt)
+PACKAGES_FILES += packages.${.MAKE.OS}.txt
+.endif
 # Package line in packages.txt:
 #		package [flags]
 #
 # make(1) treats white-space for field separator, i.e. space, tab, eol, etc. Use
 # comma to separate fields in the line to keep package and flags together:
 #   package,flag,[flag...]
-PACKAGES = ${grep -v '^\#' ${PACKAGES_FILE} | tr ' ' ',':L:sh:M*}
+PACKAGES = ${cat ${PACKAGES_FILES} | grep -v '^\#' | tr ' ' ',':L:sh:M*}
 
 SOURCES = ${find . -maxdepth 1 -type f -perm +111:L:sh:S,./,,}
 
@@ -57,7 +61,7 @@ ${target}: ${.TARGET:T}
 
 .for package in ${PACKAGES}
 target=${package:${M_target}}
-${target}: ${PACKAGES_FILE}
+${target}: ${PACKAGES_FILES}
 	@if ! test -e ${.TARGET}; then \
 		echo ".. install ${.TARGET:T}"; \
 		mkdir -p ${.TARGET:H}; \
