@@ -32,6 +32,10 @@ python-version = "3.14"  # lowest supported, see requires-python
 search-path = ["src"]
 
 [tool.pytest.ini_options]
-addopts = ["--import-mode=importlib"]
+addopts = [
+  "--cov=src",  # report coverage of the plugin code
+  "--cov-report=term-missing",
+  "--import-mode=importlib",
+]
 pythonpath = ["src"]
 testpaths = ["tests"]

@@ -108,6 +108,9 @@ Google naming rules apply. In addition:
   `tests/unit/plugins/module_utils/error_test.py`.
 - Prefer table-driven tests with `pytest.mark.parametrize`.
 - Use `pyfakefs` to fake the file system.
+- Report coverage with `pytest-cov` in the pytest config of each package:
+  `--cov` for each source folder and `--cov-report=term-missing`. The goal
+  is 80% per package, like Go.
 
 ## Projects
 
