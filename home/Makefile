@@ -15,7 +15,7 @@ go npm nvim poetry rust: ${PACKAGES} .NOTMAIN
 
 ansible: poetry .NOTMAIN
 
-INSTALL_PATHS = tcshrc.d nvim ${PACKAGES} ansible ctags.d go npm poetry rust
+INSTALL_PATHS = tcshrc.d nvim ${PACKAGES} ansible go npm poetry rust
 SOURCES = tcshrc tmux.conf gitconfig
 INSTALL_TARGETS = ${SOURCES:S,^,${HOME}/.,}
 

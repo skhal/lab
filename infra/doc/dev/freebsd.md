@@ -5,13 +5,11 @@
   license that can be found in the LICENSE file.
 -->
 
-Name
-====
+# Name
 
 **freebsd** - development setup under FreeBSD
 
-Bootstrap
-=========
+# Bootstrap
 
 ```console
 % pkg install FreeBSD-ssh FreeBSD-bmake doas
@@ -25,8 +23,7 @@ Configure ssh:
 # patch -lb -i /tmp/sshd_config.diff /etc/ssh/sshd_config
 ```
 
-Install
-=======
+# Install
 
 The repository comes with FreeBSD make files to install software:
 
@@ -34,24 +31,23 @@ The repository comes with FreeBSD make files to install software:
 % make install
 ```
 
-Important [packages](https://github.com/skhal/lab/blob/63436f8239a1447b062f5d64dbafd0349642bc58/home/pkg/packages.txt):
+Ansible installs the system packages from the `pkg_install` list in
+[`dev.yml`](../../../ansible/lab/playbooks/vars/dev.yml) with the `devenv`
+play, for example:
 
--	`go125` for Go
--	`llvm21` for Vim LSP with `clangd`
--	`tmux` terminal multiplexer
--	`universal-ctags` for Vim tagbar with C++
+- `go126` for Go
+- `llvm21` for Vim LSP with `clangd`
+- `tmux` terminal multiplexer
 
-It also installs statically linked Go [binaries](https://github.com/skhal/lab/blob/63436f8239a1447b062f5d64dbafd0349642bc58/home/go/bin/packages.txt) (static linking makes it work in Linux jails with shared home folder):
+`make install` installs statically linked Go [binaries](https://github.com/skhal/lab/blob/63436f8239a1447b062f5d64dbafd0349642bc58/home/go/bin/packages.txt) (static linking makes it work in Linux jails with shared home folder):
 
--	`ibazel` interactive Bazel
--	`gopls` Go LSP for Vim
--	various pre-commit checks
+- `ibazel` interactive Bazel
+- `gopls` Go LSP for Vim
+- various pre-commit checks
 
-Applications
-============
+# Applications
 
-Doas
-----
+## Doas
 
 Give privileges to the members of `:op` group install packages:
 
@@ -60,24 +56,7 @@ Give privileges to the members of `:op` group install packages:
 # mv /tmp/doas.conf /usr/local/etc/
 ```
 
-Fonts
------
-
-`webfonts` package installs fonts. Re-generate font cache files:
-
-```console
-# fc-cache -f
-```
-
-Validate - should be non-empty list of installed fonts:
-
-```console
-% fc-list | wc -l
-  30
-```
-
-Git
----
+## Git
 
 Set user name and email for commit messages:
 
@@ -92,8 +71,7 @@ Use SSH keys to sign commits ([ref](https://docs.github.com/en/authentication/ma
 % git config --global user.signingkey ~/.ssh/id_github.pub
 ```
 
-Packages
---------
+## Packages
 
 Use latest package for development:
 
@@ -104,8 +82,7 @@ FreeBSD-ports: {
 }
 ```
 
-Users & Groups
---------------
+## Users & Groups
 
 Add user `op` to the `:wheel` group (don't make LDAP an authoritative source for this, don't store wheel in LDAP for security reasons. We want local system be authoritative source for root, wheel, and other widely used groups).
 
