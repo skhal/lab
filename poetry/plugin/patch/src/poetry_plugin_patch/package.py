@@ -20,7 +20,7 @@ class Package:
     """A view into a Distribution."""
 
     def __init__(self, dist: metadata.Distribution) -> None:
-        """Initializes Package.
+        """Initialize Package.
 
         Args:
             dist: the package's distribution.

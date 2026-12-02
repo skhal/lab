@@ -19,7 +19,7 @@ class AlreadyPatchedError(PatchError):
     """The package is already patched."""
 
     def __init__(self, package: str) -> None:
-        """Initializes AlreadyPatchedError.
+        """Initialize AlreadyPatchedError.
 
         Args:
             package: the package name.
@@ -32,7 +32,7 @@ class CopyError(PatchError):
     """There was error copying package files."""
 
     def __init__(self, src: pathlib.Path, dst: pathlib.Path) -> None:
-        """Initializes CopyError.
+        """Initialize CopyError.
 
         Args:
             src: the source path.
@@ -47,7 +47,7 @@ class EmptyDistributionRecordsError(PatchError):
     """Distribution has no records."""
 
     def __init__(self, package: str) -> None:
-        """Initializes EmptyDistributionRecordsError.
+        """Initialize EmptyDistributionRecordsError.
 
         Args:
             package: the package name.
@@ -60,7 +60,7 @@ class InvalidPatchError(PatchError):
     """The patch is invalid."""
 
     def __init__(self, patch: pathlib.Path, output: str) -> None:
-        """Initializes InvalidPatchError.
+        """Initialize InvalidPatchError.
 
         Args:
             patch: the patch path.
@@ -75,7 +75,7 @@ class InvalidSpecError(PatchError):
     """The patch spec is invalid."""
 
     def __init__(self, msg: str, spec: dict) -> None:
-        """Initializes InvalidSpecError.
+        """Initialize InvalidSpecError.
 
         Args:
             msg: an error description.
@@ -89,7 +89,7 @@ class PackageNotFoundError(PatchError):
     """The package is not found."""
 
     def __init__(self, package: str) -> None:
-        """Initializes PackageNotFoundError.
+        """Initialize PackageNotFoundError.
 
         Args:
             package: the package name.
@@ -102,7 +102,7 @@ class PackagePatchError(PatchError):
     """Failed to apply patches to the package."""
 
     def __init__(self, package: str) -> None:
-        """Initializes PackagePatchError.
+        """Initialize PackagePatchError.
 
         Args:
             package: the package name.
@@ -115,7 +115,7 @@ class PatchNotFoundError(PatchError):
     """patch(1) is not available."""
 
     def __init__(self) -> None:
-        """Initializes PatchNotFoundError."""
+        """Initialize PatchNotFoundError."""
         super().__init__("patch(1) is not available")
 
 
@@ -123,7 +123,7 @@ class RemoveFolderError(PatchError):
     """Error removing a folder."""
 
     def __init__(self, path: pathlib.Path) -> None:
-        """Initializes RemoveFolderError.
+        """Initialize RemoveFolderError.
 
         Args:
             path: the folder path.
@@ -136,7 +136,7 @@ class UnlinkError(PatchError):
     """Error removing a file."""
 
     def __init__(self, file: pathlib.Path) -> None:
-        """Initializes UnlinkError.
+        """Initialize UnlinkError.
 
         Args:
             file: the file path.

@@ -155,7 +155,7 @@ class PasswdIndex(enum.IntEnum):
 
 
 def parse_passwd_record(record: str) -> User:
-    """Parses a passwd(5) record."""
+    """Parse a passwd(5) record."""
     tokens = record.split(sep=":")
     return User(
         name=tokens[PasswdIndex.NAME],
@@ -190,7 +190,7 @@ class GroupIndex(enum.IntEnum):
 
 
 def parse_group_record(record: str) -> Group:
-    """Parses a group(5) record."""
+    """Parse a group(5) record."""
     tokens = record.split(sep=":")
     group = Group(
         name=tokens[GroupIndex.NAME],
@@ -248,7 +248,7 @@ class PW:
     def __init__(
         self, cmd_runner: runner.Runner, *, rootdir: str | None = None
     ) -> None:
-        """Initializes PW.
+        """Initialize PW.
 
         Args:
             cmd_runner: runs the commands and reports whether Ansible runs in
@@ -271,7 +271,7 @@ class PW:
         return self._diff
 
     def useradd(self, user: User, supplemental_groups: set[int]) -> None:
-        """Adds a user along with supplemental groups to the system.
+        """Add a user along with supplemental groups to the system.
 
         Args:
             user: user to add
@@ -336,7 +336,7 @@ class PW:
             )
 
     def usermod(self, user: User) -> None:
-        """Modifies a user.
+        """Modify a user.
 
         Args:
             user: user to modify.
@@ -389,7 +389,7 @@ class PW:
             raise UserModError(user, stderr.strip())
 
     def usershow_all(self) -> list[User]:
-        """Shows all users registered with the system.
+        """List all users registered with the system.
 
         Raises:
             UserShowError: when pw usershow fails.
@@ -409,7 +409,7 @@ class PW:
         return list(parse_passwd_record(line) for line in stdout.splitlines())
 
     def groupadd(self, group: Group) -> None:
-        """Adds a group.
+        """Add a group.
 
         Args:
             group: a group to add.
@@ -453,7 +453,7 @@ class PW:
             raise GroupAddError(group, stderr.strip())
 
     def groupmod(self, group: Group) -> None:
-        """Modifies a group.
+        """Modify a group.
 
         Args:
             group: a group to modify.
@@ -500,7 +500,7 @@ class PW:
             raise GroupModError(group, stderr.strip())
 
     def groupshow_all(self) -> list[Group]:
-        """Lists all registered groups.
+        """List all registered groups.
 
         Raises:
             GroupShowError: when pw groupshow fails.
@@ -528,7 +528,7 @@ class AdminDB:
     groups: list[Group]
 
     def empty(self) -> bool:
-        """Returns whether the object is empty (a zero value)."""
+        """Return whether the object is empty (a zero value)."""
         return not self.users and not self.groups
 
 
@@ -536,7 +536,7 @@ class UserMigrator:
     """Migrates users between different root dirs."""
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
-        """Initializes UserMigrator.
+        """Initialize UserMigrator.
 
         Args:
             cmd_runner: runs the commands and reports whether Ansible runs in
@@ -706,7 +706,7 @@ class UserMigrator:
 
 
 def run(module: basic.AnsibleModule) -> dict:
-    """Runs the module.
+    """Run the module.
 
     Returns:
         A dictionary of changes.

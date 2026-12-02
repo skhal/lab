@@ -69,6 +69,10 @@ Follow the Google docstring convention (`pydocstyle` with
 `convention = "google"`):
 
 - Every module, public class, function, and method has a docstring.
+- Write the summary line of a function or method in the imperative mood,
+  as PEP 257 and most open-source projects do: "Return the jail name", not
+  "Returns the jail name", and "Initialize Cloner" in `__init__`. The
+  Google guide allows either; Ruff `D401` enforces the imperative mood.
 - Document constructor arguments in an `Args:` section of `__init__`, not of
   the class: editors show the `__init__` docstring while you type a call.
 - A one-line docstring is fine for a simple function. Otherwise, the

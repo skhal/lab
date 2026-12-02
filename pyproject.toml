@@ -67,6 +67,9 @@ extend-select = [
   "DOC403",  # docstring-extraneous-yields
   "DOC501",  # docstring-missing-exception
   # keep-sorted end
+  # pydocstyle: the docstring summary is imperative, as in PEP 257. The
+  # google convention turns it off.
+  "D401",  # non-imperative-mood
 ]
 ignore = [
   "UP035",  # import from collections.abc: noisy in existing code

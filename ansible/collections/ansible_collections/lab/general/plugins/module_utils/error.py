@@ -14,7 +14,7 @@ class LabError(Exception):
 
 
 def error_chain(err: BaseException) -> str:
-    """Formats the error followed by the chain of its causes.
+    """Format the error followed by the chain of its causes.
 
     It follows only the explicit causes set with `raise ... from cause`
     (__cause__). It ignores the implicit context of an exception raised while

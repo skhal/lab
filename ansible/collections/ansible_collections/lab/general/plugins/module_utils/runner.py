@@ -22,5 +22,5 @@ class Runner(Protocol):
         ...
 
     def run_command(self, args: Sequence[str], /) -> tuple[int, str, str]:
-        """Runs a command and returns its exit code, stdout and stderr."""
+        """Run a command and return its exit code, stdout and stderr."""
         ...

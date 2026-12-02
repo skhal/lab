@@ -50,7 +50,7 @@ class JailNotFoundError(errors.AnsibleError):
     """A jail is not found."""
 
     def __init__(self, name: str) -> None:
-        """Initializes JailNotFoundError.
+        """Initialize JailNotFoundError.
 
         Args:
             name: the jail name.
@@ -300,7 +300,7 @@ class Connection(ssh.Connection):
 
     @contextlib.contextmanager
     def _remote_mktemp(self) -> Generator[str]:
-        """Creates a temporary file on the remote host.
+        """Create a temporary file on the remote host.
 
         The file is removed upon exit from the context, even if the body
         raises an exception.

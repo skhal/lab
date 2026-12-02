@@ -17,7 +17,7 @@ from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
 def get_mountpoint_in_check_mode(zfs_cli: zfs.ZFS, dset: str) -> str:
-    """Builds a mountpoint based on the first available parent dataset.
+    """Build a mountpoint based on the first available parent dataset.
 
     It does not fail if the dataset does not exist. Instead, it finds the
     mountpoint of the first available parent dataset to use as a base. Then
@@ -61,7 +61,7 @@ def get_mountpoint_in_check_mode(zfs_cli: zfs.ZFS, dset: str) -> str:
 
 
 def run(cmd_runner: runner.Runner, params: dict[str, Any]) -> dict:
-    """Runs the module."""
+    """Run the module."""
     props = zfs.ZFS.parse_create_properties(params["props"])
     parent_props = zfs.ZFS.parse_create_properties(params["parent_props"])
 
@@ -90,7 +90,7 @@ def run(cmd_runner: runner.Runner, params: dict[str, Any]) -> dict:
 
 
 def main() -> None:
-    """Module entry point."""
+    """Run the module."""
     spec_on_off_noauto = dict(type=str, choices=["on", "off", "noauto"])
     spec_on_off = dict(type=str, choices=["on", "off"])
 

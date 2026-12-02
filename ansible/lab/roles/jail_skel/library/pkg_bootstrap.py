@@ -42,7 +42,7 @@ class PKG:
     _PKG_CMD = "/usr/sbin/pkg"
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
-        """Initializes PKG.
+        """Initialize PKG.
 
         Args:
             cmd_runner: a callable that knows how to run commands whether
@@ -69,7 +69,7 @@ class PKG:
         return self._diff
 
     def bootstrap(self, rootdir: str) -> None:
-        """Prepares the rootdir to run pkg.
+        """Prepare the rootdir to run pkg.
 
         Raises:
             BootstrapError: the pkg keys directory is missing, or listing or
@@ -115,7 +115,7 @@ class PKG:
     def _stale_files(
         src_root: str, dest_root: str
     ) -> list[tuple[str, str, str]]:
-        """Lists files that are missing or differ in dest_root.
+        """List files that are missing or differ in dest_root.
 
         Returns:
             Tuples of (source, destination, state), where state is the current
@@ -211,7 +211,7 @@ class PKG:
 
 
 def run(module: basic.AnsibleModule) -> dict:
-    """Runs the module."""
+    """Run the module."""
     path = module.params["path"]
     packages = module.params["packages"]
 

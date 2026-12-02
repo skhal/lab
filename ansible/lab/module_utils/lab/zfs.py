@@ -23,7 +23,7 @@ class PropertyNotAllowedError(error.LabError):
     """The ZFS property is not allowed."""
 
     def __init__(self, name: str) -> None:
-        """Initializes PropertyNotAllowedError.
+        """Initialize PropertyNotAllowedError.
 
         Args:
             name: the property name.
@@ -36,7 +36,7 @@ class DatasetNotExistError(error.LabError):
     """The dataset does not exist."""
 
     def __init__(self, name: str) -> None:
-        """Initializes DatasetNotExistError.
+        """Initialize DatasetNotExistError.
 
         Args:
             name: the dataset name.
@@ -49,7 +49,7 @@ class CommandError(error.LabError):
     """Generic error of a failed zfs(8) command."""
 
     def __init__(self, cmd: str, stderr: str) -> None:
-        """Initializes CommandError.
+        """Initialize CommandError.
 
         Args:
             cmd: failed zfs(8) command.
@@ -125,7 +125,7 @@ class ZFS:
     _ALLOWED_CREATE_PROPS = (Property.CAN_MOUNT, Property.READ_ONLY)
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
-        """Initializes ZFS.
+        """Initialize ZFS.
 
         Args:
             cmd_runner: runs the commands and reports whether check-mode is
@@ -226,7 +226,7 @@ class ZFS:
         props: dict[Property, str] | None = None,
         parent_props: dict[Property, str] | None = None,
     ) -> None:
-        """Creates a ZFS dataset and missing parents.
+        """Create a ZFS dataset and missing parents.
 
         The dataset may get optional properties. Parent datasets get a separate
         map of properties, e.g. parents are read-only and the leaf dataset is
@@ -285,7 +285,7 @@ class ZFS:
             raise CommandError(ZFS.Command.CREATE, stderr.strip())
 
     def list(self, dset: str, type: FSType) -> builtins.list[str]:
-        """Lists snapshots for a dataset.
+        """List snapshots for a dataset.
 
         Args:
             dset: the target dataset.
@@ -323,7 +323,7 @@ class ZFS:
     def parse_create_properties(
         props: dict,
     ) -> dict[Property, str]:
-        """Builds a map of allowed zfs-create(8) properties.
+        """Build a map of allowed zfs-create(8) properties.
 
         It restricts what properties can be set with zfs-create(8).
 

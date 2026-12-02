@@ -20,7 +20,7 @@ class SnapshotNotFoundError(error.LabError):
     """The snapshot is not found."""
 
     def __init__(self, name: str) -> None:
-        """Initializes the SnapshtoNotFoundError.
+        """Initialize SnapshotNotFoundError.
 
         Args:
             name: the snapshot name.
@@ -33,7 +33,7 @@ class OriginMismatchError(error.LabError):
     """Dataset origin does not match the expectation."""
 
     def __init__(self, dset: str, origin: str, want_origin: str) -> None:
-        """Initializes the OriginMismatchError.
+        """Initialize OriginMismatchError.
 
         Args:
             dset: the dataset name.
@@ -59,7 +59,7 @@ class Dataset:
 
     @staticmethod
     def nil() -> Dataset:
-        """Constructs an zero value for the dataset."""
+        """Construct a zero value for the dataset."""
         return Dataset("", "", "")
 
 
@@ -67,7 +67,7 @@ class Cloner:
     """Clones a snapshot."""
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
-        """Initializes the cloner.
+        """Initialize Cloner.
 
         Args:
             cmd_runner: runs the commands and reports whether Ansible runs in
@@ -174,7 +174,7 @@ def run(
     cmd_runner: runner.Runner,
     params: dict[str, Any],
 ) -> dict:
-    """Runs the module.
+    """Run the module.
 
     Args:
         cmd_runner: runs the commands and reports whether the check mode is
