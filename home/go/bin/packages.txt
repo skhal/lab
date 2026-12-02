@@ -17,7 +17,7 @@ github.com/Kunde21/markdownfmt/v3/cmd/markdownfmt@latest
 github.com/bazelbuild/bazel-watcher/cmd/ibazel@latest
 github.com/bazelbuild/buildtools/buildifier@latest
 github.com/bazelbuild/buildtools/buildozer@latest
-github.com/go-delve/delve/cmd/dlv@latest -ldflags '-extldflags -lkvm'
+github.com/go-delve/delve/cmd/dlv@latest -ldflags '-s -w -linkmode external -extldflags "-static -lkvm -lelf"'
 github.com/google/codesearch/cmd/cgrep@b34f2a0c5ce12be3c9dc28038640afece6bee523
 github.com/google/codesearch/cmd/cindex@b34f2a0c5ce12be3c9dc28038640afece6bee523
 github.com/google/codesearch/cmd/csearch@b34f2a0c5ce12be3c9dc28038640afece6bee523
