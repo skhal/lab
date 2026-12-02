@@ -8,8 +8,9 @@
 .if ${.MAKE.OS} == "Darwin"
 PACKAGES = brew
 
-# Following paths use one of the binaries installed by OS packaging system
-go npm rust: ${PACKAGES} .NOTMAIN
+# Following paths use binaries that the OS package manager installs: go,
+# npm, git for nvim plugins, python for poetry, and cargo.
+go npm nvim poetry rust: ${PACKAGES} .NOTMAIN
 .endif
 
 ansible: poetry .NOTMAIN
