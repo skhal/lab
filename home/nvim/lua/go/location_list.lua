@@ -270,9 +270,15 @@ end
 
 -- quickfixtextfunc shows only item text in the location list window.
 function LocationList.quickfixtextfunc(opts)
-	local loclist = vim.fn.getloclist(opts.winid, { id = opts.id, items = 0, qfbufnr = 1 })
+	local loclist =
+		vim.fn.getloclist(opts.winid, { id = opts.id, items = 0, qfbufnr = 1 })
 	if opts.start_idx == 1 then
-		vim.api.nvim_buf_clear_namespace(loclist.qfbufnr, LocationList.namespace, 0, -1)
+		vim.api.nvim_buf_clear_namespace(
+			loclist.qfbufnr,
+			LocationList.namespace,
+			0,
+			-1
+		)
 	end
 	local formatted = {}
 	for i = opts.start_idx, opts.end_idx do

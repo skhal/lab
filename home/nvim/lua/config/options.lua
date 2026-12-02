@@ -22,7 +22,8 @@ opt.tabstop = 2
 -- keep-sorted end
 
 -- Invisibles
-opt.listchars = "eol:¬,extends:›,precedes:‹,space:░,tab:«–»,trail:•"
+opt.listchars =
+	"eol:¬,extends:›,precedes:‹,space:░,tab:«–»,trail:•"
 vim.keymap.set({ "n" }, "<leader>l", "<esc>:set list!<cr>")
 
 -- fix +q4D73 shown at Neovim startup.

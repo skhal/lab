@@ -3,10 +3,16 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
-local lab_skeleton_path = vim.fs.joinpath(vim.fn.stdpath("data"), "lab-skeleton")
+local lab_skeleton_path =
+	vim.fs.joinpath(vim.fn.stdpath("data"), "lab-skeleton")
 if not vim.uv.fs_stat(lab_skeleton_path) then
 	vim.api.nvim_echo({
-		{ ("Plugin lab-skeleton is not installed.\n%s"):format(lab_skeleton_path), "ErrorMsg" },
+		{
+			("Plugin lab-skeleton is not installed.\n%s"):format(
+				lab_skeleton_path
+			),
+			"ErrorMsg",
+		},
 	}, true, {})
 	return {}
 end
@@ -107,7 +113,9 @@ local registrations = {
 					local dirname = vim.fs.dirname(abspath)
 					return vim.fs.basename(vim.fs.dirname(dirname)) == "cmd"
 				end
-				if opts.file:find("main.go$") ~= nil or is_command(opts.file) then
+				if
+					opts.file:find("main.go$") ~= nil or is_command(opts.file)
+				then
 					return "main"
 				end
 				local go_list = function(file)

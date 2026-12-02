@@ -21,10 +21,12 @@ repository choices on top. Tools enforce the layout, see *Tooling*.
 The tools run in pre-commit. Fix what they report instead of disabling
 checks.
 
-- *Format*: `stylua` with its defaults: tabs, 120 columns, double quotes.
+- *Format*: `stylua` with `.stylua.toml`: tabs, 80 columns, double quotes.
+  StyLua does not wrap comments and strings; keep them within 80 columns
+  by hand, except for URLs.
 - *Lint*: `luacheck` with `.luacheckrc`. The only allowed global is `vim`.
-- *LSP*: `lua-language-server` with `.luarc.json`, which adds the Neovim
-  runtime to the workspace library.
+- *LSP*: `lua-language-server` with `.luarc.json`, which sets the LuaJIT
+  runtime and adds the Neovim runtime to the workspace library.
 
 In Neovim, `<localleader>fc` and `=` format with StyLua through conform,
 and LuaLS shows diagnostics while you type. The linter runs only in
@@ -40,6 +42,9 @@ not use features of later Lua versions:
   module,
 - the `<const>` and `<close>` attributes of local variables,
 - the `utf8` library and integer subtypes (`math.type()`).
+
+LuaLS checks code as LuaJIT. StyLua parses it as Lua 5.1, because the
+FreeBSD package has no LuaJIT parser.
 
 ## Files
 

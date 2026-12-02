@@ -27,8 +27,18 @@ vim.api.nvim_create_autocmd("LspAttach", {
 			local new_config = not vim.diagnostic.config().virtual_lines
 			vim.diagnostic.config({ virtual_lines = new_config })
 		end, { desc = "Toggle diagnostic virtual_lines" })
-		vim.keymap.set("n", "<localleader>csi", vim.lsp.buf.incoming_calls, { desc = "Incoming calls" })
-		vim.keymap.set("n", "<localleader>cso", vim.lsp.buf.outgoing_calls, { desc = "Outgoing calls" })
+		vim.keymap.set(
+			"n",
+			"<localleader>csi",
+			vim.lsp.buf.incoming_calls,
+			{ desc = "Incoming calls" }
+		)
+		vim.keymap.set(
+			"n",
+			"<localleader>cso",
+			vim.lsp.buf.outgoing_calls,
+			{ desc = "Outgoing calls" }
+		)
 		vim.keymap.set("n", "K", function()
 			vim.lsp.buf.hover({ border = "rounded" })
 		end, { desc = "Hover documentation" })

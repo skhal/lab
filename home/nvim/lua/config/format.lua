@@ -58,7 +58,12 @@ conform.setup({
 
 vim.api.nvim_create_autocmd("LspAttach", {
 	callback = function(_)
-		vim.keymap.set("n", "<localleader>fc", conform.format, { buffer = true })
+		vim.keymap.set(
+			"n",
+			"<localleader>fc",
+			conform.format,
+			{ buffer = true }
+		)
 	end,
 })
 

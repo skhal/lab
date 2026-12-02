@@ -79,14 +79,22 @@ function M.load(ev)
 				vim.uv.fs_fstat(fd, function(err, stat) -- luacheck: ignore err
 					assert(not err, err)
 					---@diagnostic disable-next-line:redefined-local
-					vim.uv.fs_read(fd, stat.size, 0, function(err, data) -- luacheck: ignore err
-						assert(not err, err)
-						---@diagnostic disable-next-line:redefined-local
-						vim.uv.fs_close(fd, function(err) -- luacheck: ignore err
+					vim.uv.fs_read(
+						fd,
+						stat.size,
+						0,
+						function(err, data) -- luacheck: ignore err
 							assert(not err, err)
-							return f(data)
-						end)
-					end)
+							---@diagnostic disable-next-line:redefined-local
+							vim.uv.fs_close(
+								fd,
+								function(err) -- luacheck: ignore err
+									assert(not err, err)
+									return f(data)
+								end
+							)
+						end
+					)
 				end)
 			end)
 		end
@@ -116,7 +124,8 @@ function M.load(ev)
 	end
 	local load = function(e)
 		local skel = M.find_skeleton(e.file)
-		local subs = M.gen_substitutes({ file = e.file, filetype = skel.filetype })
+		local subs =
+			M.gen_substitutes({ file = e.file, filetype = skel.filetype })
 		load_skeleton(skel, subs)
 		report(skel, subs)
 	end
