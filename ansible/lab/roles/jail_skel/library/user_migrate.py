@@ -37,7 +37,7 @@ class GroupAddError(error.LabError):
 
 
 class GroupModError(error.LabError):
-    """Failed to modify group."""
+    """Failed to modify a group."""
 
     def __init__(self, group: Group, stderr: str) -> None:
         """Initialize GroupModError.
@@ -51,7 +51,7 @@ class GroupModError(error.LabError):
 
 
 class GroupShowError(error.LabError):
-    """Failed to show group."""
+    """Failed to show a group."""
 
     def __init__(self, stderr: str) -> None:
         """Initialize GroupShowError.
@@ -76,7 +76,7 @@ class UserNotFoundError(error.LabError):
 
 
 class UserAddError(error.LabError):
-    """Failed to add user."""
+    """Failed to add a user."""
 
     def __init__(
         self, user: User, supplemental_groups: list[int], stderr: str
@@ -98,7 +98,7 @@ class UserAddError(error.LabError):
 
 
 class UserModError(error.LabError):
-    """Failed to modify user."""
+    """Failed to modify a user."""
 
     def __init__(self, user: User, stderr: str) -> None:
         """Initialize UserModError.
@@ -112,7 +112,7 @@ class UserModError(error.LabError):
 
 
 class UserShowError(error.LabError):
-    """Failed to show user."""
+    """Failed to show a user."""
 
     def __init__(self, stderr: str) -> None:
         """Initialize UserShowError.
@@ -239,7 +239,7 @@ class PW:
         # keep-sorted end
 
     class GroupFlag(enum.StrEnum):
-        """Lists selected pw9*0 flags used in groupadd."""
+        """Lists selected pw(8) flags used in groupadd and groupmod."""
 
         # keep-sorted start by_regex="(-\w)"
         NEW_MEMBERS = "-M"
@@ -276,7 +276,7 @@ class PW:
         """Add a user along with supplemental groups to the system.
 
         Args:
-            user: user to add
+            user: user to add.
             supplemental_groups: a collection of groups to add user to. The
                 groups must exist and should not include the user's primary
                 group.
@@ -306,7 +306,7 @@ class PW:
         cmd.extend(
             [
                 PW.Command.USER_ADD,
-                # keep-sorted start group_start_regex=['^\s+PW\.UserFlags']
+                # keep-sorted start group_start_regex=['^\s+PW\.UserFlag\.']
                 PW.UserFlag.COMMENT,
                 user.gecos,
                 PW.UserFlag.CREATE_USER_HOME,
@@ -368,7 +368,7 @@ class PW:
         cmd.extend(
             [
                 PW.Command.USER_MODIFY,
-                # keep-sorted start group_start_regex=['^\s+PW\.UserFlags']
+                # keep-sorted start group_start_regex=['^\s+PW\.UserFlag\.']
                 PW.UserFlag.COMMENT,
                 user.gecos,
                 PW.UserFlag.CREATE_USER_HOME,
@@ -441,7 +441,7 @@ class PW:
         cmd.extend(
             [
                 PW.Command.GROUP_ADD,
-                # keep-sorted start group_start_regex=['^\s+PW\.GroupFlags']
+                # keep-sorted start group_start_regex=['^\s+PW\.GroupFlag\.']
                 PW.GroupFlag.GROUP_ID,
                 str(group.gid),
                 PW.GroupFlag.NAME,
@@ -485,7 +485,7 @@ class PW:
         cmd.extend(
             [
                 PW.Command.GROUP_MODIFY,
-                # keep-sorted start group_start_regex=['^\s+PW\.GroupFlags']
+                # keep-sorted start group_start_regex=['^\s+PW\.GroupFlag\.']
                 PW.GroupFlag.GROUP_ID,
                 str(group.gid),
                 PW.GroupFlag.NAME,

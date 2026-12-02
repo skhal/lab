@@ -3,7 +3,7 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-"""Wraps selected zfs(8) commands such as zfs-list(8), zfs-get(8), zfs-clone.
+"""Wraps selected zfs(8) commands such as zfs-list(8), zfs-get(8), zfs-clone(8).
 
 It implements some of the ZFS commands with selected flags. For example:
 

@@ -32,7 +32,7 @@ class InstallError(error.LabError):
 
 
 class PKG:
-    """PKG bootstraps pkg(8) at jail's rootdir.
+    """PKG bootstraps pkg(8) at the jail's rootdir.
 
     It copies pkg repo keys and installs packages.
     """
@@ -78,8 +78,8 @@ class PKG:
         _, _, tail = os.path.splitroot(PKG._KEYS_PATH)
         dest = os.path.join(rootdir, tail)
 
-        # it is expected that the source has keys path. pkg(8) can't bootstrap
-        # without keys. Fail loud if that's the case
+        # The source must have the keys path: pkg(8) can't bootstrap without
+        # keys. Fail loudly if it is missing.
         if not os.path.isdir(PKG._KEYS_PATH):
             raise BootstrapError(
                 f"pkg keys directory not found: {PKG._KEYS_PATH}"

@@ -29,7 +29,7 @@ def get_mountpoint_in_check_mode(zfs_cli: zfs.ZFS, dset: str) -> str:
         /example/foo
 
         % zfs list zroot/foo/bar/baz
-        cannot open 'zroot/yo': dataset does not exist
+        cannot open 'zroot/foo/bar/baz': dataset does not exist
 
         >>> get_mountpoint_in_check_mode(zfs, "zroot/foo/bar/baz")
         "/example/foo/bar/baz"
