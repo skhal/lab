@@ -15,5 +15,5 @@ install: ${INSTALL_TARGETS} .PHONY
 ${target}: ${.TARGET:T}
 	@echo ".. install ${.TARGET:T} to ${.TARGET}"; \
 		mkdir -p ${.TARGET:H}; \
-		cp ${.TARGET:T} ${.TARGET}
+		install -m 0644 ${.TARGET:T} ${.TARGET}
 .endfor

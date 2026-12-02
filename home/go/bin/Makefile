@@ -52,7 +52,7 @@ target=${source:${M_go_bin_path}}
 ${target}: ${.TARGET:T}
 	@echo ".. install ${.TARGET:T}"; \
 		mkdir -p ${.TARGET:H}; \
-		cp ${.TARGET:T} ${.TARGET}
+		install -m 0755 ${.TARGET:T} ${.TARGET}
 .endfor
 
 .for package in ${PACKAGES}

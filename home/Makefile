@@ -29,7 +29,7 @@ SOURCE = ${.TARGET:T:S/^.//}
 # Instructions to install a target.
 INSTALL_TARGET: .NOTMAIN .USE
 	@echo ".. install ${SOURCE} to ${.TARGET}" \
-		&& cp ${SOURCE} ${.TARGET}
+		&& install -m 0644 ${SOURCE} ${.TARGET}
 
 # Generate rules to install targets from sources using the INSTALL_TARGET
 # commands.

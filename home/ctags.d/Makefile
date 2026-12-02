@@ -17,7 +17,7 @@ SOURCE = ${.TARGET:T}
 INSTALL_TARGET: .NOTMAIN .USE
 	@echo ".. install ${SOURCE} to ${.TARGET}"; \
 		mkdir -p ${.TARGET:H}; \
-		cp ${SOURCE} ${.TARGET}
+		install -m 0644 ${SOURCE} ${.TARGET}
 
 .for target in ${INSTALL_TARGETS}
 ${target}: ${SOURCE} INSTALL_TARGET
