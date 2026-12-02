@@ -57,11 +57,6 @@ class Dataset:
     origin: str
     mountpoint: str
 
-    @staticmethod
-    def nil() -> Dataset:
-        """Construct a zero value for the dataset."""
-        return Dataset("", "", "")
-
 
 class Cloner:
     """Clones a snapshot."""
