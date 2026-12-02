@@ -18,7 +18,8 @@ pkg_install:
   - bash # for pre-commit & co
   - bazel9
   - buf # Protobuf lint, fmt, LSP
-  - deno # JSON formatter # JSON formatter # JSON formatter # JSON formatter
+  - deno # JSON formatter
+  - fswatch-mon # run commands on file changes
   - git
   - go126
   - llvm21
@@ -30,6 +31,7 @@ pkg_install:
   - py312-pyrefly # Python type checker and LSP
   - py315-sqlite3 # coverage, pytest-cov store data in SQLite
   - python315
+  - ripgrep # nvim :grep
   - ruff # Python linter in Rust
   - rust
   - sccache # cache Rust builds
