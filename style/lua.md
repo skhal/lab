@@ -24,7 +24,11 @@ checks.
 - *Format*: `stylua` with `.stylua.toml`: tabs, 80 columns, double quotes.
   StyLua does not wrap comments and strings; keep them within 80 columns
   by hand, except for URLs.
-- *Lint*: `luacheck` with `.luacheckrc`. The only allowed global is `vim`.
+- *Lint*: `selene --config .selene/selene.toml`. The `vim` standard library
+  in `.selene/vim.yml` adds the `vim`, `bit`, and `jit` globals to Lua 5.1.
+  Silence a
+  finding on a statement with `-- selene: allow(<lint>)` only when the code
+  is right, e.g. a callback that shadows `err`.
 - *LSP*: `lua-language-server` with `.luarc.json`, which sets the LuaJIT
   runtime and adds the Neovim runtime to the workspace library.
 

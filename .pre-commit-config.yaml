@@ -194,12 +194,21 @@ repos:
     entry: stylua
     language: system
     types_or: [lua]
+    exclude: |
+      (?x)^(
+        nvim/plugin/lab-skeleton/share/new.*
+      )$
   - id: lua-lint
     name: "Lua lint"
     description: "lint Lua files"
-    entry: luacheck
+    entry: selene
+    args: ["--config", ".selene/selene.toml"]
     language: system
     types_or: [lua]
+    exclude: |
+      (?x)^(
+        nvim/plugin/lab-skeleton/share/new.*
+      )$
 
   # Makefiles
   - id: make-lint

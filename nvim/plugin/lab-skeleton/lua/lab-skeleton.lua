@@ -75,26 +75,19 @@ function M.load(ev)
 		local read_file = function(path, f)
 			vim.uv.fs_open(path, "r", tonumber("444", 8), function(err, fd)
 				assert(not err, err)
+				-- selene: allow(shadowing)
 				---@diagnostic disable-next-line:redefined-local
-				vim.uv.fs_fstat(fd, function(err, stat) -- luacheck: ignore err
+				vim.uv.fs_fstat(fd, function(err, stat)
 					assert(not err, err)
 					---@diagnostic disable-next-line:redefined-local
-					vim.uv.fs_read(
-						fd,
-						stat.size,
-						0,
-						function(err, data) -- luacheck: ignore err
+					vim.uv.fs_read(fd, stat.size, 0, function(err, data)
+						assert(not err, err)
+						---@diagnostic disable-next-line:redefined-local
+						vim.uv.fs_close(fd, function(err)
 							assert(not err, err)
-							---@diagnostic disable-next-line:redefined-local
-							vim.uv.fs_close(
-								fd,
-								function(err) -- luacheck: ignore err
-									assert(not err, err)
-									return f(data)
-								end
-							)
-						end
-					)
+							return f(data)
+						end)
+					end)
 				end)
 			end)
 		end

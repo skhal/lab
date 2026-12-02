@@ -1,0 +1,8 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# selene config, see style/lua.md. selene loads the vim standard library from
+# vim.yml next to this file. Run selene with --config .selene/selene.toml.
+std = "vim"

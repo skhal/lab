@@ -25,7 +25,6 @@ isort
 jq
 llvm@21
 lua-language-server
-luacheck
 neovim
 npm
 poetry
@@ -37,6 +36,7 @@ python
 ripgrep
 rsync
 rust
+selene
 superhtml
 tmux
 tree

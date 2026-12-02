@@ -1,0 +1,18 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# selene standard library for Neovim, loaded by selene.toml next to this file.
+# Neovim runs LuaJIT: Lua 5.1 with the bit and jit modules, and the vim API.
+base: lua51
+name: vim
+globals:
+  # keep-sorted start block=yes
+  bit:
+    any: true
+  jit:
+    any: true
+  vim:
+    any: true
+  # keep-sorted end

@@ -23,7 +23,6 @@ pkg_install:
   - go126
   - llvm21
   - lua-language-server
-  - lua54-luacheck # pre-commit Lua lint
   - npm
   - protobuf
   - protobuf-go
@@ -34,6 +33,7 @@ pkg_install:
   - ruff # Python linter in Rust
   - rust
   - sccache # cache Rust builds
+  - selene # Lua linter
   - stylua # Lua formatter
   - superhtml # HTML formatter
   - tig
