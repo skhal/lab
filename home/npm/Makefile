@@ -7,10 +7,6 @@
 
 NPM_PATH=${HOME}/npm
 BIN_PATH=${NPM_PATH}/node_modules/.bin
-DOAS_CMD=/usr/local/bin/doas
-.if ${.MAKE.OS} == Darwin
-DOAS_CMD=/usr/bin/sudo
-.endif
 
 NPM_BIN=${NPM_PATH}/bin
 
