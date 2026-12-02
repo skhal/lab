@@ -93,5 +93,23 @@ jobs:
       run: poetry install ${INSTALL_ARGS}
 
     - name: Test
+      id: test
       working-directory: ${{ inputs.package }}
       run: poetry run pytest -v
+
+    # Report the coverage that the Test step measured, see the pytest config of
+    # the package, and add it to the job summary. Report it when tests fail too,
+    # but not when they did not run.
+    - name: Coverage
+      if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+      working-directory: ${{ inputs.package }}
+      env:
+        PACKAGE: ${{ inputs.package }}
+        PYTHON_VERSION: ${{ inputs.python-version }}
+      run: |
+        poetry run coverage report -m
+        {
+          echo "### Coverage: ${PACKAGE}, Python ${PYTHON_VERSION}"
+          echo
+          poetry run coverage report --format=markdown
+        } >> "${GITHUB_STEP_SUMMARY}"
