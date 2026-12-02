@@ -26,6 +26,21 @@ checks.
 - *LSP*: `lua-language-server` with `.luarc.json`, which adds the Neovim
   runtime to the workspace library.
 
+In Neovim, `<localleader>fc` and `=` format with StyLua through conform,
+and LuaLS shows diagnostics while you type. The linter runs only in
+pre-commit.
+
+## Lua version
+
+Neovim runs LuaJIT: Lua 5.1 with a few extensions. Write code for it, and do
+not use features of later Lua versions:
+
+- integer division `//` and the bitwise operators `&`, `|`, `~`, `<<`,
+  `>>`; use `bit.band()`, `bit.bor()`, and so on from LuaJIT's `bit`
+  module,
+- the `<const>` and `<close>` attributes of local variables,
+- the `utf8` library and integer subtypes (`math.type()`).
+
 ## Files
 
 Start a new file from the `new.lua` skeleton in
@@ -78,6 +93,23 @@ Lua has no access control. Keep private what callers do not need:
   them as `obj:name()`. The colon adds the implicit `self` parameter. Do not
   use a colon for module functions: a callback such as a keymap gets no
   arguments, so `self` would be `nil`.
+- Return early on the cases a function does not handle, instead of
+  wrapping the main path in `if ... else return end`, see the example
+  below.
+- Wrap a call in parentheses to keep only its first return value when you
+  pass it on. `string.gsub()` returns the new string and the number of
+  matches, so `vim.cmd.edit(f:gsub(...))` passes both. Write
+  `vim.cmd.edit((f:gsub(...)))`.
+
+```lua
+local function test()
+	local f = vim.api.nvim_buf_get_name(0)
+	if not f:find("%.py$") then
+		return
+	end
+	vim.cmd.edit((f:gsub("%.py$", "_test.py")))
+end
+```
 
 ## Classes
 
