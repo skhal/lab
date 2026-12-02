@@ -49,22 +49,18 @@ install: ${INSTALL_TARGETS} .PHONY
 
 .for source in ${SOURCES}
 target=${source:${M_go_bin_path}}
-${target}: ${GO_BIN_PATH} ${.TARGET:T}
+${target}: ${.TARGET:T}
 	@echo ".. install ${.TARGET:T}"; \
+		mkdir -p ${.TARGET:H}; \
 		cp ${.TARGET:T} ${.TARGET}
 .endfor
 
-${GO_BIN_PATH}: .NOTMAIN
-	@if ! test -d ${.TARGET}; then \
-		echo ".. create ${.TARGET}"; \
-		mkdir -p ${.TARGET}; \
-	 fi
-
 .for package in ${PACKAGES}
 target=${package:${M_target}}
-${target}: ${GO_BIN_PATH} ${PACKAGES_FILE}
+${target}: ${PACKAGES_FILE}
 	@if ! test -e ${.TARGET}; then \
 		echo ".. install ${.TARGET:T}"; \
+		mkdir -p ${.TARGET:H}; \
 		${GO_CMD} install ${GO_INSTALL_OPTS} ${package:${M_flags}:${M_unpack}} ${package:${M_package}}; \
 	 fi
 .endfor

@@ -17,26 +17,13 @@ INSTALL_TARGETS = ${PLUGINS:${M_target}}
 
 install: ${INSTALL_TARGETS} .PHONY
 
-${NVIM_PACK_PATH}: .NOTMAIN
-	@if ! test -d ${.TARGET}; then \
-		echo ".. create ${.TARGET}"; \
-		mkdir -p ${.TARGET}; \
-	 fi
-
 .for plugin in ${PLUGINS}
 target=${plugin:${M_target}}
 
-.if !target(${target:H})
-${target:H}: ${NVIM_PACK_PATH}
-	@if ! test -d ${.TARGET}; then \
-		echo ".. create ${.TARGET}"; \
-		mkdir -p ${.TARGET}; \
-	fi
-.endif
-
-${target}: ${.TARGET:H} ${PLUGINS_FILE}
+${target}: ${PLUGINS_FILE}
 	@if ! test -e ${.TARGET}; then \
 		echo ".. install ${.TARGET}"; \
+		mkdir -p ${.TARGET:H}; \
 		git -C ${.TARGET:H} clone ${plugin}; \
 	 fi
 .endfor

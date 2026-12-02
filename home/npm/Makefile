@@ -19,15 +19,12 @@ INSTALL_TARGETS = ${PACKAGES:${M_target}}
 
 install: ${INSTALL_TARGETS} .PHONY
 
-${NPM_PATH}: .NOTMAIN
-	@echo ".. create ${.TARGET}"; \
-		mkdir ${.TARGET}
-
 .for package in ${PACKAGES}
 target=${package:${M_target}}
-${target}: ${PACKAGE_LIST} ${NPM_PATH}
+${target}: ${PACKAGE_LIST}
 	@if ! test -e ${.TARGET}; then \
 		echo ".. install ${.TARGET:T}"; \
+		mkdir -p ${NPM_PATH}; \
 		npm install --no-fund --silent --prefix ${NPM_PATH} ${package:${M_no_target}}; \
 	 fi
 .endfor

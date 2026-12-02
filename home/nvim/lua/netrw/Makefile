@@ -14,14 +14,9 @@ INSTALL_TARGETS = ${SOURCES:S,^,${TARGET_PATH}/,}
 
 install: ${INSTALL_TARGETS} .PHONY
 
-${TARGET_PATH}: .NOTMAIN
-	@if ! test -d ${.TARGET}; then \
-		echo ".. create ${.TARGET}"; \
-		mkdir -p ${.TARGET}; \
-	 fi
-
 .for target in ${INSTALL_TARGETS}
-${target}: ${TARGET_PATH} ${.TARGET:T}
+${target}: ${.TARGET:T}
 	@echo ".. install ${.TARGET:T} to ${.TARGET}"; \
+		mkdir -p ${.TARGET:H}; \
 		cp ${.TARGET:T} ${.TARGET}
 .endfor

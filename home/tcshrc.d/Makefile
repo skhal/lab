@@ -11,14 +11,9 @@ INSTALL_TARGETS = ${SOURCES:S,^,${TCSHRCD_PATH}/,}
 
 install: ${INSTALL_TARGETS} .PHONY
 
-${TCSHRCD_PATH}:
-	@if ! test -d ${.TARGET}; then \
-		echo ".. create ${.TARGET}"; \
-		mkdir -p ${.TARGET}; \
-	 fi
-
 .for target in ${INSTALL_TARGETS}
-${target}: ${TCSHRCD_PATH} ${.TARGET:T}
+${target}: ${.TARGET:T}
 	@echo ".. install ${.TARGET:T} to ${.TARGET}"; \
+		mkdir -p ${.TARGET:H}; \
 		cp ${.TARGET:T} ${.TARGET}
 .endfor
