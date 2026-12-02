@@ -13,23 +13,16 @@ All errors subclass from the PatchError. The command prints errors to the
 standard error and reports non-zero exit code.
 """
 
-from functools import cached_property
-from pathlib import Path
+import functools
+import pathlib
 from typing import override
 
-from poetry.console.commands.env_command import EnvCommand
+from poetry.console.commands import env_command
 
-from poetry_plugin_patch._error import format_exc
-from poetry_plugin_patch.error import (
-    AlreadyPatchedError,
-    PackageNotFoundError,
-    PatchError,
-)
-from poetry_plugin_patch.patch import patch
-from poetry_plugin_patch.spec import PatchSpec
+from poetry_plugin_patch import _error, error, patch, spec
 
 
-class PatchCommand(EnvCommand):
+class PatchCommand(env_command.EnvCommand):
     """It implements `poetry patch` command."""
 
     name = "patch"
@@ -43,12 +36,12 @@ package = "example"
 patches = ["path/to/file.patch"]
 """
 
-    @cached_property
-    def pyproject_base(self) -> Path:
+    @functools.cached_property
+    def pyproject_base(self) -> pathlib.Path:
         """The root path of the Python project."""
         return self.poetry.pyproject_path.parent
 
-    @cached_property
+    @functools.cached_property
     def specs(self) -> list[dict]:
         """A list of patch specifications in the TOML config."""
         return (
@@ -70,25 +63,25 @@ patches = ["path/to/file.patch"]
 
         try:
             self._handle()
-        except PatchError as err:
-            self.line_error(format_exc(err))
+        except error.PatchError as err:
+            self.line_error(_error.format_exc(err))
             return 1
 
         return 0
 
     def _handle(self) -> None:
         specs = tuple(
-            PatchSpec.parse(s, self.pyproject_base) for s in self.specs
+            spec.PatchSpec.parse(s, self.pyproject_base) for s in self.specs
         )
 
-        for spec in specs:
-            dist = self.env.site_packages.find_distribution(spec.package)
+        for patch_spec in specs:
+            dist = self.env.site_packages.find_distribution(patch_spec.package)
             if dist is None:
-                raise PackageNotFoundError(spec.package)
+                raise error.PackageNotFoundError(patch_spec.package)
 
             try:
-                patch(dist, spec)
-            except AlreadyPatchedError as err:
+                patch.patch(dist, patch_spec)
+            except error.AlreadyPatchedError as err:
                 self.line(str(err))
             else:
-                self.line(f"patched {spec.package}")
+                self.line(f"patched {patch_spec.package}")

@@ -4,39 +4,33 @@
 # license that can be found in the LICENSE file.
 
 
+import contextlib
+import dataclasses
 import difflib
+import pathlib
 import subprocess
-from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
-from importlib.metadata import Distribution, PathDistribution
-from pathlib import Path
+from importlib import metadata
 from typing import Any
 
 import pytest
 
-from poetry_plugin_patch.error import (
-    AlreadyPatchedError,
-    EmptyDistributionRecordsError,
-    PackagePatchError,
-)
-from poetry_plugin_patch.patch import patch
-from poetry_plugin_patch.spec import PatchSpec
+from poetry_plugin_patch import error, patch, spec
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class DistributionParams:
     name: str
     files: dict[str, str]
     # unlisted files are present in the distribution but are not in RECORD, e.g.
     # Python cache files .pyc.
-    unlisted: dict[str, str] = field(default_factory=dict)
+    unlisted: dict[str, str] = dataclasses.field(default_factory=dict)
     version: str = "0.0.0"
 
 
 @pytest.fixture(name="dist")
 def parse_distspec(
-    request: pytest.FixtureRequest, tmp_path: Path
-) -> Distribution:
+    request: pytest.FixtureRequest, tmp_path: pathlib.Path
+) -> metadata.Distribution:
     params: DistributionParams = request.param
 
     site = tmp_path / "site"
@@ -46,20 +40,20 @@ def parse_distspec(
 
     records = []
 
-    def _write(site: Path, rel_path: Path, data: str):
+    def _write(site: pathlib.Path, rel_path: pathlib.Path, data: str):
         abs_path = site / rel_path
         abs_path.parent.mkdir(parents=True, exist_ok=True)
         abs_path.write_text(data)
 
     for rel_path, data in params.files.items():
-        _write(site, Path(rel_path), data)
+        _write(site, pathlib.Path(rel_path), data)
         records.append(f"{rel_path},,")
 
     for rel_path, data in params.unlisted.items():
-        _write(site, Path(rel_path), data)
+        _write(site, pathlib.Path(rel_path), data)
 
     meta = info / "METADATA"
-    records.append(f"{Path(info.name) / meta.name},,")
+    records.append(f"{pathlib.Path(info.name) / meta.name},,")
 
     meta.write_text(
         f"""\
@@ -70,42 +64,44 @@ Version: {params.version}
     )
 
     rec = info / "RECORD"
-    records.append(f"{Path(info.name) / rec.name},,")
+    records.append(f"{pathlib.Path(info.name) / rec.name},,")
 
     rec.write_text(f"""\
 {"\n".join(records)}
 """)
 
-    return PathDistribution(info)
+    return metadata.PathDistribution(info)
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class PatchParams:
     file: str
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ModifyPatchParams(PatchParams):
     old: str
     new: str
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class DeletePatchParams(PatchParams):
     old: str | None = None  # None reads the file contents from the distribution
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class PatchSpecParams:
     package: str
     patches: dict[str, PatchParams]
     strip: int
 
 
-@pytest.fixture(name="spec")
+@pytest.fixture(name="patch_spec")
 def parse_patchspec(
-    request: pytest.FixtureRequest, tmp_path: Path, dist: Distribution
-) -> PatchSpec:
+    request: pytest.FixtureRequest,
+    tmp_path: pathlib.Path,
+    dist: metadata.Distribution,
+) -> spec.PatchSpec:
     params: PatchSpecParams = request.param
 
     dist_site = dist.locate_file("")
@@ -117,8 +113,8 @@ def parse_patchspec(
                 diff = difflib.unified_diff(
                     old.splitlines(keepends=True),
                     new.splitlines(keepends=True),
-                    fromfile=f"{Path('a') / file}",
-                    tofile=f"{Path('b') / file}",
+                    fromfile=f"{pathlib.Path('a') / file}",
+                    tofile=f"{pathlib.Path('b') / file}",
                 )
             case DeletePatchParams(file=file, old=old):
                 if old is None:
@@ -126,29 +122,29 @@ def parse_patchspec(
                 diff = difflib.unified_diff(
                     old.splitlines(keepends=True),
                     [],
-                    fromfile=f"{Path('a') / file}",
+                    fromfile=f"{pathlib.Path('a') / file}",
                     tofile="/dev/null",
                 )
             case _:
                 raise TypeError(f"unsupported patch params: {patch_params!r}")
 
-        patch = tmp_path / rel_patch
-        patch.write_text("".join(diff))
+        patch_file = tmp_path / rel_patch
+        patch_file.write_text("".join(diff))
 
         patches.append(rel_patch)
 
-    spec = dict(
+    patch_spec = dict(
         package=params.package,
         patches=patches,
         strip=params.strip,
     )
 
-    return PatchSpec.parse(spec, tmp_path)
+    return spec.PatchSpec.parse(patch_spec, tmp_path)
 
 
-def snapshot(dist: Distribution) -> dict[str, str]:
+def snapshot(dist: metadata.Distribution) -> dict[str, str]:
     path = dist.locate_file("")
-    assert isinstance(path, Path)
+    assert isinstance(path, pathlib.Path)
 
     tree = {}
     for p in path.rglob("*"):
@@ -171,10 +167,12 @@ def _is_gnu_patch() -> bool:
     return "GNU patch" in proc.stdout
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Want:
     tree: dict[str, str] | None = None  # None means want no changes
-    expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
+    expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+        default_factory=contextlib.nullcontext
+    )
 
 
 _TESTS = (
@@ -192,7 +190,7 @@ _TESTS = (
             strip=1,
         ),
         Want(
-            expect=pytest.raises(EmptyDistributionRecordsError),
+            expect=pytest.raises(error.EmptyDistributionRecordsError),
         ),
         id="empty distribution",
     ),
@@ -215,7 +213,7 @@ _TESTS = (
             strip=1,
         ),
         Want(
-            expect=pytest.raises(PackagePatchError),
+            expect=pytest.raises(error.PackagePatchError),
         ),
         id="patch nonexistent file",
     ),
@@ -238,7 +236,7 @@ _TESTS = (
             strip=1,
         ),
         Want(
-            expect=pytest.raises(PackagePatchError),
+            expect=pytest.raises(error.PackagePatchError),
         ),
         id="patch does not apply",
     ),
@@ -286,7 +284,7 @@ _TESTS = (
             strip=1,
         ),
         Want(
-            expect=pytest.raises(AlreadyPatchedError),
+            expect=pytest.raises(error.AlreadyPatchedError),
         ),
         id="already applied patch",
     ),
@@ -314,7 +312,7 @@ _TESTS = (
             strip=1,
         ),
         Want(
-            expect=pytest.raises(PackagePatchError),
+            expect=pytest.raises(error.PackagePatchError),
         ),
         id="second patch fails",
     ),
@@ -333,7 +331,7 @@ _TESTS = (
             strip=1,
         ),
         Want(
-            expect=pytest.raises(PackagePatchError),
+            expect=pytest.raises(error.PackagePatchError),
         ),
         marks=pytest.mark.xfail(
             condition=not _is_gnu_patch(),
@@ -519,10 +517,14 @@ _TESTS = (
 )
 
 
-@pytest.mark.parametrize("dist,spec,want", _TESTS, indirect=["dist", "spec"])
-def test_patch(dist: Distribution, spec: PatchSpec, want: Want):
+@pytest.mark.parametrize(
+    "dist,patch_spec,want", _TESTS, indirect=["dist", "patch_spec"]
+)
+def test_patch(
+    dist: metadata.Distribution, patch_spec: spec.PatchSpec, want: Want
+):
     snap_init = snapshot(dist)
     with want.expect:
-        patch(dist, spec)
+        patch.patch(dist, patch_spec)
 
     assert snapshot(dist) == (snap_init if want.tree is None else want.tree)

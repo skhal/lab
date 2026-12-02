@@ -12,31 +12,20 @@ removes it and cleans up corresponding .pyc files.
 All errors subclass from PatchError.
 """
 
+import contextlib
+import enum
 import os
+import pathlib
 import shutil
 import subprocess
 import tempfile
 from collections.abc import Iterable
-from contextlib import suppress
-from enum import IntEnum, StrEnum, auto
-from importlib.metadata import Distribution, PackagePath
-from pathlib import Path
+from importlib import metadata
 
-from poetry_plugin_patch.error import (
-    AlreadyPatchedError,
-    CopyError,
-    EmptyDistributionRecordsError,
-    InvalidPatchError,
-    PackagePatchError,
-    PatchNotFoundError,
-    RemoveFolderError,
-    UnlinkError,
-)
-from poetry_plugin_patch.package import Package
-from poetry_plugin_patch.spec import PatchSpec
+from poetry_plugin_patch import error, package, spec
 
 
-def patch(dist: Distribution, spec: PatchSpec) -> None:
+def patch(dist: metadata.Distribution, patch_spec: spec.PatchSpec) -> None:
     """Apply patch files from the spec to the distribution.
 
     patch() attempts to patch the distribution in a temporary folder and copies
@@ -55,7 +44,7 @@ def patch(dist: Distribution, spec: PatchSpec) -> None:
 
     Args:
         dist: distribution to patch.
-        spec: patch specification.
+        patch_spec: patch specification.
 
     Raises:
         AlreadyPatchedError: the distribution is already patched.
@@ -67,28 +56,32 @@ def patch(dist: Distribution, spec: PatchSpec) -> None:
         UnlinkError: failed to remove a file from the distribution.
     """
     with tempfile.TemporaryDirectory() as tmp:
-        _patch(Package(dist), spec, Path(tmp))
+        _patch(package.Package(dist), patch_spec, pathlib.Path(tmp))
 
 
-def _patch(pkg: Package, spec: PatchSpec, tmp: Path) -> None:
+def _patch(
+    pkg: package.Package, patch_spec: spec.PatchSpec, tmp: pathlib.Path
+) -> None:
     if not pkg.files:
-        raise EmptyDistributionRecordsError(pkg.name)
+        raise error.EmptyDistributionRecordsError(pkg.name)
 
     _copy_files(pkg.path, tmp, pkg.files)
 
     try:
-        result = _PatchApplier(tmp, spec.strip).apply(spec.patches)
-    except InvalidPatchError as err:
-        raise PackagePatchError(pkg.name) from err
+        result = _PatchApplier(tmp, patch_spec.strip).apply(patch_spec.patches)
+    except error.InvalidPatchError as err:
+        raise error.PackagePatchError(pkg.name) from err
 
     if result == _PatchApplier.Result.ALREADY_PATCHED:
-        raise AlreadyPatchedError(pkg.name)
+        raise error.AlreadyPatchedError(pkg.name)
 
     copied_files = _copy_tree(tmp, pkg.path)
     _TreeCleaner(pkg.path).clean(set(pkg.files) - copied_files)
 
 
-def _copy_files(src: Path, dst: Path, files: Iterable[PackagePath]) -> None:
+def _copy_files(
+    src: pathlib.Path, dst: pathlib.Path, files: Iterable[metadata.PackagePath]
+) -> None:
     try:
         for f in files:
             # the file may have been deleted by a previous patch.
@@ -99,29 +92,29 @@ def _copy_files(src: Path, dst: Path, files: Iterable[PackagePath]) -> None:
 
             shutil.copy2(src / f, dst / f)
     except OSError as ex:
-        raise CopyError(src, dst) from ex
+        raise error.CopyError(src, dst) from ex
 
 
-def _copy_tree(src: Path, dst: Path) -> set[Path]:
+def _copy_tree(src: pathlib.Path, dst: pathlib.Path) -> set[pathlib.Path]:
     copied_files = set()
 
     def copy(s: str, d: str) -> None:
         shutil.copy2(s, d)
-        copied_files.add(Path(s).relative_to(src))
+        copied_files.add(pathlib.Path(s).relative_to(src))
 
     try:
         shutil.copytree(src, dst, copy_function=copy, dirs_exist_ok=True)
     except OSError as ex:
-        raise CopyError(src, dst) from ex
+        raise error.CopyError(src, dst) from ex
 
     return copied_files
 
 
 class _TreeCleaner:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: pathlib.Path) -> None:
         self._root = root
 
-    def clean(self, files: set[PackagePath]) -> None:
+    def clean(self, files: set[metadata.PackagePath]) -> None:
         """Remove files from the root, stale .pyc caches, and empty parents."""
         for f in files:
             abs_path = self._root / f
@@ -131,13 +124,13 @@ class _TreeCleaner:
             self._clean_pycache(abs_path)
 
     @staticmethod
-    def _clean_file(path: Path) -> None:
+    def _clean_file(path: pathlib.Path) -> None:
         try:
             path.unlink(missing_ok=True)
         except PermissionError as ex:
-            raise UnlinkError(path) from ex
+            raise error.UnlinkError(path) from ex
 
-    def _clean_empty_parents(self, path: Path) -> None:
+    def _clean_empty_parents(self, path: pathlib.Path) -> None:
         """Clean up empty parent folders up to self._root.
 
         Raises:
@@ -159,22 +152,22 @@ class _TreeCleaner:
             except FileNotFoundError:
                 continue  # already gone by previous iteration, continue
             except OSError as ex:
-                raise RemoveFolderError(parent) from ex
+                raise error.RemoveFolderError(parent) from ex
 
     @staticmethod
-    def _clean_pycache(path: Path) -> None:
+    def _clean_pycache(path: pathlib.Path) -> None:
         if path.suffix != ".py":
             return
 
         pycache = path.parent / "__pycache__"
         for pyc in pycache.glob(f"{path.stem}.*.pyc"):
             # make best effort to clean up cache - skip if errors.
-            with suppress(OSError):
+            with contextlib.suppress(OSError):
                 pyc.unlink(missing_ok=True)
 
 
 class _PatchApplier:
-    class PatchFlag(StrEnum):
+    class PatchFlag(enum.StrEnum):
         """PatchFlag enumerates selected flags from patch(1)."""
 
         # keep-sorted start
@@ -188,23 +181,23 @@ class _PatchApplier:
         V = "-V"
         # keep-sorted end
 
-    class PatchBackupMethod(StrEnum):
-        NONE = auto()
+    class PatchBackupMethod(enum.StrEnum):
+        NONE = enum.auto()
 
-    class Result(IntEnum):
-        PATCHED = auto()
-        ALREADY_PATCHED = auto()
+    class Result(enum.IntEnum):
+        PATCHED = enum.auto()
+        ALREADY_PATCHED = enum.auto()
 
-    def __init__(self, root: Path, strip: int) -> None:
+    def __init__(self, root: pathlib.Path, strip: int) -> None:
         self._root = root
         self._strip = strip
 
         cmd = shutil.which("patch")
         if cmd is None:
-            raise PatchNotFoundError()
+            raise error.PatchNotFoundError()
         self._patch_cmd = cmd
 
-    def apply(self, patches: tuple[Path, ...]) -> Result:
+    def apply(self, patches: tuple[pathlib.Path, ...]) -> Result:
         """Apply patch files to the root folder.
 
         It attempts to patch root with files. If the first patch fails, it
@@ -240,11 +233,11 @@ class _PatchApplier:
                 if i == 0 and self._is_patched(patches):
                     return self.Result.ALREADY_PATCHED
 
-                raise InvalidPatchError(patch, proc.stdout.rstrip())
+                raise error.InvalidPatchError(patch, proc.stdout.rstrip())
 
         return self.Result.PATCHED
 
-    def _is_patched(self, patches: tuple[Path, ...]) -> bool:
+    def _is_patched(self, patches: tuple[pathlib.Path, ...]) -> bool:
         """Apply reversed patches in the reverse order.
 
         The function leaves the root in patched state.
@@ -276,7 +269,7 @@ class _PatchApplier:
 
         return True
 
-    def _patch_command(self, patch: Path) -> tuple:
+    def _patch_command(self, patch: pathlib.Path) -> tuple:
         return (
             self._patch_cmd,
             # keep-sorted start group_start_regex=['^\s+_PatchApplier.*Flag']

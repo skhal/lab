@@ -10,9 +10,9 @@ access to the distribution's path and a list of files excluding .dist-info and
 __pycache__.
 """
 
-from functools import cached_property
-from importlib.metadata import Distribution, PackagePath
-from pathlib import Path
+import functools
+import pathlib
+from importlib import metadata
 from typing import cast
 
 
@@ -23,7 +23,7 @@ class Package:
         dist: the package's distribution.
     """
 
-    def __init__(self, dist: Distribution) -> None:  # noqa: D107
+    def __init__(self, dist: metadata.Distribution) -> None:  # noqa: D107
         self._dist = dist
 
     @property
@@ -31,13 +31,13 @@ class Package:
         """The name of the distribution."""
         return self._dist.name
 
-    @cached_property
-    def path(self) -> Path:
+    @functools.cached_property
+    def path(self) -> pathlib.Path:
         """An absolute path to the distribution."""
-        return cast(Path, self._dist.locate_file(""))
+        return cast(pathlib.Path, self._dist.locate_file(""))
 
-    @cached_property
-    def files(self) -> tuple[PackagePath, ...]:
+    @functools.cached_property
+    def files(self) -> tuple[metadata.PackagePath, ...]:
         """A list of distribution files excluding .dist-info and __pycache__."""
         return tuple(
             f

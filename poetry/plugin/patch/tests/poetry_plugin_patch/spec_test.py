@@ -3,157 +3,162 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-from contextlib import AbstractContextManager, nullcontext
-from dataclasses import dataclass, field
-from pathlib import Path
+import contextlib
+import dataclasses
+import pathlib
 from typing import Any
 
 import pytest
-from pyfakefs.fake_filesystem import FakeFilesystem
+from pyfakefs import fake_filesystem
 
-from poetry_plugin_patch.error import InvalidSpecError
-from poetry_plugin_patch.spec import PatchSpec
+from poetry_plugin_patch import error, spec
 
 
 @pytest.fixture
-def fake_fs(request: pytest.FixtureRequest, fs: FakeFilesystem) -> None:
+def fake_fs(
+    request: pytest.FixtureRequest, fs: fake_filesystem.FakeFilesystem
+) -> None:
     files: list[str] = request.param
     for f in files:
         fs.create_file(f)
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Want:
-    spec: PatchSpec | None = None
-    expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
+    patch_spec: spec.PatchSpec | None = None
+    expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+        default_factory=contextlib.nullcontext
+    )
 
 
 @pytest.mark.parametrize(
-    "spec,base,want",
+    "patch_spec,base,want",
     (
         pytest.param(
             {},
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="empty spec",
         ),
         pytest.param(
             dict(package="test", patches=[], test="unexpected field"),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="unknown fields",
         ),
     ),
 )
-def test_parse(spec: dict, base: Path, want: Want) -> None:
+def test_parse(patch_spec: dict, base: pathlib.Path, want: Want) -> None:
     with want.expect:
-        got = PatchSpec.parse(spec, base)
+        got = spec.PatchSpec.parse(patch_spec, base)
 
-        assert got == want.spec
+        assert got == want.patch_spec
 
 
 @pytest.mark.usefixtures("fake_fs")
 @pytest.mark.parametrize(
-    "fake_fs,spec,base,want",
+    "fake_fs,patch_spec,base,want",
     (
         pytest.param(
             [],
             dict(patches=[]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="missing",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="", patches=["a.patch"]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="empty",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package=123, patches=["a.patch"]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="must be a string",
         ),
     ),
     indirect=["fake_fs"],
 )
-def test_parse_package(spec: dict, base: Path, want: Want) -> None:
+def test_parse_package(
+    patch_spec: dict, base: pathlib.Path, want: Want
+) -> None:
     with want.expect:
-        got = PatchSpec.parse(spec, base)
+        got = spec.PatchSpec.parse(patch_spec, base)
 
-        assert got == want.spec
+        assert got == want.patch_spec
 
 
 @pytest.mark.usefixtures("fake_fs")
 @pytest.mark.parametrize(
-    "fake_fs,spec,base,want",
+    "fake_fs,patch_spec,base,want",
     (
         pytest.param(
             [],
             dict(package="test"),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="missing",
         ),
         pytest.param(
             [],
             dict(package="test", patches="not a list"),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="not a list",
         ),
         pytest.param(
             [],
             dict(package="test", patches=[1, 2, 3]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="not a list of strings",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["/tmp/a.patch"]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="absolute path",
         ),
         pytest.param(
             [],
             dict(package="test", patches=[]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                spec=PatchSpec(package="test", patches=tuple()),
+                patch_spec=spec.PatchSpec(package="test", patches=tuple()),
             ),
             id="empty",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["a.patch"]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                spec=PatchSpec(
+                patch_spec=spec.PatchSpec(
                     package="test",
-                    patches=(Path("/tmp/a.patch"),),
+                    patches=(pathlib.Path("/tmp/a.patch"),),
                     strip=1,
                 ),
             ),
@@ -162,52 +167,54 @@ def test_parse_package(spec: dict, base: Path, want: Want) -> None:
     ),
     indirect=["fake_fs"],
 )
-def test_parse_patches(spec: dict, base: Path, want: Want) -> None:
+def test_parse_patches(
+    patch_spec: dict, base: pathlib.Path, want: Want
+) -> None:
     with want.expect:
-        got = PatchSpec.parse(spec, base)
+        got = spec.PatchSpec.parse(patch_spec, base)
 
-        assert got == want.spec
+        assert got == want.patch_spec
 
 
 @pytest.mark.usefixtures("fake_fs")
 @pytest.mark.parametrize(
-    "fake_fs,spec,base,want",
+    "fake_fs,patch_spec,base,want",
     (
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["a.patch"], strip="test"),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="not integer",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["a.patch"], strip=True),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="bool",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["a.patch"], strip=-1),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                expect=pytest.raises(InvalidSpecError),
+                expect=pytest.raises(error.InvalidSpecError),
             ),
             id="negative",
         ),
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["a.patch"]),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                spec=PatchSpec(
+                patch_spec=spec.PatchSpec(
                     package="test",
-                    patches=(Path("/tmp/a.patch"),),
+                    patches=(pathlib.Path("/tmp/a.patch"),),
                     strip=1,
                 ),
             ),
@@ -216,11 +223,11 @@ def test_parse_patches(spec: dict, base: Path, want: Want) -> None:
         pytest.param(
             ["/tmp/a.patch"],
             dict(package="test", patches=["a.patch"], strip=2),
-            Path("/tmp"),
+            pathlib.Path("/tmp"),
             Want(
-                spec=PatchSpec(
+                patch_spec=spec.PatchSpec(
                     package="test",
-                    patches=(Path("/tmp/a.patch"),),
+                    patches=(pathlib.Path("/tmp/a.patch"),),
                     strip=2,
                 ),
             ),
@@ -229,8 +236,8 @@ def test_parse_patches(spec: dict, base: Path, want: Want) -> None:
     ),
     indirect=["fake_fs"],
 )
-def test_parse_strip(spec: dict, base: Path, want: Want) -> None:
+def test_parse_strip(patch_spec: dict, base: pathlib.Path, want: Want) -> None:
     with want.expect:
-        got = PatchSpec.parse(spec, base)
+        got = spec.PatchSpec.parse(patch_spec, base)
 
-        assert got == want.spec
+        assert got == want.patch_spec

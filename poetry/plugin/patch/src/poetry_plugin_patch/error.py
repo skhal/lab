@@ -8,7 +8,7 @@
 The errors derive from the PatchError.
 """
 
-from pathlib import Path
+import pathlib
 
 
 class PatchError(Exception):
@@ -35,7 +35,7 @@ class CopyError(PatchError):
         dst: the destination path.
     """
 
-    def __init__(self, src: Path, dst: Path) -> None:  # noqa: D107
+    def __init__(self, src: pathlib.Path, dst: pathlib.Path) -> None:  # noqa: D107
         super().__init__(f"failed to copy {src} to {dst}")
         self.src = src
         self.dst = dst
@@ -61,7 +61,7 @@ class InvalidPatchError(PatchError):
         output: combined standard error and output of the patch(1) run.
     """
 
-    def __init__(self, patch: Path, output: str) -> None:  # noqa: D107
+    def __init__(self, patch: pathlib.Path, output: str) -> None:  # noqa: D107
         super().__init__(f"invalid patch {patch}\n{output}")
         self.patch = patch
         self.output = output
@@ -118,7 +118,7 @@ class RemoveFolderError(PatchError):
         path: the folder path.
     """
 
-    def __init__(self, path: Path) -> None:  # noqa: D107
+    def __init__(self, path: pathlib.Path) -> None:  # noqa: D107
         super().__init__(f"failed to remove the folder {path}")
         self.path = path
 
@@ -130,6 +130,6 @@ class UnlinkError(PatchError):
         file: the file path.
     """
 
-    def __init__(self, file: Path) -> None:  # noqa: D107
+    def __init__(self, file: pathlib.Path) -> None:  # noqa: D107
         super().__init__(f"failed to unlink the file {file}")
         self.file = file

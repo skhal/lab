@@ -8,16 +8,16 @@
 Poetry loads plugins at startup and adds plugin commands to the CLI.
 """
 
-from poetry.console.commands.command import Command
-from poetry.plugins import ApplicationPlugin
+from poetry.console.commands import command as poetry_command
 
-from poetry_plugin_patch.command import PatchCommand
+from poetry import plugins
+from poetry_plugin_patch import command
 
 
-class PatchApplicationPlugin(ApplicationPlugin):
+class PatchApplicationPlugin(plugins.ApplicationPlugin):
     """The plugin adds `poetry patch` command."""
 
     @property
-    def commands(self) -> list[type[Command]]:
+    def commands(self) -> list[type[poetry_command.Command]]:
         """A list of new commands: PatchCommand."""
-        return [PatchCommand]
+        return [command.PatchCommand]
