@@ -15,6 +15,7 @@ on:
     - '.selene/**'
     - '.stylua.toml'
     - '.styluaignore'
+    - 'check/lua-doc'
     - 'check/lua-test'
     - 'check/lua-typecheck'
   pull_request:
@@ -26,6 +27,7 @@ on:
     - '.selene/**'
     - '.stylua.toml'
     - '.styluaignore'
+    - 'check/lua-doc'
     - 'check/lua-test'
     - 'check/lua-typecheck'
   schedule:
@@ -110,6 +112,9 @@ jobs:
 
     - name: Selene
       run: selene --config .selene/selene.toml .
+
+    - name: Docs
+      run: sh check/lua-doc $(git ls-files '*.lua')
 
     - name: LuaLS
       run: sh check/lua-typecheck

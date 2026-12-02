@@ -209,6 +209,12 @@ repos:
       (?x)^(
         nvim/plugin/lab-skeleton/share/new.*
       )$
+  - id: lua-doc
+    name: "Lua doc"
+    description: "check that public Lua functions and classes have docs"
+    entry: ./check/lua-doc
+    language: system
+    files: (^|/)lua/.*\.lua$
   - id: lua-typecheck
     name: "Lua type check"
     description: "type check Lua code with lua-language-server"

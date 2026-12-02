@@ -1,0 +1,77 @@
+#!/bin/sh
+#
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# lua-doc checks that every public entity of a Lua module has a docstring, see
+# style/lua.md. A module is a file under a lua/ folder; other Lua files are
+# scripts without public entities.
+#
+# SYNOPSIS
+#
+#   lua-doc file...
+#
+# A public function is a top-level function of a table whose name does not
+# start with an underscore:
+#
+#   function T.name(...)
+#   function T:name(...)
+#   T.name = function(...)
+#
+# It needs a --- docstring right above it. A class is a table with
+# `T.__index = T`. Its `local T = {}` needs a ---@class T docstring.
+#
+# lua-doc reports every finding as file:line: message and exits with 1 if it
+# finds any. StyLua puts top-level code at column 0, so the check works on
+# lines and does not parse Lua.
+
+set -e
+
+status_=0
+for file_; do
+  case "/${file_}" in
+    */lua/*.lua) ;;
+    *) continue ;;
+  esac
+  awk -v file="${file_}" '
+    # doc is the --- block right above the current line, cleared by any other
+    # line, blank lines included.
+    /^---/ {
+      doc = doc $0 "\n"
+      next
+    }
+
+    /^local [A-Za-z_][A-Za-z0-9_]* = \{/ {
+      name = $2
+      if (doc ~ ("@class[ \t]+" name "([ \t:]|\n)")) {
+        classdoc[name] = 1
+      }
+      defined[name] = NR
+    }
+
+    /^[A-Za-z_][A-Za-z0-9_]*\.__index = / {
+      name = substr($1, 1, index($1, ".") - 1)
+      if ((name in defined) && !(name in classdoc)) {
+        printf "%s:%d: class %s has no ---@class docstring\n", file, defined[name], name
+        failed = 1
+      }
+    }
+
+    /^function [A-Za-z_][A-Za-z0-9_]*[.:][A-Za-z][A-Za-z0-9_]*\(/ ||
+    /^[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]* = function/ {
+      entity = ($1 == "function") ? $2 : $1
+      sub(/\(.*/, "", entity)
+      if (doc == "") {
+        printf "%s:%d: function %s has no --- docstring\n", file, NR, entity
+        failed = 1
+      }
+    }
+
+    { doc = "" }
+
+    END { exit failed }
+  ' "${file_}" || status_=1
+done
+exit "${status_}"

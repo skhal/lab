@@ -31,6 +31,8 @@ versions. Fix what they report instead of disabling checks.
   is right, e.g. a callback that shadows `err`.
 - *LSP*: `lua-language-server` with `.luarc.json`, which sets the LuaJIT
   runtime and adds the Neovim runtime to the workspace library.
+- *Docs*: `check/lua-doc` checks that every public function and class of a
+  module has a docstring, see *Docs*.
 - *Type check*: `check/lua-typecheck` runs `lua-language-server --check`
   on the whole worktree with the same config. Warnings fail the check, e.g.
   a wrong number of arguments to a `vim` API function.
@@ -176,6 +178,9 @@ completion.
 - Document a class table with `---@class Name` and its public fields with
   `---@field name type description`.
 - Mark deprecated functions with `---@deprecated`.
+- `check/lua-doc` reports a public function without a `---` docstring right
+  above it, and a class table without `---@class`. It checks modules, files
+  under a `lua/` folder, and skips names that start with an underscore.
 - Write in the active voice and keep it short: "Foo does X", not "X is done
   by Foo" (`:help dev-doc`).
 
