@@ -17,13 +17,14 @@ from typing import cast
 
 
 class Package:
-    """A view into a Distribution.
+    """A view into a Distribution."""
 
-    Args:
-        dist: the package's distribution.
-    """
+    def __init__(self, dist: metadata.Distribution) -> None:
+        """Initializes Package.
 
-    def __init__(self, dist: metadata.Distribution) -> None:  # noqa: D107
+        Args:
+            dist: the package's distribution.
+        """
         self._dist = dist
 
     @property

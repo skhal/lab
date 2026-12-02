@@ -37,7 +37,7 @@ _SUDO_CMD = "sudo"
 class Jail:
     """It holds jail parameters.
 
-    Args:
+    Attributes:
         name: the jail name.
         path: path to the jail.
     """
@@ -47,9 +47,14 @@ class Jail:
 
 
 class JailNotFoundError(errors.AnsibleError):
-    """JailNotFoundError means specified jail is not found."""
+    """A jail is not found."""
 
-    def __init__(self, name: str) -> None:  # noqa: D107
+    def __init__(self, name: str) -> None:
+        """Initializes JailNotFoundError.
+
+        Args:
+            name: the jail name.
+        """
         super().__init__(f"jail {name} not found")
 
 

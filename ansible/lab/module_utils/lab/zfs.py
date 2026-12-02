@@ -20,49 +20,47 @@ from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
 class PropertyNotAllowedError(error.LabError):
-    """The ZFS property is not allowed.
+    """The ZFS property is not allowed."""
 
-    Args:
-        name: the property name.
-    """
+    def __init__(self, name: str) -> None:
+        """Initializes PropertyNotAllowedError.
 
-    def __init__(self, name: str) -> None:  # noqa: D107
+        Args:
+            name: the property name.
+        """
         super().__init__(f"property '{name}' is not allowed")
         self.property = name
 
 
 class DatasetNotExistError(error.LabError):
-    """The dataset does not exist.
+    """The dataset does not exist."""
 
-    Args:
-        name: the dataset name.
-    """
+    def __init__(self, name: str) -> None:
+        """Initializes DatasetNotExistError.
 
-    def __init__(self, name: str) -> None:  # noqa: D107
+        Args:
+            name: the dataset name.
+        """
         super().__init__(f"can't open '{name}': dataset does not exist")
         self.dataset = name
 
 
 class CommandError(error.LabError):
-    """Generic error of a failed zfs(8) command.
+    """Generic error of a failed zfs(8) command."""
 
-    Args:
-        cmd: failed zfs(8) command.
-        stderr: command's standard error stream.
-    """
+    def __init__(self, cmd: str, stderr: str) -> None:
+        """Initializes CommandError.
 
-    def __init__(self, cmd: str, stderr: str) -> None:  # noqa: D107
+        Args:
+            cmd: failed zfs(8) command.
+            stderr: command's standard error stream.
+        """
         super().__init__(f"zfs {cmd} error:\n{stderr}")
         self.cmd = cmd
 
 
 class ZFS:
-    """Implements selected zfs(8) commands.
-
-    Args:
-        cmd_runner: runs the commands and reports whether check-mode is
-            activated.
-    """
+    """Implements selected zfs(8) commands."""
 
     class Property(enum.StrEnum):
         """Selected dataset properties."""
@@ -126,7 +124,13 @@ class ZFS:
     _CMD = "/sbin/zfs"
     _ALLOWED_CREATE_PROPS = (Property.CAN_MOUNT, Property.READ_ONLY)
 
-    def __init__(self, cmd_runner: runner.Runner) -> None:  # noqa: D107
+    def __init__(self, cmd_runner: runner.Runner) -> None:
+        """Initializes ZFS.
+
+        Args:
+            cmd_runner: runs the commands and reports whether check-mode is
+                activated.
+        """
         self._runner = cmd_runner
         self._changed = False
         self._diff: builtins.list[dict[str, Any]] = []

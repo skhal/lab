@@ -248,7 +248,7 @@ class PW:
     def __init__(
         self, cmd_runner: runner.Runner, *, rootdir: str | None = None
     ) -> None:
-        """Initializes the PW.
+        """Initializes PW.
 
         Args:
             cmd_runner: runs the commands and reports whether Ansible runs in
@@ -533,14 +533,15 @@ class AdminDB:
 
 
 class UserMigrator:
-    """Migrates users between different root dirs.
+    """Migrates users between different root dirs."""
 
-    Args:
-        cmd_runner: runs the commands and reports whether Ansible runs in the
-            check mode.
-    """
+    def __init__(self, cmd_runner: runner.Runner) -> None:
+        """Initializes UserMigrator.
 
-    def __init__(self, cmd_runner: runner.Runner) -> None:  # noqa: D107
+        Args:
+            cmd_runner: runs the commands and reports whether Ansible runs in
+                the check mode.
+        """
         self._runner = cmd_runner
         self._migrated_users = []
         self._migrated_groups = []

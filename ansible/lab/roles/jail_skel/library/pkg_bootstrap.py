@@ -34,18 +34,20 @@ class InstallError(error.LabError):
 class PKG:
     """PKG bootstraps pkg(8) at jail's rootdir.
 
-    It copies the keys and installs packages.
-
-    Args:
-        cmd_runner: a callable that knows how to run commands whether Ansible
-            runs in the check mode.
+    It copies pkg repo keys and installs packages.
     """
 
     _KEYS_PATH = "/usr/share/keys"
 
     _PKG_CMD = "/usr/sbin/pkg"
 
-    def __init__(self, cmd_runner: runner.Runner) -> None:  # noqa: D107
+    def __init__(self, cmd_runner: runner.Runner) -> None:
+        """Initializes PKG.
+
+        Args:
+            cmd_runner: a callable that knows how to run commands whether
+                Ansible runs in the check mode.
+        """
         self._runner = cmd_runner
         self._installed_packages: list[str] = []
         self._changed = False
