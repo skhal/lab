@@ -3,19 +3,14 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
---- Switch between the source and test Python files.
+--- Switch between Python source and test files. The test of path/a.py is
+--- path/a_test.py in a parallel tests/ hierarchy:
 ---
---- It assumes that the test file is *_test.py and located in a folder hierarchy
---- that is parallel to the source. Supported hierarchies are:
----
----		<root>/
----			src/path/a.py
----			tests/path/a_test.py
-local RelatedFiles = {}
-RelatedFiles.__index = RelatedFiles
+---		<root>/src/path/a.py
+---		<root>/tests/path/a_test.py
 
---- Switch to the source file if the current buffer has Python test file open.
-function RelatedFiles.source()
+--- Open to the source of the Python test in the current buffer.
+local function source()
 	local f = vim.fn.expand("%")
 	if f:find("tests/.*_test%.py$") then
 		f = f:gsub("tests/(.*)_test%.py$", "src/%1.py")
@@ -25,8 +20,8 @@ function RelatedFiles.source()
 	vim.cmd.edit(f)
 end
 
---- Switch to the test file if the current buffer has Python source file open.
-function RelatedFiles.test()
+--- Open to the test of the Python source in the current buffer.
+local function test()
 	local f = vim.fn.expand("%")
 	if f:find("src/.*%.py$") then
 		f = f:gsub("src/(.*)%.py$", "tests/%1_test.py")
@@ -36,5 +31,5 @@ function RelatedFiles.test()
 	vim.cmd.edit(f)
 end
 
-vim.keymap.set("n", "<localleader>rs", RelatedFiles.source, { buffer = true })
-vim.keymap.set("n", "<localleader>rt", RelatedFiles.test, { buffer = true })
+vim.keymap.set("n", "<localleader>rs", source, { buffer = true })
+vim.keymap.set("n", "<localleader>rt", test, { buffer = true })
