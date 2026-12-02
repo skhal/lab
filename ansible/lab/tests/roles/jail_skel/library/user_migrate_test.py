@@ -79,7 +79,7 @@ def test_pw_rootdir_defaults_to_none(user_migrate):
 
     pw.useradd(user, set())
 
-    assert user_migrate.PW.Flag.Rootdir not in commands[0]
+    assert user_migrate.PW.Flag.ROOTDIR not in commands[0]
 
 
 @pytest.mark.parametrize(

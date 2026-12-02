@@ -211,40 +211,40 @@ class PW:
         """Lists selected commands from pw(8)."""
 
         # keep-sorted start by_regex="(\w+)"
-        GroupAdd = "groupadd"
-        GroupModify = "groupmod"
-        GroupShow = "groupshow"
-        UserAdd = "useradd"
-        UserModify = "usermod"
-        UserShow = "usershow"
+        GROUP_ADD = "groupadd"
+        GROUP_MODIFY = "groupmod"
+        GROUP_SHOW = "groupshow"
+        USER_ADD = "useradd"
+        USER_MODIFY = "usermod"
+        USER_SHOW = "usershow"
         # keep-sorted end
 
     class Flag(enum.StrEnum):
         """Lists selected pw(8) flags."""
 
-        Rootdir = "-R"
+        ROOTDIR = "-R"
 
     class UserFlag(enum.StrEnum):
         """Lists selected pw(8) flags used in useradd."""
 
         # keep-sorted start by_regex=(-\w)
-        GroupList = "-G"
-        Comment = "-c"
-        HomeDir = "-d"
-        GroupID = "-g"
-        CreateUserHome = "-m"
-        Name = "-n"
-        Shell = "-s"
-        UserID = "-u"
+        GROUP_LIST = "-G"
+        COMMENT = "-c"
+        HOME_DIR = "-d"
+        GROUP_ID = "-g"
+        CREATE_USER_HOME = "-m"
+        NAME = "-n"
+        SHELL = "-s"
+        USER_ID = "-u"
         # keep-sorted end
 
     class GroupFlag(enum.StrEnum):
         """Lists selected pw9*0 flags used in groupadd."""
 
         # keep-sorted start by_regex="(-\w)"
-        NewMembers = "-M"
-        GroupID = "-g"
-        Name = "-n"
+        NEW_MEMBERS = "-M"
+        GROUP_ID = "-g"
+        NAME = "-n"
         # keep-sorted end
 
     def __init__(
@@ -302,23 +302,23 @@ class PW:
 
         cmd = [PW._CMD]
         if self._rootdir is not None:
-            cmd.extend([PW.Flag.Rootdir, self._rootdir])
+            cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
         cmd.extend(
             [
-                PW.Command.UserAdd,
+                PW.Command.USER_ADD,
                 # keep-sorted start group_start_regex=['^\s+PW\.UserFlags']
-                PW.UserFlag.Comment,
+                PW.UserFlag.COMMENT,
                 user.gecos,
-                PW.UserFlag.CreateUserHome,
-                PW.UserFlag.GroupID,
+                PW.UserFlag.CREATE_USER_HOME,
+                PW.UserFlag.GROUP_ID,
                 str(user.gid),
-                PW.UserFlag.HomeDir,
+                PW.UserFlag.HOME_DIR,
                 user.home,
-                PW.UserFlag.Name,
+                PW.UserFlag.NAME,
                 user.name,
-                PW.UserFlag.Shell,
+                PW.UserFlag.SHELL,
                 user.shell,
-                PW.UserFlag.UserID,
+                PW.UserFlag.USER_ID,
                 str(user.uid),
                 # keep-sorted end
             ]
@@ -326,7 +326,7 @@ class PW:
         if supplemental_groups:
             cmd.extend(
                 [
-                    PW.UserFlag.GroupList,
+                    PW.UserFlag.GROUP_LIST,
                     ",".join(str(gid) for gid in supplemental_groups),
                 ]
             )
@@ -364,23 +364,23 @@ class PW:
 
         cmd = [PW._CMD]
         if self._rootdir is not None:
-            cmd.extend([PW.Flag.Rootdir, self._rootdir])
+            cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
         cmd.extend(
             [
-                PW.Command.UserModify,
+                PW.Command.USER_MODIFY,
                 # keep-sorted start group_start_regex=['^\s+PW\.UserFlags']
-                PW.UserFlag.Comment,
+                PW.UserFlag.COMMENT,
                 user.gecos,
-                PW.UserFlag.CreateUserHome,
-                PW.UserFlag.GroupID,
+                PW.UserFlag.CREATE_USER_HOME,
+                PW.UserFlag.GROUP_ID,
                 str(user.gid),
-                PW.UserFlag.HomeDir,
+                PW.UserFlag.HOME_DIR,
                 user.home,
-                PW.UserFlag.Name,
+                PW.UserFlag.NAME,
                 user.name,
-                PW.UserFlag.Shell,
+                PW.UserFlag.SHELL,
                 user.shell,
-                PW.UserFlag.UserID,
+                PW.UserFlag.USER_ID,
                 str(user.uid),
                 # keep-sorted end
             ]
@@ -401,8 +401,8 @@ class PW:
         """
         cmd = [PW._CMD]
         if self._rootdir is not None:
-            cmd.extend([PW.Flag.Rootdir, self._rootdir])
-        cmd.extend([PW.Command.UserShow, "-a"])
+            cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
+        cmd.extend([PW.Command.USER_SHOW, "-a"])
 
         rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
@@ -437,14 +437,14 @@ class PW:
 
         cmd = [PW._CMD]
         if self._rootdir is not None:
-            cmd.extend([PW.Flag.Rootdir, self._rootdir])
+            cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
         cmd.extend(
             [
-                PW.Command.GroupAdd,
+                PW.Command.GROUP_ADD,
                 # keep-sorted start group_start_regex=['^\s+PW\.GroupFlags']
-                PW.GroupFlag.GroupID,
+                PW.GroupFlag.GROUP_ID,
                 str(group.gid),
-                PW.GroupFlag.Name,
+                PW.GroupFlag.NAME,
                 group.name,
                 # keep-sorted end
             ]
@@ -481,17 +481,17 @@ class PW:
 
         cmd = [PW._CMD]
         if self._rootdir is not None:
-            cmd.extend([PW.Flag.Rootdir, self._rootdir])
+            cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
         cmd.extend(
             [
-                PW.Command.GroupModify,
+                PW.Command.GROUP_MODIFY,
                 # keep-sorted start group_start_regex=['^\s+PW\.GroupFlags']
-                PW.GroupFlag.GroupID,
+                PW.GroupFlag.GROUP_ID,
                 str(group.gid),
-                PW.GroupFlag.Name,
+                PW.GroupFlag.NAME,
                 group.name,
                 # want to preserve existing group members
-                PW.GroupFlag.NewMembers,
+                PW.GroupFlag.NEW_MEMBERS,
                 ",".join(group.users),
                 # keep-sorted end
             ]
@@ -512,8 +512,8 @@ class PW:
         """
         cmd = [PW._CMD]
         if self._rootdir is not None:
-            cmd.extend([PW.Flag.Rootdir, self._rootdir])
-        cmd.extend([PW.Command.GroupShow, "-a"])
+            cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
+        cmd.extend([PW.Command.GROUP_SHOW, "-a"])
 
         rc, stdout, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
