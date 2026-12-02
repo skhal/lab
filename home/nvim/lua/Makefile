@@ -5,7 +5,7 @@
 
 # Flavor: FreeBSD
 
-INSTALL_PATHS = config file go netrw
+INSTALL_PATHS = config file go netrw python
 
 install: ${INSTALL_PATHS} .PHONY
 
