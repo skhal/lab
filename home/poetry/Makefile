@@ -15,19 +15,18 @@ PYPROJECTS = ${git -C ${GIT_WORKTREE} ls-files pyproject.toml \*/pyproject.toml:
 VENV_PATH = ${LOCAL_SHARE_PATH}/poetry
 POETRY = ${LOCAL_BIN_PATH}/poetry
 
-install: ${POETRY} ${PYPROJECTS:H}
+PYTHON = python3.15
 
-${LOCAL_BIN_PATH}:
-	@echo ".. create ${.TARGET}" && mkdir ${.TARGET}
+install: ${POETRY} ${PYPROJECTS:H} .PHONY
 
-${VENV_PATH}:
-	@echo ".. initialize virtual environment: ${.TARGET:T}" && \
-		python3.15 -m venv ${.TARGET}
-
-${POETRY}: ${LOCAL_BIN_PATH} ${VENV_PATH}
+# Create the virtual environment and the folder of the poetry link only when
+# poetry is missing, like the other leaf Makefiles.
+${POETRY}:
 	@if ! test -L ${.TARGET}; then \
 		echo ".. install poetry" && \
+			{ test -d ${VENV_PATH} || ${PYTHON} -m venv ${VENV_PATH}; } && \
 			${VENV_PATH}/bin/pip install poetry && \
+			mkdir -p ${.TARGET:H} && \
 			ln -sf ${VENV_PATH}/bin/poetry ${.TARGET}; \
 	 fi
 
