@@ -196,14 +196,17 @@ reports instead of bypassing hooks.
 
 ## Commit messages
 
-Short, imperative, prefixed by the area changed, for example
-`ansible: create pkgbuild jail` or `roles/jail: update jail config params`.
+Follow [style/git.md](style/git.md): a short, imperative subject prefixed by
+the area changed, for example `ansible: create pkgbuild jail` or
+`roles/jail: update jail config params`, a body that explains why, and an
+issue reference.
 
 Always show the draft commit message to the user for review before
 committing. Commit only after they approve it.
 
 ## Style
 
+- Commit messages: follow [style/git.md](style/git.md).
 - Directory naming: follow [style/hier.md](style/hier.md) when creating,
   renaming or moving directories.
 - Python: follow [style/python.md](style/python.md) when writing Python code
