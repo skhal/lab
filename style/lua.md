@@ -34,10 +34,12 @@ versions. Fix what they report instead of disabling checks.
 - *Type check*: `check/lua-typecheck` runs `lua-language-server --check`
   on the whole worktree with the same config. Warnings fail the check, e.g.
   a wrong number of arguments to a `vim` API function.
+- *Test*: `check/lua-test` runs each test with headless Neovim, see
+  *Tests*.
 
 In Neovim, `<localleader>fc` and `=` format with StyLua through conform,
-and LuaLS shows diagnostics while you type. The linter runs only in
-pre-commit.
+and LuaLS shows diagnostics while you type. selene runs only in
+pre-commit and CI, not in the editor.
 
 ## Lua version
 
@@ -177,3 +179,30 @@ function M.config_get(key)
   path instead of `vim.fn.expand("%")`, which depends on the working
   directory.
 - Set keymaps in filetype plugins with `{ buffer = true }`.
+
+## Tests
+
+Test modules with logic, such as path mapping, not keymaps and options.
+
+- Place a test under the project `tests/` folder and mirror the module path
+  under `lua/`: `home/nvim/lua/go/related_file.lua` is tested in
+  `home/nvim/tests/go/related_file_test.lua`. The `tests/` folder is not
+  installed with the config.
+- A test is a script that `nvim -l` runs with the project folder in the
+  runtimepath, so `require()` loads the module under test. It fails by
+  raising an error or exiting with a non-zero status, e.g. `os.exit(1)`.
+- Prefer table-driven tests: a list of cases with a name, the input, and
+  the expected result. Report each failed case with its name, the result,
+  and the expected value, and fail once at the end.
+- Organize each test case in three blocks, separated by an empty line:
+  arrange the context, act by calling the function under test, and assert
+  the result. Do not label the blocks with comments.
+- Create files in a temporary folder from `vim.fn.tempname()` and delete it
+  at the end. Stub interactive APIs, e.g. `vim.ui.select`, to pick an item.
+
+Run a single test by hand:
+
+```console
+% nvim --clean --headless --cmd "set rtp^=$PWD/home/nvim" \
+    -l home/nvim/tests/go/related_file_test.lua
+```

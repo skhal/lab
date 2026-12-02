@@ -15,6 +15,7 @@ on:
     - '.selene/**'
     - '.stylua.toml'
     - '.styluaignore'
+    - 'check/lua-test'
     - 'check/lua-typecheck'
   pull_request:
     branches: ["main"]
@@ -25,6 +26,7 @@ on:
     - '.selene/**'
     - '.stylua.toml'
     - '.styluaignore'
+    - 'check/lua-test'
     - 'check/lua-typecheck'
   schedule:
   # Everyday Monday at 6:00 UTC
@@ -111,3 +113,6 @@ jobs:
 
     - name: LuaLS
       run: sh check/lua-typecheck
+
+    - name: Test
+      run: sh check/lua-test

@@ -216,6 +216,13 @@ repos:
     language: system
     files: (^|/)(.*\.lua|\.luarc\.json)$
     pass_filenames: false
+  - id: lua-test
+    name: "Lua test"
+    description: "run Lua tests with headless Neovim"
+    entry: ./check/lua-test
+    language: system
+    types_or: [lua]
+    pass_filenames: false
 
   # Makefiles
   - id: make-lint
