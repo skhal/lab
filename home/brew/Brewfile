@@ -33,7 +33,7 @@ brew "pre-commit"
 brew "protobuf"
 brew "protoc-gen-go"
 brew "pyrefly"
-brew "python"
+brew "python@3.15" # home/poetry runs python3.15
 brew "ripgrep"
 brew "rsync"
 brew "rust"
