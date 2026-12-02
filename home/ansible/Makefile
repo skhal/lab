@@ -45,12 +45,16 @@ ${ANSIBLE_VAULT_PATH}::
 		fi; \
 	 done
 
+# ansible-galaxy leaves the folder as is when it has nothing to install.
+# Touch it after the install, or make finds it older than its source and
+# runs ansible-galaxy on every run.
 REQUIREMENTS = ${.TARGET:H:S,$,/requirements.yml,}
 
 INSTALL_PROJECT: .NOTMAIN .USE
 	@echo ".. install ${REQUIREMENTS} to ${.TARGET}"
 	@${HOME}/.local/bin/poetry  -C ${.TARGET:H} run \
 		ansible-galaxy collection install -r ${REQUIREMENTS} -p ${.TARGET}
+	@touch ${.TARGET}
 
 .for project in ${INSTALL_PROJECTS}
 ${project}: ${REQUIREMENTS} INSTALL_PROJECT
@@ -65,6 +69,7 @@ INSTALL_COLLECTION: .NOTMAIN .USE
 	@ANSIBLE_COLLECTIONS_PATH=${.TARGET} ${HOME}/.local/bin/poetry \
 		-C ${.TARGET:H} run \
 		ansible-galaxy collection install ${.TARGET:H} -p ${.TARGET}
+	@touch ${.TARGET}
 
 .for collection in ${INSTALL_COLLECTIONS}
 ${collection}: ${GALAXY} INSTALL_COLLECTION
