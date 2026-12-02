@@ -153,15 +153,47 @@ instance yet.
 - `UPPER_CASE` for constants.
 - `M` for the module table.
 
-## Annotations
+## Docs
 
-Document public functions with LuaLS annotations, so hover and completion
-show them:
+Document public functions, classes, and fields with docstrings, the way the
+Neovim runtime does (`:help dev-lua-doc`). LuaLS shows them on hover and
+completion.
+
+- Write docstrings with `---` and LuaCATS annotations, see
+  https://luals.github.io/wiki/annotations/. Use `--` for other comments,
+  e.g. on private functions and in function bodies.
+- Start with a one-line summary in the imperative mood, like the Python
+  docstrings: "Get a git config value", not "Gets a git config value". Add a
+  blank `---` line and details if needed. Markdown works; put code samples
+  in `lua` code blocks.
+- Document parameters with `---@param name type description` and results
+  with `---@return type name description`. Mark optional parameters with
+  `?`, e.g. `---@param opts? table`. Once a function has a `@param` or
+  `@return`, document all of them: LuaLS `incomplete-signature-doc` enforces
+  it.
+- Start descriptions without "The" or "A" unless needed: "path to search",
+  not "the path to search".
+- Document a class table with `---@class Name` and its public fields with
+  `---@field name type description`.
+- Mark deprecated functions with `---@deprecated`.
+- Write in the active voice and keep it short: "Foo does X", not "X is done
+  by Foo" (`:help dev-doc`).
+
+Neovim writes docstring summaries in the present tense ("Gets"). The
+repository uses the imperative mood in every language instead.
 
 ```lua
+---@class Point
+---@field x number horizontal position.
+---@field y number vertical position.
+local Point = {}
+
 --- Get a git config value.
----@param key string the config key.
----@return string value the config value.
+---
+--- Cache the value for the session.
+---
+---@param key string config key, e.g. `user.name`.
+---@return string value config value.
 function M.config_get(key)
 ```
 

@@ -1,6 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "LuaJIT",
+  "diagnostics.neededFileStatus": {
+    "incomplete-signature-doc": "Any"
+  },
+  "diagnostics.severity": {
+    "incomplete-signature-doc": "Warning"
+  },
   "workspace.ignoreDir": ["nvim/plugin/lab-skeleton/share"],
   "workspace.library": [
     "/opt/homebrew/share/nvim/runtime/lua/",
