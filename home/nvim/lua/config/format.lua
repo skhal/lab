@@ -23,7 +23,8 @@ conform.setup({
 		["txtpbfmt"] = {
 			meta = {
 				url = "https://github.com/protocolbuffers/txtpbfmt",
-				description = "txtpbfmt parses, edits and formats text proto files in a way that preserves comments.",
+				description = "txtpbfmt parses, edits and formats text proto files"
+					.. " in a way that preserves comments.",
 			},
 			command = "txtpbfmt",
 			args = { "-skip_all_colons", "-stdin_display_path", "$FILENAME" },

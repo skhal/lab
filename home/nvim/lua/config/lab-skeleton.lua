@@ -76,7 +76,8 @@ local registrations = {
 					return
 				end
 				local relpath = git.relpath(opts.file)
-				local guard = relpath:gsub("^/", "") -- if outside of a git worktree
+				-- relpath starts with / if the file is outside of a git worktree.
+				local guard = relpath:gsub("^/", "")
 				guard = guard:gsub("[/%.]", "_") .. "_"
 				return guard:upper()
 			end,
