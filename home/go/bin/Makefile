@@ -5,7 +5,11 @@
 #
 # Flavor: FreeBSD
 
-GO_CMD = ${/usr/bin/which -a go || true:L:sh:M*:[1]}
+GO_BIN_PATH = ${HOME}/go/bin
+
+# Find the real go: skip the go wrapper that this Makefile installs into
+# GO_BIN_PATH, in case GO_BIN_PATH comes first in PATH.
+GO_CMD = ${/usr/bin/which -a go || true:L:sh:N${GO_BIN_PATH}/go:[1]}
 .if !exists(${GO_CMD})
 # Standard go installation is not available.
 GO_CMD = ${ls -1 /usr/local/go*/bin/go || true:L:sh:M*:[1]}
@@ -14,7 +18,6 @@ GO_CMD = ${ls -1 /usr/local/go*/bin/go || true:L:sh:M*:[1]}
 .endif
 .endif
 
-GO_BIN_PATH = ${HOME}/go/bin
 GO_INSTALL_OPTS = -ldflags "-s -w -linkmode external -extldflags -static"
 .if ${.MAKE.OS} == Darwin
 GO_INSTALL_OPTS =
