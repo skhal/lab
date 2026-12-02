@@ -5,16 +5,13 @@
 
 from __future__ import annotations
 
-from ansible_collections.lab.general.plugins.module_utils.error import (
-    LabError,
-    error_chain,
-)
+from ansible_collections.lab.general.plugins.module_utils import error
 
 
 def test_error_chain_single_error():
-    err = LabError("top")
+    err = error.LabError("top")
 
-    assert error_chain(err) == "top"
+    assert error.error_chain(err) == "top"
 
 
 def test_error_chain_follows_cause():
@@ -24,10 +21,10 @@ def test_error_chain_follows_cause():
         except OSError as root:
             raise ValueError("middle") from root
     except ValueError as middle:
-        err = LabError("top")
+        err = error.LabError("top")
         err.__cause__ = middle
 
-    assert error_chain(err) == "top\nmiddle\nroot"
+    assert error.error_chain(err) == "top\nmiddle\nroot"
 
 
 def test_error_chain_ignores_context():
@@ -35,9 +32,9 @@ def test_error_chain_ignores_context():
         try:
             raise OSError("context")
         except OSError:
-            raise LabError("top")  # noqa: B904
-    except LabError as top:
+            raise error.LabError("top")  # noqa: B904
+    except error.LabError as top:
         err = top
 
     assert err.__context__ is not None
-    assert error_chain(err) == "top"
+    assert error.error_chain(err) == "top"

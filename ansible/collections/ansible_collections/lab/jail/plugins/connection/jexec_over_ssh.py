@@ -9,18 +9,18 @@ jexec_over_ssh connection plugin uses ssh(1) to connect to a remote host and
 then runs jexec(8) to run commands in the jail.
 """
 
+import contextlib
 import dataclasses
+import functools
 import json
 import os
 from collections.abc import Generator
-from contextlib import contextmanager
-from dataclasses import dataclass
-from functools import cached_property
 from typing import override
 
-from ansible.errors import AnsibleError
-from ansible.module_utils.common.text.converters import to_text
-from ansible.plugins.connection.ssh import Connection as SSHConnection
+from ansible.module_utils.common.text import converters
+from ansible.plugins.connection import ssh
+
+from ansible import errors
 
 # keep-sorted start
 _CP_CMD = "cp"
@@ -33,7 +33,7 @@ _SUDO_CMD = "sudo"
 # keep-sorted end
 
 
-@dataclass
+@dataclasses.dataclass
 class Jail:
     """It holds jail parameters.
 
@@ -46,7 +46,7 @@ class Jail:
     path: str
 
 
-class JailNotFoundError(AnsibleError):
+class JailNotFoundError(errors.AnsibleError):
     """JailNotFoundError means specified jail is not found."""
 
     def __init__(self, name: str) -> None:  # noqa: D107
@@ -127,7 +127,7 @@ class SudoEscalator(Escalator):
         ]
 
 
-class Connection(SSHConnection):
+class Connection(ssh.Connection):
     """Remote BSD jail connection."""
 
     # keep-sorted start
@@ -139,7 +139,7 @@ class Connection(SSHConnection):
     transport = "jexec_over_ssh"  # plugin identifier
     has_pipelining = True  # send module code over stdin, no temp files
 
-    @cached_property
+    @functools.cached_property
     def escalator(self) -> Escalator:
         """The privilege escalator selected by the escalator option.
 
@@ -155,9 +155,9 @@ class Connection(SSHConnection):
             case None:
                 return Escalator()
             case _:
-                raise AnsibleError(f"unsupported escalator {escalator}")
+                raise errors.AnsibleError(f"unsupported escalator {escalator}")
 
-    @cached_property
+    @functools.cached_property
     def jexec_args(self) -> list[str]:
         """A list of arguments for jexec(8) command."""
         args = [
@@ -168,7 +168,7 @@ class Connection(SSHConnection):
             args.extend(["-U", user])
         return args
 
-    @cached_property
+    @functools.cached_property
     def jail(self) -> Jail:
         """Access to the jail properties pulled from the remote using jls(8).
 
@@ -180,7 +180,7 @@ class Connection(SSHConnection):
         rc, out, _ = super().exec_command(" ".join(cmd))
         if rc != os.EX_OK:
             raise JailNotFoundError(jname)
-        jail = self._parse_jls_output(to_text(out.strip()), jname)
+        jail = self._parse_jls_output(converters.to_text(out.strip()), jname)
         return jail
 
     @staticmethod
@@ -191,7 +191,7 @@ class Connection(SSHConnection):
             raise JailNotFoundError(jail_name)
         return jails[jail_name]
 
-    @cached_property
+    @functools.cached_property
     def remote_host(self) -> str:
         """A remote host running the jail.
 
@@ -200,7 +200,9 @@ class Connection(SSHConnection):
         """
         host = self.get_option("host") or self._play_context.remote_addr
         if not isinstance(host, str) or not host:
-            raise AnsibleError(f"{self.transport}: remote host is not set")
+            raise errors.AnsibleError(
+                f"{self.transport}: remote host is not set"
+            )
         return host
 
     @override
@@ -291,7 +293,7 @@ class Connection(SSHConnection):
         ]
         return self._exec_command(cp_cmd)
 
-    @contextmanager
+    @contextlib.contextmanager
     def _remote_mktemp(self) -> Generator[str]:
         """Creates a temporary file on the remote host.
 
@@ -307,10 +309,10 @@ class Connection(SSHConnection):
         cmd = [_MKTEMP_CMD, "--quiet", "-t", f"ansible.{self.transport}"]
         rc, out, _ = super().exec_command(" ".join(cmd))
         if rc != os.EX_OK:
-            raise AnsibleError(
+            raise errors.AnsibleError(
                 f"failed to create temporary file on {self.remote_host}"
             )
-        tmp_file = to_text(out.strip())
+        tmp_file = converters.to_text(out.strip())
         try:
             yield tmp_file
         finally:
