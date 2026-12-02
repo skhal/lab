@@ -4,6 +4,10 @@
 # license that can be found in the LICENSE file.
 
 name: CI Go
+# Title manual runs with their inputs. Calls from other workflows keep the
+# caller's run name.
+run-name: >-
+  CI Go: ${{ inputs.package }}, Go ${{ inputs.go-version }}
 
 on:
   # Manual trigger from GitHub UI

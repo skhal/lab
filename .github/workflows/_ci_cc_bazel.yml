@@ -4,6 +4,10 @@
 # license that can be found in the LICENSE file.
 
 name: CI C++ with Bazel
+# Title manual runs with their inputs. Calls from other workflows keep the
+# caller's run name.
+run-name: >-
+  CI C++ with Bazel: ${{ inputs.package }}, LLVM ${{ inputs.llvm-version }}
 
 on:
   # Manual trigger from GitHub UI
