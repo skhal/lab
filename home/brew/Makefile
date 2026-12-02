@@ -1,23 +1,16 @@
-# Copyright (c) 2025 Samvel Khalatyan. All rights reserved.
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
 #
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 #
 # Flavor: FreeBSD
 
-PACKAGE_LIST = packages.txt
-PACKAGES = ${grep -v '^\#' ${PACKAGE_LIST}:L:sh:M?*}
+BREWFILE = ${.CURDIR}/Brewfile
 
-INSTALL_TARGETS = ${PACKAGES}
-
-install: ${INSTALL_TARGETS} .PHONY
-
-.for package in ${INSTALL_TARGETS}
-${package}: ${PACKAGE_LIST}
-	@if brew list -q ${.TARGET} >/dev/null; then \
-		echo ".. skip ${.TARGET}"; \
-	 else \
-		echo ".. install ${.TARGET}"; \
-		brew install -y ${.TARGET}; \
+# brew bundle check compares the whole Brewfile in one brew run. Install only
+# missing packages and leave installed ones as they are.
+install: .PHONY
+	@if ! brew bundle check --file=${BREWFILE} --no-upgrade >/dev/null; then \
+		echo ".. install ${BREWFILE:T}"; \
+		brew bundle install --file=${BREWFILE} --no-upgrade; \
 	 fi
-.endfor

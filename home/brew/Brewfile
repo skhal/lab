@@ -1,0 +1,48 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+#
+# Homebrew packages for macOS, installed with brew-bundle(1), see
+# `brew bundle --help`. Keep one package per line.
+
+# keep-sorted start
+brew "ansible-language-server"
+brew "ansible-lint"
+brew "bash"
+brew "black"
+brew "buf"
+brew "catch2"
+brew "ccache"
+brew "cmake"
+brew "deno"
+brew "fswatch"
+brew "fzf"
+brew "git"
+brew "go"
+brew "graphviz"
+brew "groff"
+brew "isort"
+brew "jq"
+brew "llvm@21"
+brew "lua-language-server"
+brew "neovim"
+brew "npm"
+brew "poetry"
+brew "pre-commit"
+brew "protobuf"
+brew "protoc-gen-go"
+brew "pyrefly"
+brew "python"
+brew "ripgrep"
+brew "rsync"
+brew "rust"
+brew "selene"
+brew "superhtml"
+brew "tmux"
+brew "tree"
+brew "universal-ctags"
+brew "unzip"
+# keep-sorted end
+
+# typescript-go
