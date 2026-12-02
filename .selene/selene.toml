@@ -6,3 +6,6 @@
 # selene config, see style/lua.md. selene loads the vim standard library from
 # vim.yml next to this file. Run selene with --config .selene/selene.toml.
 std = "vim"
+
+# new.lua is a skeleton with {{placeholders}}, not valid Lua.
+exclude = ["nvim/plugin/lab-skeleton/share/new.lua"]

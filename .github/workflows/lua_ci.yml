@@ -1,0 +1,113 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+name: Lua CI
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+    - '**.lua'
+    - '.github/workflows/lua_ci.yml'
+    - '.luarc.json'
+    - '.selene/**'
+    - '.stylua.toml'
+    - '.styluaignore'
+    - 'check/lua-typecheck'
+  pull_request:
+    branches: ["main"]
+    paths:
+    - '**.lua'
+    - '.github/workflows/lua_ci.yml'
+    - '.luarc.json'
+    - '.selene/**'
+    - '.stylua.toml'
+    - '.styluaignore'
+    - 'check/lua-typecheck'
+  schedule:
+  # Everyday Monday at 6:00 UTC
+  - cron: '0 6 * * MON'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    defaults:
+      run:
+        shell: sh
+    runs-on: ubuntu-latest
+    env:
+      # Pinned tool versions and the SHA-256 of their release archives, see
+      # style/lua.md. Keep in sync with the FreeBSD packages where possible.
+      LUALS_VERSION: "3.19.2"
+      LUALS_SHA256: "93ad326b10f6c00911dd8c450fa098332dbd8f9f45d1052f5636a2d54479b947"
+      NVIM_VERSION: "0.12.6"
+      NVIM_SHA256: "474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87"
+      SELENE_VERSION: "0.32.0"
+      SELENE_SHA256: "d3773393578580074386e69337d35b7acddfbaa9fc38964c07fa3e28436ade9b"
+      STYLUA_VERSION: "2.3.1"
+      STYLUA_SHA256: "f0cfea40b3d72223497fa1650061f866e0d19a93a871aae22d3849f1bc9c2722"
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      with:
+        persist-credentials: false
+
+    - name: Install Lua Tools
+      run: |
+        set -eu
+        tools="${RUNNER_TEMP}/lua-tools"
+        mkdir -p "${tools}/bin" "${tools}/luals"
+        cd "${RUNNER_TEMP}"
+
+        # download URL SHA256 FILE
+        download() {
+          curl -fsSL -o "$3" "$1"
+          echo "$2  $3" | sha256sum -c -
+        }
+
+        gh_release="https://github.com"
+        download \
+          "${gh_release}/JohnnyMorganz/StyLua/releases/download/v${STYLUA_VERSION}/stylua-linux-x86_64.zip" \
+          "${STYLUA_SHA256}" stylua.zip
+        unzip -q -d "${tools}/bin" stylua.zip
+
+        download \
+          "${gh_release}/Kampfkarren/selene/releases/download/${SELENE_VERSION}/selene-${SELENE_VERSION}-linux.zip" \
+          "${SELENE_SHA256}" selene.zip
+        unzip -q -d "${tools}/bin" selene.zip
+        chmod +x "${tools}/bin/stylua" "${tools}/bin/selene"
+
+        download \
+          "${gh_release}/LuaLS/lua-language-server/releases/download/${LUALS_VERSION}/lua-language-server-${LUALS_VERSION}-linux-x64.tar.gz" \
+          "${LUALS_SHA256}" luals.tar.gz
+        tar -C "${tools}/luals" -xzf luals.tar.gz
+
+        # .luarc.json loads the Neovim runtime from /usr/local/share/nvim.
+        download \
+          "${gh_release}/neovim/neovim/releases/download/v${NVIM_VERSION}/nvim-linux-x86_64.tar.gz" \
+          "${NVIM_SHA256}" nvim.tar.gz
+        sudo tar -C /usr/local --strip-components=1 -xzf nvim.tar.gz
+
+        echo "${tools}/bin" >> "${GITHUB_PATH}"
+        echo "${tools}/luals/bin" >> "${GITHUB_PATH}"
+
+    - name: Versions
+      run: |
+        stylua --version
+        selene --version
+        lua-language-server --version
+        nvim --version | head -1
+
+    - name: StyLua
+      run: stylua --check .
+
+    - name: Selene
+      run: selene --config .selene/selene.toml .
+
+    - name: LuaLS
+      run: sh check/lua-typecheck

@@ -18,8 +18,8 @@ repository choices on top. Tools enforce the layout, see *Tooling*.
 
 ## Tooling
 
-The tools run in pre-commit. Fix what they report instead of disabling
-checks.
+The tools run in pre-commit and in CI (`lua_ci.yml`), which pins their
+versions. Fix what they report instead of disabling checks.
 
 - *Format*: `stylua` with `.stylua.toml`: tabs, 80 columns, double quotes.
   StyLua does not wrap comments and strings; keep them within 80 columns
