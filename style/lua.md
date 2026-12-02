@@ -193,7 +193,9 @@ Test modules with logic, such as path mapping, not keymaps and options.
   raising an error or exiting with a non-zero status, e.g. `os.exit(1)`.
 - Prefer table-driven tests: a list of cases with a name, the input, and
   the expected result. Report each failed case with its name, the result,
-  and the expected value, and fail once at the end.
+  and the expected value, and fail once at the end. Write the report with
+  `io.write()` and a trailing newline: `print()` in `nvim -l` writes to
+  stderr without the last newline.
 - Organize each test case in three blocks, separated by an empty line:
   arrange the context, act by calling the function under test, and assert
   the result. Do not label the blocks with comments.

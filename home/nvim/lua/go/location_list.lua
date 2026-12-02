@@ -26,13 +26,16 @@ function LocationTree.new()
 		-- last_name is the last structure or interface type name.
 		last_name = nil,
 
-		-- pending is a list of structure types that had a method declaration
-		-- but no structure definition yet. The following code is a valid Go
-		-- code with a method declared before the receiver type:
+		-- pending is a set of structure type names that had a method
+		-- declaration but no structure definition yet. The following code is
+		-- a valid Go code with a method declared before the receiver type:
 		--
-		--	func (Foo) MethodA() {} // pending={Foo={methods={{text=MethodA}}}}
+		--	func (Foo) MethodA() {} // pending={Foo=true}
 		--	...
-		--	type Foo struct {}
+		--	type Foo struct {}      // pending={}
+		--
+		-- The receiver type may also be declared in another file of the
+		-- package, so it stays pending.
 		pending = {},
 
 		_adders = {
@@ -185,8 +188,12 @@ function LocationItemsCollector:_collect_interface(item)
 	end
 end
 
+-- _collect_pending adds methods of the pending structures, sorted by the
+-- structure type name to keep the order stable.
 function LocationItemsCollector:_collect_pending()
-	for _, name in ipairs(self.loctree.pending) do
+	local names = vim.tbl_keys(self.loctree.pending)
+	table.sort(names)
+	for _, name in ipairs(names) do
 		local struct = self.loctree.structs[name]
 		for _, m in ipairs(struct.methods) do
 			table.insert(self.items, m)

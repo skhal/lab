@@ -84,7 +84,7 @@ for _, tc in ipairs(tests) do
 	local got = vim.fs.basename(vim.api.nvim_buf_get_name(0))
 	if got ~= tc.want then
 		failed = failed + 1
-		print(("FAIL %s: got %s, want %s"):format(tc.name, got, tc.want))
+		io.write(("FAIL %s: got %s, want %s\n"):format(tc.name, got, tc.want))
 	end
 end
 
