@@ -134,37 +134,37 @@ class User:
     home: str
     shell: str
 
+    class _PasswdIndex(enum.IntEnum):
+        """Indices into the passwd(5) record.
 
-class PasswdIndex(enum.IntEnum):
-    """Indices into the passwd(5) record.
+        A passwd record is:
 
-    A passwd record example is:
-      % pw usershow root
-      root:*:0:0::0:0:Charlie &:/root:/bin/tcsh
+          % pw usershow root
+          root:*:0:0::0:0:Charlie &:/root:/bin/tcsh
 
-    See the indices list at:
-    https://github.com/freebsd/freebsd-src/blob/9145e8a2ebe57b260e8e929043ed2052188eddae/lib/libutil/pw_util.c#L400-L403
-    """
+        Ref:
+        https://github.com/freebsd/freebsd-src/blob/9145e8a2ebe57b260e8e929043ed2052188eddae/lib/libutil/pw_util.c#L400-L403
+        """
 
-    NAME = 0
-    UID = 2
-    GID = 3
-    GECOS = 7
-    HOME = 8
-    SHELL = 9
+        NAME = 0
+        UID = 2
+        GID = 3
+        GECOS = 7
+        HOME = 8
+        SHELL = 9
 
-
-def parse_passwd_record(record: str) -> User:
-    """Parse a passwd(5) record."""
-    tokens = record.split(sep=":")
-    return User(
-        name=tokens[PasswdIndex.NAME],
-        uid=int(tokens[PasswdIndex.UID]),
-        gid=int(tokens[PasswdIndex.GID]),
-        gecos=tokens[PasswdIndex.GECOS],
-        home=tokens[PasswdIndex.HOME],
-        shell=tokens[PasswdIndex.SHELL],
-    )
+    @classmethod
+    def from_passwd(cls, record: str) -> User:
+        """Create a User from a passwd(5) record."""
+        tokens = record.split(sep=":")
+        return cls(
+            name=tokens[cls._PasswdIndex.NAME],
+            uid=int(tokens[cls._PasswdIndex.UID]),
+            gid=int(tokens[cls._PasswdIndex.GID]),
+            gecos=tokens[cls._PasswdIndex.GECOS],
+            home=tokens[cls._PasswdIndex.HOME],
+            shell=tokens[cls._PasswdIndex.SHELL],
+        )
 
 
 @dataclasses.dataclass(eq=True, frozen=True)
@@ -175,29 +175,31 @@ class Group:
     gid: int
     users: frozenset[str]
 
+    class _GroupIndex(enum.IntEnum):
+        """Indices into the group(5) record.
 
-# group record:
-#   % pw groupshow wheel
-#   wheel:*:0:root,user
-#
-# ref: https://github.com/freebsd/freebsd-src/blob/208d30a8f594e5683992a71dd01747179a1f923d/lib/libutil/gr_util.c#L448-L457
-class GroupIndex(enum.IntEnum):
-    """Indices into the group(5) record."""
+        A group record is:
 
-    NAME = 0
-    GID = 2
-    USERS = 3
+          % pw groupshow wheel
+          wheel:*:0:root,user
 
+        Ref:
+        https://github.com/freebsd/freebsd-src/blob/208d30a8f594e5683992a71dd01747179a1f923d/lib/libutil/gr_util.c#L448-L457
+        """
 
-def parse_group_record(record: str) -> Group:
-    """Parse a group(5) record."""
-    tokens = record.split(sep=":")
-    group = Group(
-        name=tokens[GroupIndex.NAME],
-        gid=int(tokens[GroupIndex.GID]),
-        users=frozenset(tokens[GroupIndex.USERS].split(",")),
-    )
-    return group
+        NAME = 0
+        GID = 2
+        USERS = 3
+
+    @classmethod
+    def from_group(cls, record: str) -> Group:
+        """Create a Group from a group(5) record."""
+        tokens = record.split(sep=":")
+        return cls(
+            name=tokens[cls._GroupIndex.NAME],
+            gid=int(tokens[cls._GroupIndex.GID]),
+            users=frozenset(tokens[cls._GroupIndex.USERS].split(",")),
+        )
 
 
 class PW:
@@ -406,7 +408,7 @@ class PW:
         if rc != os.EX_OK:
             raise UserShowError(stderr.strip())
 
-        return list(parse_passwd_record(line) for line in stdout.splitlines())
+        return list(User.from_passwd(line) for line in stdout.splitlines())
 
     def groupadd(self, group: Group) -> None:
         """Add a group.
@@ -517,7 +519,7 @@ class PW:
         if rc != os.EX_OK:
             raise GroupShowError(stderr.strip())
 
-        return list(parse_group_record(line) for line in stdout.splitlines())
+        return list(Group.from_group(line) for line in stdout.splitlines())
 
 
 @dataclasses.dataclass(frozen=True)
