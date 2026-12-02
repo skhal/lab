@@ -209,6 +209,13 @@ repos:
       (?x)^(
         nvim/plugin/lab-skeleton/share/new.*
       )$
+  - id: lua-typecheck
+    name: "Lua type check"
+    description: "type check Lua code with lua-language-server"
+    entry: ./check/lua-typecheck
+    language: system
+    files: (^|/)(.*\.lua|\.luarc\.json)$
+    pass_filenames: false
 
   # Makefiles
   - id: make-lint

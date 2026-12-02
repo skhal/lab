@@ -31,6 +31,9 @@ checks.
   is right, e.g. a callback that shadows `err`.
 - *LSP*: `lua-language-server` with `.luarc.json`, which sets the LuaJIT
   runtime and adds the Neovim runtime to the workspace library.
+- *Type check*: `check/lua-typecheck` runs `lua-language-server --check`
+  on the whole worktree with the same config. Warnings fail the check, e.g.
+  a wrong number of arguments to a `vim` API function.
 
 In Neovim, `<localleader>fc` and `=` format with StyLua through conform,
 and LuaLS shows diagnostics while you type. The linter runs only in

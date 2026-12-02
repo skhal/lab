@@ -1,0 +1,21 @@
+#!/bin/sh
+#
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# Type check the Lua code with lua-language-server and the config in
+# .luarc.json. LuaLS checks the whole worktree, so the script takes no file
+# names. It exits with 1 when LuaLS reports a warning or an error.
+
+set -e
+
+logpath_=$(mktemp -d)
+trap 'rm -rf "$logpath_"' EXIT
+
+lua-language-server \
+  --check=. \
+  --checklevel=Warning \
+  --configpath=.luarc.json \
+  --logpath="$logpath_"

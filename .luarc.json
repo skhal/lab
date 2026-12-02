@@ -1,5 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "LuaJIT",
-  "workspace.library": ["/usr/local/share/nvim/runtime/lua/"]
+  "workspace.ignoreDir": ["nvim/plugin/lab-skeleton/share"],
+  "workspace.library": [
+    "/opt/homebrew/share/nvim/runtime/lua/",
+    "/usr/local/share/nvim/runtime/lua/"
+  ]
 }
