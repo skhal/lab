@@ -3,7 +3,7 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-# List of Go packages to install.
+# List of Rust packages to install.
 
 # Format:
 #   [application@]crate [flags]
@@ -15,6 +15,6 @@
 #
 # keep-sorted start
 protols
-tombi-cli --git https://github.com/tombi-toml/tombi --tag v1.11.3
+tombi@tombi-cli --git https://github.com/tombi-toml/tombi --tag v1.11.3
 typos-lsp --git https://github.com/tekumara/typos-lsp
 # keep-sorted end
