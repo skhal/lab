@@ -7,6 +7,10 @@ local M = {
 	cache = {},
 }
 
+--- Get a git config value, see git-config(1). Cache the value for the session.
+---
+---@param key string config key, e.g. `user.name`.
+---@return string value config value.
 function M.config_get(key)
 	local cache_key = ("config_get.%s"):format(key)
 	if M.cache[cache_key] ~= nil then
@@ -22,6 +26,10 @@ function M.config_get(key)
 	return val
 end
 
+--- Get the path to the top of the current git worktree. Cache the path for
+--- the session.
+---
+---@return string path worktree path.
 function M.worktree_path()
 	local cache_key = "worktree_path"
 	if M.cache[cache_key] ~= nil then
@@ -37,6 +45,11 @@ function M.worktree_path()
 	return val
 end
 
+--- Get the path of a file relative to the git worktree.
+---
+---@param file string file path.
+---@return string path path relative to the worktree, or `file` if it is
+---  outside of the worktree.
 function M.relpath(file)
 	local worktree = M.worktree_path()
 	local abspath = vim.fs.abspath(file)

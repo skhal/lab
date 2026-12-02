@@ -22,12 +22,17 @@ local function table_merge(dst, src)
 	end
 end
 
+--- Set the defaults and load a skeleton into every new file.
+---
+---@param opts {path?: string, find?: function, subs?: table<string, function>}
+---  skeletons folder, default function to find a skeleton by file and
+---  filetype, and default substitute generators by placeholder name.
 function M.setup(opts)
 	if opts.path ~= nil then
 		M.path = opts.path
 	end
 	if opts.find ~= nil then
-		M.find.default = opts.find
+		M.find.default = opts.find --[[@as function]]
 	end
 	if opts.subs ~= nil then
 		table_merge(M.subs.default, opts.subs)
@@ -40,6 +45,12 @@ function M.setup(opts)
 	})
 end
 
+--- Register the skeleton lookup and substitutes for a filetype.
+---
+---@param ft string filetype.
+---@param find? function function to find a skeleton by file and filetype.
+---@param subs? table<string, function> substitute generators by
+---  placeholder name.
 function M.register(ft, find, subs)
 	if ft == "default" then
 		vim.api.nvim_echo({
@@ -58,6 +69,10 @@ function M.register(ft, find, subs)
 	end
 end
 
+--- Load the skeleton into a new buffer, replace the placeholders, and put the
+--- cursor at `{{cursor}}`. Use it as a BufNewFile autocommand callback.
+---
+---@param ev table autocommand event, see `:help nvim_create_autocmd()`.
 function M.load(ev)
 	local report = function(skel, subs)
 		local msgs = {
@@ -129,6 +144,11 @@ function M.load(ev)
 	end
 end
 
+--- Find the skeleton for a file by its filetype.
+---
+---@param file string file path.
+---@return {filetype: string?, path: string, stat: table} skeleton filetype,
+---  path, and file stat.
 function M.find_skeleton(file)
 	local ft = vim.filetype.match({ filename = file })
 	local find = M.find[ft] or M.find.default
@@ -145,6 +165,11 @@ function M.find_skeleton(file)
 	}
 end
 
+--- Generate the placeholder values for a file: the default substitutes, and
+--- the filetype ones on top.
+---
+---@param opts {file: string, filetype: string?} file and its filetype.
+---@return table<string, string> subs values by placeholder name.
 function M.gen_substitutes(opts)
 	local gen_substitutes = function(gens, o)
 		local subs = {}

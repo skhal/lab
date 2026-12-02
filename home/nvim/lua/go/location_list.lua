@@ -3,39 +3,43 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
--- LocationTree is a hierarchy of location items with structure fields and
--- methods stored in a structure block. It helps group methods by structure
--- type in method declaration order, see [LocationTree.add].
+--- Hierarchy of location items with structure fields and methods stored in
+--- a structure block. It groups methods by structure type in method
+--- declaration order, see [LocationTree.add].
+---
+--- A method may come before its receiver type, which is valid Go:
+---
+--- ```go
+--- func (Foo) MethodA() {} // pending={Foo=true}
+--- ...
+--- type Foo struct {}      // pending={}
+--- ```
+---
+--- The receiver type may also be declared in another file of the package, so
+--- it stays pending.
+---
+---@class LocationTree
+---@field items table[] top-level location items without fields and methods.
+---@field structs table<string, {fields: table[], methods: table[]}> fields
+---  and methods by struct type name.
+---@field interfaces table<string, {methods: table[]}> methods by interface
+---  type name.
+---@field last_name string? last structure or interface type name.
+---@field pending table<string, boolean> set of structure type names with a
+---  method but no structure definition yet.
+---@field private _adders table item handlers by item kind.
 local LocationTree = {}
 LocationTree.__index = LocationTree
 
+--- Create an empty LocationTree.
+---
+---@return LocationTree tree empty tree.
 function LocationTree.new()
 	local o = {
-		-- items is a list of top-level location items excluding fields and
-		-- methods.
 		items = {},
-
-		-- structs is a map of struct type name to the fields and methods.
-		-- LocationTree uses it to group methods by receiver.
 		structs = {},
-
-		-- interfaces is a map of interface type name to the methods.
-		-- LocationTree uses it to group interface methods by interface.
 		interfaces = {},
-
-		-- last_name is the last structure or interface type name.
 		last_name = nil,
-
-		-- pending is a set of structure type names that had a method
-		-- declaration but no structure definition yet. The following code is
-		-- a valid Go code with a method declared before the receiver type:
-		--
-		--	func (Foo) MethodA() {} // pending={Foo=true}
-		--	...
-		--	type Foo struct {}      // pending={}
-		--
-		-- The receiver type may also be declared in another file of the
-		-- package, so it stays pending.
 		pending = {},
 
 		_adders = {
@@ -54,9 +58,10 @@ function LocationTree.new()
 	return setmetatable(o, LocationTree)
 end
 
--- add introduces an item into the LocationTree. It stores field and method
--- items under structures, in the order of declaration. Everything else goes
--- into the items list.
+--- Add an item to the tree. Store field and method items under their
+--- structure, in declaration order, and everything else in the items list.
+---
+---@param item table location item with `kind` and `ident`.
 function LocationTree:add(item)
 	local add = self._adders.kind[item.kind] or self._adders.default
 	add(self, item)
@@ -133,9 +138,19 @@ function LocationTree:_add_interface_method(item)
 	table.insert(interface.methods, item)
 end
 
+--- Flattener of a LocationTree into a list of location items.
+---
+---@class LocationItemsCollector
+---@field loctree LocationTree tree to flatten.
+---@field items table[] collected location items.
+---@field private _collectors table item handlers by item kind.
 local LocationItemsCollector = {}
 LocationItemsCollector.__index = LocationItemsCollector
 
+--- Create a collector for a tree.
+---
+---@param lt LocationTree tree to flatten.
+---@return LocationItemsCollector collector new collector.
 function LocationItemsCollector.new(lt)
 	local o = {
 		loctree = lt,
@@ -155,6 +170,10 @@ function LocationItemsCollector.new(lt)
 	return setmetatable(o, LocationItemsCollector)
 end
 
+--- Collect the tree items: every structure followed by its fields and
+--- methods, then the methods of pending structures.
+---
+---@return table[] items flat list of location items.
 function LocationItemsCollector:collect()
 	self.items = {}
 	for _, item in ipairs(self.loctree.items) do
@@ -201,8 +220,10 @@ function LocationItemsCollector:_collect_pending()
 	end
 end
 
--- flatten returns the items list with every structure expanded with fields
--- and then methods. Any pending structures go to the end of the list.
+--- Flatten the tree into a list of items: every structure followed by its
+--- fields and methods. Methods of pending structures go to the end.
+---
+---@return table[] items flat list of location items.
 function LocationTree:flatten()
 	return LocationItemsCollector.new(self):collect()
 end
@@ -234,6 +255,11 @@ local M = {
 	},
 }
 
+--- Show LSP document symbols in the location list, grouped by type. Use it
+--- as the `on_list` handler of `vim.lsp.buf.document_symbol()`.
+---
+---@param opts table list of symbols from the LSP, see
+---  `:help vim.lsp.LocationOpts.OnList`.
 function M.on_list(opts)
 	opts.title = "Document symbols"
 	opts.items = M.group(opts.items)
@@ -242,6 +268,11 @@ function M.on_list(opts)
 	vim.cmd.lopen()
 end
 
+--- Group location items: structure fields and methods under their type, in
+--- declaration order, and shorten the item text, see [M.rename].
+---
+---@param items table[] location items from the LSP.
+---@return table[] items grouped location items.
 function M.group(items)
 	local lt = LocationTree.new()
 	for _, item in ipairs(items) do
@@ -255,8 +286,12 @@ function M.group(items)
 		:totable()
 end
 
--- rename replaces the "[Kind]" prefix in the location list items text with
--- abbreviated kind letter from [M.renames.kind].
+--- Replace the "[Kind]" prefix in the text of a location item with the kind
+--- letter from [M.renames.kind]. Use a lowercase letter for unexported names
+--- and indent fields and methods.
+---
+---@param opt table location item with `kind` and `ident`.
+---@return table opt the same item with the new text.
 function M.rename(opt)
 	local kind = M.renames.kind[opt.kind] or opt.kind
 	local name = opt.ident
@@ -273,7 +308,11 @@ function M.rename(opt)
 	return opt
 end
 
--- quickfixtextfunc shows only item text in the location list window.
+--- Show only the item text in the location list window, see
+--- `:help quickfix-window-function`.
+---
+---@param opts table location list and the range of items to format.
+---@return string[] lines text of the items.
 function M.quickfixtextfunc(opts)
 	local loclist =
 		vim.fn.getloclist(opts.winid, { id = opts.id, items = 0, qfbufnr = 1 })
@@ -291,6 +330,9 @@ function M.quickfixtextfunc(opts)
 	return formatted
 end
 
+--- Highlight exported and unexported names in the location list buffer.
+---
+---@param bufnr integer location list buffer.
 function M.highlight(bufnr)
 	vim.api.nvim_buf_call(bufnr, function()
 		vim.cmd([[

@@ -5,9 +5,8 @@
 
 local M = {}
 
---- Select searches for files matching the pattern at the file's location,
---- optionally filtered by the filter, and invokes the callback on the
---- selected item.
+--- Search for files matching the pattern next to the file, optionally
+--- filtered by the filter, and call the callback on the selected file.
 ---
 --- It does nothing if no files are found and skips the selection dialog if
 --- there is only one file available.
