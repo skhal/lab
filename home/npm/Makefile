@@ -26,6 +26,8 @@ ${NPM_PATH}: .NOTMAIN
 .for package in ${PACKAGES}
 target=${package:${M_target}}
 ${target}: ${PACKAGE_LIST} ${NPM_PATH}
-	@echo ".. install ${.TARGET:T}"; \
-		npm install --no-fund --silent --prefix ${NPM_PATH} ${package:${M_no_target}};
+	@if ! test -e ${.TARGET}; then \
+		echo ".. install ${.TARGET:T}"; \
+		npm install --no-fund --silent --prefix ${NPM_PATH} ${package:${M_no_target}}; \
+	 fi
 .endfor
