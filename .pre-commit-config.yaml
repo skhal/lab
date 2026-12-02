@@ -231,9 +231,11 @@ repos:
     entry: ./check/make-lint
     language: system
     types_or: [makefile]
+    # GNUmakefile stops GNU make on purpose and bmake does not read it.
     exclude: |
       (?x)^(
-        book/ostep/.*/Makefile
+         book/ostep/.*/Makefile
+        |(.*/)?GNUmakefile
       )$
 
   # Markdown
