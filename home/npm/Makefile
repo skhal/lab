@@ -8,23 +8,24 @@
 NPM_PATH=${HOME}/npm
 BIN_PATH=${NPM_PATH}/node_modules/.bin
 
-NPM_BIN=${NPM_PATH}/bin
-
 PACKAGE_LIST = packages.txt
 PACKAGES = ${grep -v '^\#' ${PACKAGE_LIST}:L:sh:M?*}
 
 M_target = C|@.*$$||:S,^,${BIN_PATH}/,
 M_no_target = C|^.*@|@|
-INSTALL_TARGETS = ${PACKAGES:${M_target}}
 
-install: ${INSTALL_TARGETS} .PHONY
-
+# Collect the packages whose binary is missing and install them with one npm
+# run. Parallel npm runs with the same prefix race on node_modules.
+MISSING =
 .for package in ${PACKAGES}
-target=${package:${M_target}}
-${target}: ${PACKAGE_LIST}
-	@if ! test -e ${.TARGET}; then \
-		echo ".. install ${.TARGET:T}"; \
-		mkdir -p ${NPM_PATH}; \
-		npm install --no-fund --silent --prefix ${NPM_PATH} ${package:${M_no_target}}; \
-	 fi
+.if !exists(${package:${M_target}})
+MISSING += ${package:${M_no_target}}
+.endif
 .endfor
+
+install: .PHONY
+.if !empty(MISSING)
+	@echo ".. install ${MISSING:M*}"; \
+		mkdir -p ${NPM_PATH}; \
+		npm install --no-fund --silent --prefix ${NPM_PATH} ${MISSING}
+.endif
