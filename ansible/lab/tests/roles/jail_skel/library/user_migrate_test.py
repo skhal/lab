@@ -5,19 +5,20 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import os
+import pathlib
 import sys
 import types
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable, Sequence
 from unittest import mock
 
 import pytest
 
 _MODULE_PATH = (
-    Path(__file__).parents[4] / "roles/jail_skel/library/user_migrate.py"
+    pathlib.Path(__file__).parents[4]
+    / "roles/jail_skel/library/user_migrate.py"
 )
 
 
@@ -57,7 +58,7 @@ def test_user_not_found_error(user_migrate, users, want):
     assert err.users == users
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class FakeRunner:
     run_command: Callable[[Sequence[str]], tuple[int, str, str]]
     check_mode: bool

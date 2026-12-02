@@ -7,20 +7,16 @@
 
 from __future__ import annotations
 
+import dataclasses
 import traceback
-from dataclasses import dataclass
 from typing import Any, cast
 
-from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.lab.zfs import ZFS, DatasetNotExistError
-from ansible_collections.lab.general.plugins.module_utils.error import (
-    LabError,
-    error_chain,
-)
-from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+from ansible.module_utils import basic
+from ansible.module_utils.lab import zfs
+from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
-class SnapshotNotFoundError(LabError):
+class SnapshotNotFoundError(error.LabError):
     """The snapshot is not found."""
 
     def __init__(self, name: str) -> None:
@@ -33,7 +29,7 @@ class SnapshotNotFoundError(LabError):
         self.snapshot = name
 
 
-class OriginMismatchError(LabError):
+class OriginMismatchError(error.LabError):
     """Dataset origin does not match the expectation."""
 
     def __init__(self, dset: str, origin: str, want_origin: str) -> None:
@@ -53,7 +49,7 @@ class OriginMismatchError(LabError):
         self.want_origin = want_origin
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class Dataset:
     """Describes a ZFS dataset with selected properties."""
 
@@ -70,14 +66,14 @@ class Dataset:
 class Cloner:
     """Clones a snapshot."""
 
-    def __init__(self, runner: Runner) -> None:
+    def __init__(self, cmd_runner: runner.Runner) -> None:
         """Initializes the cloner.
 
         Args:
-            runner: runs the commands and reports whether Ansible runs in the
-                check mode.
+            cmd_runner: runs the commands and reports whether Ansible runs in
+                the check mode.
         """
-        self._runner = runner
+        self._runner = cmd_runner
         self._changed = False
         self._diff: list[dict[str, Any]] = []
 
@@ -92,7 +88,7 @@ class Cloner:
         return self._diff
 
     def clone(
-        self, origin: str, name: str, props: dict[ZFS.Property, str]
+        self, origin: str, name: str, props: dict[zfs.ZFS.Property, str]
     ) -> Dataset:
         """Clones a snapshot into a dataset with optional properties.
 
@@ -144,44 +140,45 @@ class Cloner:
     def _maybe_get_dset_origin(self, name: str) -> Dataset | None:
         try:
             dset = self._get_dset_origin(name)
-        except DatasetNotExistError:
+        except zfs.DatasetNotExistError:
             return None
         return dset
 
     def _get_dset_origin(self, name: str) -> Dataset:
-        zfs = ZFS(self._runner)
-        origin, mountpoint = zfs.get(
-            name, zfs.Property.ORIGIN, zfs.Property.MOUNTPOINT
+        zfs_cli = zfs.ZFS(self._runner)
+        origin, mountpoint = zfs_cli.get(
+            name, zfs_cli.Property.ORIGIN, zfs_cli.Property.MOUNTPOINT
         )
         return Dataset(name=name, origin=origin, mountpoint=mountpoint)
 
     def _get_latest_snapshot(self, dset: str) -> str:
-        zfs = ZFS(self._runner)
+        zfs_cli = zfs.ZFS(self._runner)
 
-        snapshots = zfs.list(dset, ZFS.FSType.SNAPSHOT)
+        snapshots = zfs_cli.list(dset, zfs.ZFS.FSType.SNAPSHOT)
         if not snapshots:
             raise SnapshotNotFoundError("latest")
 
         return snapshots[-1]
 
     def _clone(
-        self, origin: str, dset: str, props: dict[ZFS.Property, str]
+        self, origin: str, dset: str, props: dict[zfs.ZFS.Property, str]
     ) -> None:
-        zfs = ZFS(self._runner)
-        zfs.clone(origin, dset, props)
+        zfs_cli = zfs.ZFS(self._runner)
+        zfs_cli.clone(origin, dset, props)
 
-        self._changed |= zfs.changed
-        self._diff.extend(zfs.diff)
+        self._changed |= zfs_cli.changed
+        self._diff.extend(zfs_cli.diff)
 
 
 def run(
-    runner: Runner,
+    cmd_runner: runner.Runner,
     params: dict[str, Any],
 ) -> dict:
     """Runs the module.
 
     Args:
-        runner: runs the commands and reports whether the check mode is active.
+        cmd_runner: runs the commands and reports whether the check mode is
+            active.
         params: module params.
 
     Returns:
@@ -190,9 +187,9 @@ def run(
     """
     dset = params["name"]
     origin = params["origin"]
-    props = ZFS.parse_create_properties(params["props"])
+    props = zfs.ZFS.parse_create_properties(params["props"])
 
-    cloner = Cloner(runner)
+    cloner = Cloner(cmd_runner)
     dset = cloner.clone(origin, dset, props)
 
     return dict(
@@ -209,7 +206,7 @@ def main() -> None:
     spec_on_off_noauto = dict(type=str, choices=["on", "off", "noauto"])
     spec_on_off = dict(type=str, choices=["on", "off"])
 
-    module = AnsibleModule(
+    module = basic.AnsibleModule(
         argument_spec=dict(
             name=dict(type="str", required=True),
             origin=dict(type="str", required=True),
@@ -226,10 +223,10 @@ def main() -> None:
     )
 
     try:
-        res = run(cast(Runner, module), module.params)
+        res = run(cast(runner.Runner, module), module.params)
         module.exit_json(**res)
-    except LabError as err:
-        module.fail_json(msg=error_chain(err))
+    except error.LabError as err:
+        module.fail_json(msg=error.error_chain(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 

@@ -11,16 +11,12 @@ import os
 import traceback
 from typing import Any, cast
 
-from ansible.module_utils.basic import AnsibleModule
-from ansible.module_utils.lab.zfs import ZFS, DatasetNotExistError
-from ansible_collections.lab.general.plugins.module_utils.error import (
-    LabError,
-    error_chain,
-)
-from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+from ansible.module_utils import basic
+from ansible.module_utils.lab import zfs
+from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
-def get_mountpoint_in_check_mode(zfs: ZFS, dset: str) -> str:
+def get_mountpoint_in_check_mode(zfs_cli: zfs.ZFS, dset: str) -> str:
     """Builds a mountpoint based on the first available parent dataset.
 
     It does not fail if the dataset does not exist. Instead, it finds the
@@ -49,8 +45,8 @@ def get_mountpoint_in_check_mode(zfs: ZFS, dset: str) -> str:
     paths = []
     while True:
         try:
-            res = zfs.get(dset, ZFS.Property.MOUNTPOINT)
-        except DatasetNotExistError:
+            res = zfs_cli.get(dset, zfs.ZFS.Property.MOUNTPOINT)
+        except zfs.DatasetNotExistError:
             parent, base = os.path.split(dset)
             if parent == "":
                 raise
@@ -64,29 +60,32 @@ def get_mountpoint_in_check_mode(zfs: ZFS, dset: str) -> str:
         return os.path.join(mountpoint, *paths)
 
 
-def run(runner: Runner, params: dict[str, Any]) -> dict:
+def run(cmd_runner: runner.Runner, params: dict[str, Any]) -> dict:
     """Runs the module."""
-    props = ZFS.parse_create_properties(params["props"])
-    parent_props = ZFS.parse_create_properties(params["parent_props"])
+    props = zfs.ZFS.parse_create_properties(params["props"])
+    parent_props = zfs.ZFS.parse_create_properties(params["parent_props"])
 
     name = params["name"]
 
-    zfs = ZFS(runner)
+    zfs_cli = zfs.ZFS(cmd_runner)
 
     try:
-        res = zfs.get(name, ZFS.Property.MOUNTPOINT)
-    except DatasetNotExistError:
-        zfs.create(name, props, parent_props)
+        res = zfs_cli.get(name, zfs.ZFS.Property.MOUNTPOINT)
+    except zfs.DatasetNotExistError:
+        zfs_cli.create(name, props, parent_props)
 
-        if runner.check_mode:
-            res = [get_mountpoint_in_check_mode(zfs, name)]
+        if cmd_runner.check_mode:
+            res = [get_mountpoint_in_check_mode(zfs_cli, name)]
         else:
-            res = zfs.get(name, ZFS.Property.MOUNTPOINT)
+            res = zfs_cli.get(name, zfs.ZFS.Property.MOUNTPOINT)
 
     mountpoint, *_ = res
 
     return dict(
-        name=name, mountpoint=mountpoint, changed=zfs.changed, diff=zfs.diff
+        name=name,
+        mountpoint=mountpoint,
+        changed=zfs_cli.changed,
+        diff=zfs_cli.diff,
     )
 
 
@@ -95,7 +94,7 @@ def main() -> None:
     spec_on_off_noauto = dict(type=str, choices=["on", "off", "noauto"])
     spec_on_off = dict(type=str, choices=["on", "off"])
 
-    module = AnsibleModule(
+    module = basic.AnsibleModule(
         argument_spec=dict(
             name=dict(type="str", required=True),
             props=dict(
@@ -119,10 +118,10 @@ def main() -> None:
     )
 
     try:
-        res = run(cast(Runner, module), module.params)
+        res = run(cast(runner.Runner, module), module.params)
         module.exit_json(**res)
-    except LabError as err:
-        module.fail_json(msg=error_chain(err))
+    except error.LabError as err:
+        module.fail_json(msg=error.error_chain(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 

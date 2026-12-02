@@ -5,19 +5,21 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import os
+import pathlib
 import sys
 import types
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Sequence
 from unittest import mock
 
 import pytest
+from ansible_collections.lab.general.plugins.module_utils import error
 
 _MODULE_PATH = (
-    Path(__file__).parents[4] / "roles/jail_skel/library/pkg_bootstrap.py"
+    pathlib.Path(__file__).parents[4]
+    / "roles/jail_skel/library/pkg_bootstrap.py"
 )
 
 
@@ -47,7 +49,7 @@ _KEYS = "/usr/share/keys"
 _ROOT = "/jail"
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class FakeRunner:
     """Fakes pkg(8) commands.
 
@@ -58,7 +60,7 @@ class FakeRunner:
     check_mode: bool
     query: tuple[int, str, str] = (os.EX_OK, "", "")
     install: tuple[int, str, str] = (os.EX_OK, "", "")
-    commands: list[Sequence[str]] = field(default_factory=list)
+    commands: list[Sequence[str]] = dataclasses.field(default_factory=list)
 
     def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
         self.commands.append(cmd)
@@ -86,8 +88,8 @@ def keys(pkg_bootstrap, fs):
     return _KEYS
 
 
-def dest(path: str) -> Path:
-    return Path(_ROOT + _KEYS) / path
+def dest(path: str) -> pathlib.Path:
+    return pathlib.Path(_ROOT + _KEYS) / path
 
 
 def test_fresh_install(pkg_bootstrap, keys):
@@ -137,7 +139,7 @@ def test_check_mode(pkg_bootstrap, keys):
 
     assert pkg.changed
     assert len(pkg.diff) == 2
-    assert not Path(_ROOT + _KEYS).exists()
+    assert not pathlib.Path(_ROOT + _KEYS).exists()
 
 
 def test_error_propagates(pkg_bootstrap, keys):
@@ -151,7 +153,7 @@ def test_error_propagates(pkg_bootstrap, keys):
     ):
         pkg.bootstrap(_ROOT)
 
-    assert "boom" in pkg_bootstrap.error_chain(exc.value)
+    assert "boom" in error.error_chain(exc.value)
     assert not pkg.changed
 
 

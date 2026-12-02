@@ -7,9 +7,9 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import pathlib
 import sys
 import types
-from pathlib import Path
 from typing import Sequence
 from unittest import mock
 
@@ -17,9 +17,11 @@ import pytest
 
 # Import before the fixture patches sys.modules so that the module under test
 # and the tests share the same exception classes.
-from ansible.module_utils.lab.zfs import CommandError, DatasetNotExistError
+from ansible.module_utils.lab import zfs
 
-_MODULE_PATH = Path(__file__).parents[4] / "roles/jail/library/zfs_clone.py"
+_MODULE_PATH = (
+    pathlib.Path(__file__).parents[4] / "roles/jail/library/zfs_clone.py"
+)
 
 
 @pytest.fixture
@@ -214,7 +216,7 @@ def test_run_origin_does_not_exist(zfs_clone, origin, want_dataset):
     fake = FakeZFS()
     params = dict(name="zroot/dst", origin=origin, props={})
 
-    with pytest.raises(DatasetNotExistError) as exc:
+    with pytest.raises(zfs.DatasetNotExistError) as exc:
         zfs_clone.run(fake, params)
 
     assert exc.value.dataset == want_dataset
@@ -228,7 +230,7 @@ def test_run_get_error_propagates(zfs_clone):
     )
     params = dict(name="zroot/dst", origin="zroot/src@a", props={})
 
-    with pytest.raises(CommandError):
+    with pytest.raises(zfs.CommandError):
         zfs_clone.run(fake, params)
 
     assert fake.cloned == []

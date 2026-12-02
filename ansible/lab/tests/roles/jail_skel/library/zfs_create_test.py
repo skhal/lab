@@ -5,12 +5,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 import importlib.util
 import os
+import pathlib
 import sys
 import types
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Sequence
 from unittest import mock
 
@@ -18,10 +18,10 @@ import pytest
 
 # Import before the fixture patches sys.modules so that the module under test
 # and the tests share the same exception classes.
-from ansible.module_utils.lab.zfs import CommandError, DatasetNotExistError
+from ansible.module_utils.lab import zfs
 
 _MODULE_PATH = (
-    Path(__file__).parents[4] / "roles/jail_skel/library/zfs_create.py"
+    pathlib.Path(__file__).parents[4] / "roles/jail_skel/library/zfs_create.py"
 )
 
 
@@ -48,7 +48,7 @@ def zfs_create():
         yield mod
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class FakeRunner:
     """Fakes `zfs get` and `zfs create` over a set of existing datasets.
 
@@ -59,8 +59,8 @@ class FakeRunner:
 
     check_mode: bool
     mountpoints: dict[str, str]
-    get_errors: dict[str, str] = field(default_factory=dict)
-    created: list[str] = field(default_factory=list)
+    get_errors: dict[str, str] = dataclasses.field(default_factory=dict)
+    created: list[str] = dataclasses.field(default_factory=list)
 
     def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
         if "get" in cmd:
@@ -97,19 +97,19 @@ def test_get_mountpoint_in_check_mode(
     zfs_create, mountpoints, dset, want_mountpoint
 ):
     module = FakeRunner(mountpoints=mountpoints, check_mode=True)
-    zfs = zfs_create.ZFS(module)
+    zfs_cli = zfs.ZFS(module)
 
-    got = zfs_create.get_mountpoint_in_check_mode(zfs, dset)
+    got = zfs_create.get_mountpoint_in_check_mode(zfs_cli, dset)
 
     assert got == want_mountpoint
 
 
 def test_get_mountpoint_in_check_mode_no_parent(zfs_create):
     module = FakeRunner(mountpoints={}, check_mode=True)
-    zfs = zfs_create.ZFS(module)
+    zfs_cli = zfs.ZFS(module)
 
-    with pytest.raises(DatasetNotExistError) as exc:
-        zfs_create.get_mountpoint_in_check_mode(zfs, "zroot/foo")
+    with pytest.raises(zfs.DatasetNotExistError) as exc:
+        zfs_create.get_mountpoint_in_check_mode(zfs_cli, "zroot/foo")
 
     assert exc.value.dataset == "zroot"
 
@@ -150,7 +150,7 @@ def test_run_get_error_propagates(zfs_create):
     )
     params = dict(name="zroot/foo", props={}, parent_props={})
 
-    with pytest.raises(CommandError):
+    with pytest.raises(zfs.CommandError):
         zfs_create.run(module, params)
 
     assert module.created == []

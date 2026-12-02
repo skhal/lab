@@ -5,20 +5,20 @@
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager, nullcontext
-from dataclasses import KW_ONLY, dataclass, field
+import contextlib
+import dataclasses
 from typing import Any, Sequence, cast
 
 import pytest
-from ansible.module_utils.lab.zfs import ZFS, CommandError, DatasetNotExistError
-from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+from ansible.module_utils.lab import zfs
+from ansible_collections.lab.general.plugins.module_utils import runner
 
 
-@dataclass(kw_only=True)
+@dataclasses.dataclass(kw_only=True)
 class FakeAnsibleModule:
     run_command_return: tuple[int, str, str]
     check_mode: bool
-    cmd: list[Sequence[str]] | None = field(
+    cmd: list[Sequence[str]] | None = dataclasses.field(
         default=None, init=False, repr=False
     )
 
@@ -30,13 +30,15 @@ class FakeAnsibleModule:
         return self.run_command_return
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ModuleParams:
     __test__ = False
 
-    _: KW_ONLY
-    run_command_return: tuple[int, str, str] = field(default=(0, "", ""))
-    check_mode: bool = field(default=False)
+    _: dataclasses.KW_ONLY
+    run_command_return: tuple[int, str, str] = dataclasses.field(
+        default=(0, "", "")
+    )
+    check_mode: bool = dataclasses.field(default=False)
 
 
 @pytest.fixture
@@ -49,39 +51,41 @@ def module(request) -> FakeAnsibleModule:
 
 
 class TestZFSGet:
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Args:
         __test__ = False
 
-        _: KW_ONLY
+        _: dataclasses.KW_ONLY
         name: str
-        props: list[ZFS.Property]
+        props: list[zfs.ZFS.Property]
 
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Want:
         __test__ = False
 
-        _: KW_ONLY
-        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
-        cmd: list[str] = field(default_factory=list)
-        props: list[str] = field(default_factory=list)
+        _: dataclasses.KW_ONLY
+        expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+            default_factory=contextlib.nullcontext
+        )
+        cmd: list[str] = dataclasses.field(default_factory=list)
+        props: list[str] = dataclasses.field(default_factory=list)
 
     _PARAMS = (
         pytest.param(
             ModuleParams(run_command_return=(0, "zroot/test-dset-name", "")),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME],
+                props=[zfs.ZFS.Property.NAME],
             ),
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ZFS.Property.NAME,
+                    zfs.ZFS.Property.NAME,
                     "zroot/test-dset",
                 ],
                 props=[
@@ -97,17 +101,17 @@ class TestZFSGet:
             ),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME],
+                props=[zfs.ZFS.Property.NAME],
             ),
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ZFS.Property.NAME,
+                    zfs.ZFS.Property.NAME,
                     "zroot/test-dset",
                 ],
                 props=[
@@ -126,18 +130,18 @@ class TestZFSGet:
             ),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME],
+                props=[zfs.ZFS.Property.NAME],
             ),
             Want(
-                expect=pytest.raises(DatasetNotExistError),
+                expect=pytest.raises(zfs.DatasetNotExistError),
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ZFS.Property.NAME,
+                    zfs.ZFS.Property.NAME,
                     "zroot/test-dset",
                 ],
             ),
@@ -153,18 +157,18 @@ class TestZFSGet:
             ),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME],
+                props=[zfs.ZFS.Property.NAME],
             ),
             Want(
-                expect=pytest.raises(CommandError),
+                expect=pytest.raises(zfs.CommandError),
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ZFS.Property.NAME,
+                    zfs.ZFS.Property.NAME,
                     "zroot/test-dset",
                 ],
             ),
@@ -181,18 +185,18 @@ class TestZFSGet:
             ),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME],
+                props=[zfs.ZFS.Property.NAME],
             ),
             Want(
-                expect=pytest.raises(DatasetNotExistError),
+                expect=pytest.raises(zfs.DatasetNotExistError),
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ZFS.Property.NAME,
+                    zfs.ZFS.Property.NAME,
                     "zroot/test-dset",
                 ],
             ),
@@ -208,17 +212,19 @@ class TestZFSGet:
             ),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME, ZFS.Property.MOUNTPOINT],
+                props=[zfs.ZFS.Property.NAME, zfs.ZFS.Property.MOUNTPOINT],
             ),
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ",".join((ZFS.Property.NAME, ZFS.Property.MOUNTPOINT)),
+                    ",".join(
+                        (zfs.ZFS.Property.NAME, zfs.ZFS.Property.MOUNTPOINT)
+                    ),
                     "zroot/test-dset",
                 ],
                 props=[
@@ -239,17 +245,19 @@ class TestZFSGet:
             ),
             Args(
                 name="zroot/test-dset",
-                props=[ZFS.Property.NAME, ZFS.Property.MOUNTPOINT],
+                props=[zfs.ZFS.Property.NAME, zfs.ZFS.Property.MOUNTPOINT],
             ),
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.GET,
-                    ZFS.GetFlag.NO_HEADER,
-                    ZFS.GetFlag.PARSABLE_VALUE,
-                    ZFS.GetFlag.COLUMN,
+                    zfs.ZFS.Command.GET,
+                    zfs.ZFS.GetFlag.NO_HEADER,
+                    zfs.ZFS.GetFlag.PARSABLE_VALUE,
+                    zfs.ZFS.GetFlag.COLUMN,
                     "value",
-                    ",".join((ZFS.Property.NAME, ZFS.Property.MOUNTPOINT)),
+                    ",".join(
+                        (zfs.ZFS.Property.NAME, zfs.ZFS.Property.MOUNTPOINT)
+                    ),
                     "zroot/test-dset",
                 ],
                 props=[
@@ -268,33 +276,37 @@ class TestZFSGet:
     )
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(cast(Runner, module))
+        zfs_cli = zfs.ZFS(cast(runner.Runner, module))
 
         props = []
         with want.expect:
-            props = zfs.get(args.name, *args.props)
+            props = zfs_cli.get(args.name, *args.props)
 
         assert module.cmd == [want.cmd]
         assert props == want.props
 
 
 class TestZFSClone:
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Args:
         __test__ = False
 
-        _: KW_ONLY
+        _: dataclasses.KW_ONLY
         snapshot: str
         dset: str
-        props: dict[ZFS.Property, str] = field(default_factory=dict)
+        props: dict[zfs.ZFS.Property, str] = dataclasses.field(
+            default_factory=dict
+        )
 
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Want:
         __test__ = False
 
-        _: KW_ONLY
-        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
-        cmd: list[str] | None = field(default=None)
+        _: dataclasses.KW_ONLY
+        expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+            default_factory=contextlib.nullcontext
+        )
+        cmd: list[str] | None = dataclasses.field(default=None)
 
     _PARAMS = (
         pytest.param(
@@ -306,7 +318,7 @@ class TestZFSClone:
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.CLONE,
+                    zfs.ZFS.Command.CLONE,
                     "test-origin@snapshot",
                     "test-target",
                 ],
@@ -322,10 +334,10 @@ class TestZFSClone:
                 dset="test-target",
             ),
             Want(
-                expect=pytest.raises(CommandError),
+                expect=pytest.raises(zfs.CommandError),
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.CLONE,
+                    zfs.ZFS.Command.CLONE,
                     "test-origin@snapshot",
                     "test-target",
                 ],
@@ -337,13 +349,13 @@ class TestZFSClone:
             Args(
                 snapshot="test-origin@snapshot",
                 dset="test-target",
-                props={ZFS.Property.CAN_MOUNT: "on"},
+                props={zfs.ZFS.Property.CAN_MOUNT: "on"},
             ),
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.CLONE,
-                    ZFS.CloneFlag.OPTION,
+                    zfs.ZFS.Command.CLONE,
+                    zfs.ZFS.CloneFlag.OPTION,
                     "canmount=on",
                     "test-origin@snapshot",
                     "test-target",
@@ -357,17 +369,17 @@ class TestZFSClone:
                 snapshot="test-origin@snapshot",
                 dset="test-target",
                 props={
-                    ZFS.Property.CAN_MOUNT: "on",
-                    ZFS.Property.READ_ONLY: "off",
+                    zfs.ZFS.Property.CAN_MOUNT: "on",
+                    zfs.ZFS.Property.READ_ONLY: "off",
                 },
             ),
             Want(
                 cmd=[
                     "/sbin/zfs",
-                    ZFS.Command.CLONE,
-                    ZFS.CloneFlag.OPTION,
+                    zfs.ZFS.Command.CLONE,
+                    zfs.ZFS.CloneFlag.OPTION,
                     "canmount=on",
-                    ZFS.CloneFlag.OPTION,
+                    zfs.ZFS.CloneFlag.OPTION,
                     "readonly=off",
                     "test-origin@snapshot",
                     "test-target",
@@ -389,31 +401,37 @@ class TestZFSClone:
     @pytest.mark.parametrize("module,args,want", _PARAMS, indirect=["module"])
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(cast(Runner, module))
+        zfs_cli = zfs.ZFS(cast(runner.Runner, module))
 
         with want.expect:
-            zfs.clone(args.snapshot, args.dset, args.props)
+            zfs_cli.clone(args.snapshot, args.dset, args.props)
 
         assert module.cmd == (None if want.cmd is None else [want.cmd])
 
 
 class TestZFSCreate:
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Args:
         __test__ = False
 
-        _: KW_ONLY
+        _: dataclasses.KW_ONLY
         dset: str
-        props: dict[ZFS.Property, str] = field(default_factory=dict)
-        parent_props: dict[ZFS.Property, str] = field(default_factory=dict)
+        props: dict[zfs.ZFS.Property, str] = dataclasses.field(
+            default_factory=dict
+        )
+        parent_props: dict[zfs.ZFS.Property, str] = dataclasses.field(
+            default_factory=dict
+        )
 
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Want:
         __test__ = False
 
-        _: KW_ONLY
-        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
-        cmd: list[list[str]] = field(default_factory=list)
+        _: dataclasses.KW_ONLY
+        expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+            default_factory=contextlib.nullcontext
+        )
+        cmd: list[list[str]] = dataclasses.field(default_factory=list)
 
     _PARAMS = (
         pytest.param(
@@ -425,7 +443,7 @@ class TestZFSCreate:
                 cmd=[
                     [
                         "/sbin/zfs",
-                        ZFS.Command.CREATE,
+                        zfs.ZFS.Command.CREATE,
                         "zroot/test-target",
                     ]
                 ],
@@ -440,11 +458,11 @@ class TestZFSCreate:
                 dset="zroot/test-target",
             ),
             Want(
-                expect=pytest.raises(CommandError),
+                expect=pytest.raises(zfs.CommandError),
                 cmd=[
                     [
                         "/sbin/zfs",
-                        ZFS.Command.CREATE,
+                        zfs.ZFS.Command.CREATE,
                         "zroot/test-target",
                     ]
                 ],
@@ -455,14 +473,14 @@ class TestZFSCreate:
             ModuleParams(),
             Args(
                 dset="zroot/test-target",
-                props={ZFS.Property.CAN_MOUNT: "off"},
+                props={zfs.ZFS.Property.CAN_MOUNT: "off"},
             ),
             Want(
                 cmd=[
                     [
                         "/sbin/zfs",
-                        ZFS.Command.CREATE,
-                        ZFS.CreateFlag.OPTION,
+                        zfs.ZFS.Command.CREATE,
+                        zfs.ZFS.CreateFlag.OPTION,
                         "canmount=off",
                         "zroot/test-target",
                     ]
@@ -475,18 +493,18 @@ class TestZFSCreate:
             Args(
                 dset="zroot/test-target",
                 props={
-                    ZFS.Property.CAN_MOUNT: "off",
-                    ZFS.Property.READ_ONLY: "on",
+                    zfs.ZFS.Property.CAN_MOUNT: "off",
+                    zfs.ZFS.Property.READ_ONLY: "on",
                 },
             ),
             Want(
                 cmd=[
                     [
                         "/sbin/zfs",
-                        ZFS.Command.CREATE,
-                        ZFS.CreateFlag.OPTION,
+                        zfs.ZFS.Command.CREATE,
+                        zfs.ZFS.CreateFlag.OPTION,
                         "canmount=off",
-                        ZFS.CreateFlag.OPTION,
+                        zfs.ZFS.CreateFlag.OPTION,
                         "readonly=on",
                         "zroot/test-target",
                     ]
@@ -499,38 +517,40 @@ class TestZFSCreate:
     @pytest.mark.parametrize("module,args,want", _PARAMS, indirect=["module"])
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(cast(Runner, module))
+        zfs_cli = zfs.ZFS(cast(runner.Runner, module))
 
         with want.expect:
-            zfs.create(args.dset, args.props, args.parent_props)
+            zfs_cli.create(args.dset, args.props, args.parent_props)
 
         assert module.cmd == want.cmd
 
 
 class TestZFSList:
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Args:
         __test__ = False
 
-        _: KW_ONLY
+        _: dataclasses.KW_ONLY
         dset: str
-        fstype: ZFS.FSType
+        fstype: zfs.ZFS.FSType
 
-    @dataclass(frozen=True)
+    @dataclasses.dataclass(frozen=True)
     class Want:
         __test__ = False
 
-        _: KW_ONLY
-        expect: AbstractContextManager[Any] = field(default_factory=nullcontext)
-        cmd: list[str] = field(default_factory=list)
-        out: list[str] = field(default_factory=list)
+        _: dataclasses.KW_ONLY
+        expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+            default_factory=contextlib.nullcontext
+        )
+        cmd: list[str] = dataclasses.field(default_factory=list)
+        out: list[str] = dataclasses.field(default_factory=list)
 
     _PARAMS = (
         pytest.param(
             ModuleParams(run_command_return=(0, "zroot/test-dset@one", "")),
             Args(
                 dset="zroot/test-dset",
-                fstype=ZFS.FSType.SNAPSHOT,
+                fstype=zfs.ZFS.FSType.SNAPSHOT,
             ),
             Want(
                 cmd=[
@@ -559,10 +579,10 @@ class TestZFSList:
             ),
             Args(
                 dset="zroot/test-dset",
-                fstype=ZFS.FSType.SNAPSHOT,
+                fstype=zfs.ZFS.FSType.SNAPSHOT,
             ),
             Want(
-                expect=pytest.raises(DatasetNotExistError),
+                expect=pytest.raises(zfs.DatasetNotExistError),
                 cmd=[
                     "/sbin/zfs",
                     "list",
@@ -586,10 +606,10 @@ class TestZFSList:
             ),
             Args(
                 dset="zroot/test-dset",
-                fstype=ZFS.FSType.SNAPSHOT,
+                fstype=zfs.ZFS.FSType.SNAPSHOT,
             ),
             Want(
-                expect=pytest.raises(CommandError),
+                expect=pytest.raises(zfs.CommandError),
                 cmd=[
                     "/sbin/zfs",
                     "list",
@@ -608,11 +628,11 @@ class TestZFSList:
     @pytest.mark.parametrize("module,args,want", _PARAMS, indirect=["module"])
     @staticmethod
     def test(module: FakeAnsibleModule, args: Args, want: Want) -> None:
-        zfs = ZFS(cast(Runner, module))
+        zfs_cli = zfs.ZFS(cast(runner.Runner, module))
 
         out = []
         with want.expect:
-            out = zfs.list(args.dset, args.fstype)
+            out = zfs_cli.list(args.dset, args.fstype)
 
         assert module.cmd == [want.cmd]
         assert out == want.out

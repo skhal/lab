@@ -19,19 +19,15 @@ import shutil
 import traceback
 from typing import Any, NoReturn, cast
 
-from ansible.module_utils.basic import AnsibleModule
-from ansible_collections.lab.general.plugins.module_utils.error import (
-    LabError,
-    error_chain,
-)
-from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+from ansible.module_utils import basic
+from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
-class BootstrapError(LabError):
+class BootstrapError(error.LabError):
     """Bootstrap failed."""
 
 
-class InstallError(LabError):
+class InstallError(error.LabError):
     """Install failed."""
 
 
@@ -41,16 +37,16 @@ class PKG:
     It copies the keys and installs packages.
 
     Args:
-        runner: a callable that knows how to run commands whether Ansible runs
-                in the check mode.
+        cmd_runner: a callable that knows how to run commands whether Ansible
+            runs in the check mode.
     """
 
     _KEYS_PATH = "/usr/share/keys"
 
     _PKG_CMD = "/usr/sbin/pkg"
 
-    def __init__(self, runner: Runner) -> None:  # noqa: D107
-        self._runner = runner
+    def __init__(self, cmd_runner: runner.Runner) -> None:  # noqa: D107
+        self._runner = cmd_runner
         self._installed_packages: list[str] = []
         self._changed = False
         self._diff: list[dict[str, Any]] = []
@@ -212,12 +208,12 @@ class PKG:
             )
 
 
-def run(module: AnsibleModule) -> dict:
+def run(module: basic.AnsibleModule) -> dict:
     """Runs the module."""
     path = module.params["path"]
     packages = module.params["packages"]
 
-    pkg = PKG(cast(Runner, module))
+    pkg = PKG(cast(runner.Runner, module))
     pkg.bootstrap(path)
     pkg.install(packages, rootdir=path)
 
@@ -231,7 +227,7 @@ def run(module: AnsibleModule) -> dict:
 
 def main() -> None:
     """Module's entry point."""
-    module = AnsibleModule(
+    module = basic.AnsibleModule(
         argument_spec=dict(
             path=dict(type="str", required=True),
             packages=dict(type="list", required=True),
@@ -242,8 +238,8 @@ def main() -> None:
     try:
         res = run(module)
         module.exit_json(**res)
-    except LabError as err:
-        module.fail_json(msg=error_chain(err))
+    except error.LabError as err:
+        module.fail_json(msg=error.error_chain(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 

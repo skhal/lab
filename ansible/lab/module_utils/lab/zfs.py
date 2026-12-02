@@ -12,15 +12,14 @@ It implements some of the ZFS commands with selected flags. For example:
 """
 
 import builtins
+import enum
 import os
-from enum import StrEnum, auto
 from typing import Any
 
-from ansible_collections.lab.general.plugins.module_utils.error import LabError
-from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
-class PropertyNotAllowedError(LabError):
+class PropertyNotAllowedError(error.LabError):
     """The ZFS property is not allowed.
 
     Args:
@@ -32,7 +31,7 @@ class PropertyNotAllowedError(LabError):
         self.property = name
 
 
-class DatasetNotExistError(LabError):
+class DatasetNotExistError(error.LabError):
     """The dataset does not exist.
 
     Args:
@@ -44,7 +43,7 @@ class DatasetNotExistError(LabError):
         self.dataset = name
 
 
-class CommandError(LabError):
+class CommandError(error.LabError):
     """Generic error of a failed zfs(8) command.
 
     Args:
@@ -61,31 +60,32 @@ class ZFS:
     """Implements selected zfs(8) commands.
 
     Args:
-        runner: runs the commands and reports whether check-mode is activated.
+        cmd_runner: runs the commands and reports whether check-mode is
+            activated.
     """
 
-    class Property(StrEnum):
+    class Property(enum.StrEnum):
         """Selected dataset properties."""
 
         # keep-sorted start
         CAN_MOUNT = "canmount"
-        MOUNTPOINT = auto()
-        NAME = auto()
-        ORIGIN = auto()
+        MOUNTPOINT = enum.auto()
+        NAME = enum.auto()
+        ORIGIN = enum.auto()
         READ_ONLY = "readonly"
         # keep-sorted end
 
-    class Command(StrEnum):
+    class Command(enum.StrEnum):
         """Selected ZFS commands."""
 
         # keep-sorted start
-        CLONE = auto()
-        CREATE = auto()
-        GET = auto()
-        LIST = auto()
+        CLONE = enum.auto()
+        CREATE = enum.auto()
+        GET = enum.auto()
+        LIST = enum.auto()
         # keep-sorted end
 
-    class GetFlag(StrEnum):
+    class GetFlag(enum.StrEnum):
         """Selected flags from zfs-get(8) command."""
 
         # keep-sorted start
@@ -94,17 +94,17 @@ class ZFS:
         PARSABLE_VALUE = "-p"
         # keep-sorted end
 
-    class CreateFlag(StrEnum):
+    class CreateFlag(enum.StrEnum):
         """Selected flags for zfs-create(8) command."""
 
         OPTION = "-o"
 
-    class CloneFlag(StrEnum):
+    class CloneFlag(enum.StrEnum):
         """Selected zfs-clone(8) flags."""
 
         OPTION = "-o"
 
-    class ListFlag(StrEnum):
+    class ListFlag(enum.StrEnum):
         """Selected zfs-list(8) flags."""
 
         # keep-sorted start
@@ -113,21 +113,21 @@ class ZFS:
         TYPE = "-t"
         # keep-sorted end
 
-    class ListProperty(StrEnum):
+    class ListProperty(enum.StrEnum):
         """Selected properties for zfs-list(8) -o flag."""
 
-        NAME = auto()
+        NAME = enum.auto()
 
-    class FSType(StrEnum):
+    class FSType(enum.StrEnum):
         """Selected fstypes for zfs-list(8) -t flag."""
 
-        SNAPSHOT = auto()
+        SNAPSHOT = enum.auto()
 
     _CMD = "/sbin/zfs"
     _ALLOWED_CREATE_PROPS = (Property.CAN_MOUNT, Property.READ_ONLY)
 
-    def __init__(self, runner: Runner) -> None:  # noqa: D107
-        self._runner = runner
+    def __init__(self, cmd_runner: runner.Runner) -> None:  # noqa: D107
+        self._runner = cmd_runner
         self._changed = False
         self._diff: builtins.list[dict[str, Any]] = []
 

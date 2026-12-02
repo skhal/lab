@@ -12,21 +12,17 @@ migrates supplemental groups as needed.
 
 from __future__ import annotations
 
+import dataclasses
+import enum
 import os
 import traceback
-from dataclasses import dataclass
-from enum import IntEnum, StrEnum
 from typing import Any, cast
 
-from ansible.module_utils.basic import AnsibleModule
-from ansible_collections.lab.general.plugins.module_utils.error import (
-    LabError,
-    error_chain,
-)
-from ansible_collections.lab.general.plugins.module_utils.runner import Runner
+from ansible.module_utils import basic
+from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
-class GroupAddError(LabError):
+class GroupAddError(error.LabError):
     """Failed to add a group."""
 
     def __init__(self, group: Group, stderr: str) -> None:
@@ -40,7 +36,7 @@ class GroupAddError(LabError):
         self.group = group
 
 
-class GroupModError(LabError):
+class GroupModError(error.LabError):
     """Failed to modify group."""
 
     def __init__(self, group: Group, stderr: str) -> None:
@@ -54,7 +50,7 @@ class GroupModError(LabError):
         self.group = group
 
 
-class GroupShowError(LabError):
+class GroupShowError(error.LabError):
     """Failed to show group."""
 
     def __init__(self, stderr: str) -> None:
@@ -66,7 +62,7 @@ class GroupShowError(LabError):
         super().__init__(f"failed to show group\n{stderr}")
 
 
-class UserNotFoundError(LabError):
+class UserNotFoundError(error.LabError):
     """Requested users are not found."""
 
     def __init__(self, *users: str) -> None:
@@ -79,7 +75,7 @@ class UserNotFoundError(LabError):
         self.users = list(users)
 
 
-class UserAddError(LabError):
+class UserAddError(error.LabError):
     """Failed to add user."""
 
     def __init__(
@@ -101,7 +97,7 @@ class UserAddError(LabError):
         self.supplemental_groups = supplemental_groups
 
 
-class UserModError(LabError):
+class UserModError(error.LabError):
     """Failed to modify user."""
 
     def __init__(self, user: User, stderr: str) -> None:
@@ -115,7 +111,7 @@ class UserModError(LabError):
         self.user = user
 
 
-class UserShowError(LabError):
+class UserShowError(error.LabError):
     """Failed to show user."""
 
     def __init__(self, stderr: str) -> None:
@@ -127,7 +123,7 @@ class UserShowError(LabError):
         super().__init__(f"failed to show user\n{stderr}")
 
 
-@dataclass(eq=True, frozen=True)
+@dataclasses.dataclass(eq=True, frozen=True)
 class User:
     """Describes a user from `getent passwd`."""
 
@@ -139,7 +135,7 @@ class User:
     shell: str
 
 
-class PasswdIndex(IntEnum):
+class PasswdIndex(enum.IntEnum):
     """Indices into the passwd(5) record.
 
     A passwd record example is:
@@ -171,7 +167,7 @@ def parse_passwd_record(record: str) -> User:
     )
 
 
-@dataclass(eq=True, frozen=True)
+@dataclasses.dataclass(eq=True, frozen=True)
 class Group:
     """Represents a group from `getent group`."""
 
@@ -185,7 +181,7 @@ class Group:
 #   wheel:*:0:root,user
 #
 # ref: https://github.com/freebsd/freebsd-src/blob/208d30a8f594e5683992a71dd01747179a1f923d/lib/libutil/gr_util.c#L448-L457
-class GroupIndex(IntEnum):
+class GroupIndex(enum.IntEnum):
     """Indices into the group(5) record."""
 
     NAME = 0
@@ -209,7 +205,7 @@ class PW:
 
     _CMD = "/usr/sbin/pw"
 
-    class Command(StrEnum):
+    class Command(enum.StrEnum):
         """Lists selected commands from pw(8)."""
 
         # keep-sorted start by_regex="(\w+)"
@@ -221,12 +217,12 @@ class PW:
         UserShow = "usershow"
         # keep-sorted end
 
-    class Flag(StrEnum):
+    class Flag(enum.StrEnum):
         """Lists selected pw(8) flags."""
 
         Rootdir = "-R"
 
-    class UserFlag(StrEnum):
+    class UserFlag(enum.StrEnum):
         """Lists selected pw(8) flags used in useradd."""
 
         # keep-sorted start by_regex=(-\w)
@@ -240,7 +236,7 @@ class PW:
         UserID = "-u"
         # keep-sorted end
 
-    class GroupFlag(StrEnum):
+    class GroupFlag(enum.StrEnum):
         """Lists selected pw9*0 flags used in groupadd."""
 
         # keep-sorted start by_regex="(-\w)"
@@ -249,15 +245,17 @@ class PW:
         Name = "-n"
         # keep-sorted end
 
-    def __init__(self, runner: Runner, *, rootdir: str | None = None) -> None:
+    def __init__(
+        self, cmd_runner: runner.Runner, *, rootdir: str | None = None
+    ) -> None:
         """Initializes the PW.
 
         Args:
-            runner: runs the commands and reports whether Ansible runs in the
-                check mode.
+            cmd_runner: runs the commands and reports whether Ansible runs in
+                the check mode.
             rootdir: the rootdir for the pw(8).
         """
-        self._runner = runner
+        self._runner = cmd_runner
         self._rootdir = rootdir
         self._changed = False
         self._diff: list[dict[str, Any]] = []
@@ -522,7 +520,7 @@ class PW:
         return list(parse_group_record(line) for line in stdout.splitlines())
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class AdminDB:
     """Collects registered users and groups."""
 
@@ -538,12 +536,12 @@ class UserMigrator:
     """Migrates users between different root dirs.
 
     Args:
-        runner: runs the commands and reports whether Ansible runs in the check
-            mode.
+        cmd_runner: runs the commands and reports whether Ansible runs in the
+            check mode.
     """
 
-    def __init__(self, runner: Runner) -> None:  # noqa: D107
-        self._runner = runner
+    def __init__(self, cmd_runner: runner.Runner) -> None:  # noqa: D107
+        self._runner = cmd_runner
         self._migrated_users = []
         self._migrated_groups = []
         self._changed = False
@@ -706,7 +704,7 @@ class UserMigrator:
         self._diff.extend(pw.diff)
 
 
-def run(module: AnsibleModule) -> dict:
+def run(module: basic.AnsibleModule) -> dict:
     """Runs the module.
 
     Returns:
@@ -715,7 +713,7 @@ def run(module: AnsibleModule) -> dict:
     users = module.params["name"]
     dest = module.params["dest"]
 
-    um = UserMigrator(cast(Runner, module))
+    um = UserMigrator(cast(runner.Runner, module))
     um.migrate(users, dest)
 
     return dict(
@@ -728,7 +726,7 @@ def run(module: AnsibleModule) -> dict:
 
 def main() -> None:
     """Module's entry point."""
-    module = AnsibleModule(
+    module = basic.AnsibleModule(
         argument_spec=dict(
             name=dict(type="list", elements="str", required=True),
             dest=dict(type="str", required=True),
@@ -739,8 +737,8 @@ def main() -> None:
     try:
         res = run(module)
         module.exit_json(**res)
-    except LabError as err:
-        module.fail_json(msg=error_chain(err))
+    except error.LabError as err:
+        module.fail_json(msg=error.error_chain(err))
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 
