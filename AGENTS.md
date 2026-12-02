@@ -209,5 +209,6 @@ committing. Commit only after they approve it.
 - Commit messages: follow [style/git.md](style/git.md).
 - Directory naming: follow [style/hier.md](style/hier.md) when creating,
   renaming or moving directories.
+- Lua: follow [style/lua.md](style/lua.md) when writing Lua code.
 - Python: follow [style/python.md](style/python.md) when writing Python code
   or creating Python projects.

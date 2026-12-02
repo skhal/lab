@@ -1,0 +1,135 @@
+<!--
+  Copyright 2026 Samvel Khalatyan. All rights reserved.
+
+  Use of this source code is governed by a BSD-style
+  license that can be found in the LICENSE file.
+-->
+
+# NAME
+
+*lua* - Lua style guide
+
+# DESCRIPTION
+
+Lua code in the repository configures and extends Neovim: `home/nvim/` and
+the plugins under `nvim/plugin/`. It follows the conventions of the Neovim
+runtime (`runtime/lua/vim/*.lua`). This document lists them and the
+repository choices on top. Tools enforce the layout, see *Tooling*.
+
+## Tooling
+
+The tools run in pre-commit. Fix what they report instead of disabling
+checks.
+
+- *Format*: `stylua` with its defaults: tabs, 120 columns, double quotes.
+- *Lint*: `luacheck` with `.luacheckrc`. The only allowed global is `vim`.
+- *LSP*: `lua-language-server` with `.luarc.json`, which adds the Neovim
+  runtime to the workspace library.
+
+## Files
+
+Start a new file from the `new.lua` skeleton in
+`nvim/plugin/lab-skeleton/share/`. It has the license header.
+
+## Modules
+
+A module is a file under a `lua/` folder that `require()` loads. It builds a
+table of public functions and returns it:
+
+```lua
+local M = {}
+
+local function trim(s) -- private
+	return (s:gsub("%s+$", ""))
+end
+
+function M.worktree_path() -- public
+	...
+end
+
+return M
+```
+
+- Start from an empty `local M = {}` and add each function with a
+  `function M.name()` statement. Do not define functions inside the table
+  constructor `local M = { name = function() ... end }`: the new local `M`
+  is not in scope inside the constructor, so a function there cannot call
+  another one through `M`.
+- Use the table constructor for data: option maps, lists, and config
+  tables, e.g. `{ buffer = true }`.
+- Scripts that Neovim runs instead of loading, such as `ftplugin/`,
+  `after/`, and `plugin/` files, do not return a table. Write their helpers
+  as `local function`.
+
+## Privacy
+
+Lua has no access control. Keep private what callers do not need:
+
+- Module helpers and state are `local` in the file and stay out of `M`.
+  Public functions reach them as upvalues.
+- Per-object fields and methods that must stay in the table start with an
+  underscore, e.g. `self._cache`, as a hint to readers.
+
+## Functions and methods
+
+- Define module functions with a dot, `function M.name()`, and call them as
+  `M.name()`.
+- Define methods on objects with a colon, `function Class:name()`, and call
+  them as `obj:name()`. The colon adds the implicit `self` parameter. Do not
+  use a colon for module functions: a callback such as a keymap gets no
+  arguments, so `self` would be `nil`.
+
+## Classes
+
+Build classes from a table and a metatable:
+
+```lua
+local Point = {}
+Point.__index = Point
+
+function Point.new(x, y)
+	return setmetatable({ x = x, y = y }, Point)
+end
+
+function Point:len()
+	return math.sqrt(self.x ^ 2 + self.y ^ 2)
+end
+```
+
+The constructor is `Class.new()`, defined with a dot, because there is no
+instance yet.
+
+## Naming
+
+- `snake_case` for variables, functions, methods, and module files, like
+  the Neovim API: `config_get`, `worktree_path`.
+- `PascalCase` for class tables: `LocationTree`.
+- `UPPER_CASE` for constants.
+- `M` for the module table.
+
+## Annotations
+
+Document public functions with LuaLS annotations, so hover and completion
+show them:
+
+```lua
+--- Get a git config value.
+---@param key string the config key.
+---@return string value the config value.
+function M.config_get(key)
+```
+
+## Errors
+
+- Raise programming errors with `error()` or `assert()`.
+- Report user-facing problems with `vim.notify()` and a log level instead
+  of failing, e.g. a related file that does not exist.
+
+## Neovim API
+
+- Prefer `vim.fs`, `vim.uv`, and `vim.system()` over shelling out with
+  `vim.fn.system()`.
+- Use the buffer name, `vim.api.nvim_buf_get_name(0)`, for an absolute
+  path instead of `vim.fn.expand("%")`, which depends on the working
+  directory.
+- Set keymaps in filetype plugins with `{ buffer = true }`.
