@@ -29,6 +29,7 @@ pkg_install:
   - protobuf-go
   - py312-pre-commit
   - py312-pyrefly # Python type checker and LSP
+  - py315-sqlite3 # coverage, pytest-cov store data in SQLite
   - python315
   - ruff # Python linter in Rust
   - rust

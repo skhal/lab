@@ -14,6 +14,7 @@
       - git
       - go126
       - py312-poetry
+      - py315-sqlite3 # coverage, pytest-cov store data in SQLite
       - python315
       - tig
       - tmux
