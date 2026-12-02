@@ -12,6 +12,10 @@
 #   crate
 #   app@crate
 #   crate --git https://github.com/bar/baz
+#   crate --version 1.2.3
+#
+# The part before @ is the binary name, not a version: pin a version with
+# --version, never with cargo's crate@version.
 #
 # keep-sorted start
 protols
