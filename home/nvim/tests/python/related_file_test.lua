@@ -12,7 +12,7 @@ local T = {}
 T.__index = T
 
 function T.new(name)
-	return setmetatable({ name = name, _tmpdir = nil, failed = false }, T)
+	return setmetatable({ name = name, failed = false, _tmpdir = nil }, T)
 end
 
 function T:tmpdir()
@@ -165,9 +165,10 @@ local function test_main(suite)
 	end
 
 	t:clean()
-	return t.failed
+
+	if t.failed then
+		os.exit(1)
+	end
 end
 
-if test_main(suite) then
-	os.exit(1)
-end
+test_main(suite)
