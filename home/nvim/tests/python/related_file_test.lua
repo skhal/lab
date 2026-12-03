@@ -19,7 +19,7 @@ local suite = {}
 
 --- Test case.
 ---
----@class TestCase
+---@class python.related_file_test.TestCase
 ---@field name string case name.
 ---@field files string[] files to create, relative to the temporary folder.
 ---@field file string file to pass to the function under test.
@@ -28,8 +28,8 @@ local suite = {}
 --- Run a test case. Create files under temporary folder, run the function under
 --- test, and verify expectations.
 ---
----@param t table test.
----@param tc TestCase test case.
+---@param t testing.T test.
+---@param tc python.related_file_test.TestCase test case.
 ---@param fn fun(path: string): string? function under test
 local function run_test_case(t, tc, fn)
 	for _, rel in ipairs(tc.files) do
@@ -52,7 +52,7 @@ local function run_test_case(t, tc, fn)
 end
 
 local function test_python_project_test_of(t)
-	---@type TestCase[]
+	---@type python.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "test exists",
@@ -231,7 +231,7 @@ local function test_python_project_source_of(t)
 end
 
 local function test_ansible_project_test_of(t)
-	---@type TestCase[]
+	---@type python.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "test exists",
@@ -304,7 +304,7 @@ local function test_ansible_project_test_of(t)
 end
 
 local function test_ansible_project_source_of(t)
-	---@type TestCase[]
+	---@type python.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "source exists",
@@ -385,7 +385,7 @@ local function test_ansible_project_source_of(t)
 end
 
 local function test_ansible_collection_test_of(t)
-	---@type TestCase[]
+	---@type python.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "test exists",
@@ -464,7 +464,7 @@ local function test_ansible_collection_test_of(t)
 end
 
 local function test_ansible_collection_source_of(t)
-	---@type TestCase[]
+	---@type python.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "source exists",

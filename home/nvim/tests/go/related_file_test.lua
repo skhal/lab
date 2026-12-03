@@ -19,7 +19,7 @@ local suite = {}
 
 --- Test case of a Go related file function.
 ---
----@class GoRelatedFileCase
+---@class go.related_file_test.TestCase
 ---@field name string case name.
 ---@field files string[] files to create, relative to the temporary folder.
 ---@field file string file to pass to the function under test.
@@ -30,7 +30,7 @@ local suite = {}
 --- the function counts as a list of one or no files.
 ---
 ---@param t testing.T test.
----@param tc GoRelatedFileCase test case.
+---@param tc go.related_file_test.TestCase test case.
 ---@param fn fun(path: string): string|string[]|nil function under test.
 local function run_test_case(t, tc, fn)
 	for _, rel in ipairs(tc.files) do
@@ -58,7 +58,7 @@ local function run_test_case(t, tc, fn)
 end
 
 function suite.test_doc_of(t)
-	---@type GoRelatedFileCase[]
+	---@type go.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "doc of source",
@@ -99,7 +99,7 @@ function suite.test_doc_of(t)
 end
 
 function suite.test_test_of(t)
-	---@type GoRelatedFileCase[]
+	---@type go.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "test of source",
@@ -152,7 +152,7 @@ function suite.test_test_of(t)
 end
 
 function suite.test_source_of(t)
-	---@type GoRelatedFileCase[]
+	---@type go.related_file_test.TestCase[]
 	local tests = {
 		{
 			name = "source of test",

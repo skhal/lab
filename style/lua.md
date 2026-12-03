@@ -250,6 +250,10 @@ Test modules with logic, such as path mapping, not keymaps and options.
   case fields with a `---@class` and annotate the list with `---@type`, so
   LuaLS checks every case. Report the result and the expected value, e.g.
   `got %s, want %s`.
+- Name a test case class after the test file path, e.g.
+  `go.related_file_test.TestCase` in `tests/go/related_file_test.lua`.
+  LuaLS class names are global to the workspace, so a plain `TestCase` in
+  two files merges into one class.
 - Organize each test case in three blocks, separated by an empty line:
   arrange the context, act by calling the function under test, and assert
   the result. Do not label the blocks with comments.
