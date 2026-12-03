@@ -12,37 +12,51 @@ local T = {}
 T.__index = T
 
 function T.new(name)
-	return setmetatable({ name = name, failed = false, _tmpdir = nil }, T)
+	return setmetatable(
+		{ name = name, failed = false, _tmpdir = nil, _cleanups = {} },
+		T
+	)
 end
 
 function T:tmpdir()
 	if not self._tmpdir then
 		self._tmpdir = vim.fn.tempname()
+		self:cleanup(function()
+			vim.fn.delete(self._tmpdir, "rf")
+		end)
 	end
 	return self._tmpdir
 end
 
-function T:clean()
-	if not self._tmpdir then
-		return
+function T:cleanup(fn)
+	table.insert(self._cleanups, fn)
+end
+
+local function run_cleanups(t)
+	for i = #t._cleanups, 1, -1 do
+		pcall(t._cleanups[i])
 	end
-	vim.fn.delete(self._tmpdir, "rf")
+	t._cleanups = {}
 end
 
 function T:run(name, fn)
-	local t = T.new(name:gsub("%W", "_"))
+	-- Second parentheses keep only the string. Gsub's count leaks without them as
+	-- a second argument.
+	local t = T.new((name:gsub("%W", "_")))
 
 	local ok, err = xpcall(fn, debug.traceback, t)
 	if not ok then
-		t:error(err)
+		-- Do not use T:error() because err already includes the location.
+		t.failed = true
+		io.write(err, "\n")
 	end
 
 	if t.failed then
-		io.write(("[FAIL] %s\n"):format(t.name))
 		self.failed = true
+		io.write(("[FAIL] %s\n"):format(t.name))
 	end
 
-	t:clean()
+	run_cleanups(t)
 end
 
 function T:error(msg)
@@ -164,7 +178,7 @@ local function test_main(suite)
 		end
 	end
 
-	t:clean()
+	run_cleanups(t)
 
 	if t.failed then
 		os.exit(1)
