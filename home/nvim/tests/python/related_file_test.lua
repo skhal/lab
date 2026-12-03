@@ -79,79 +79,86 @@ function suite.test_related_file_test_of(t)
 		local tests = {
 			{
 				name = "test exists",
-				file = "py/src/pkg/a.py",
-				want = "py/tests/pkg/a_test.py",
+				files = {
+					"pyproject.toml",
+					"src/pkg/a.py",
+					"tests/pkg/a_test.py",
+				},
+				file = "src/pkg/a.py",
+				want = "tests/pkg/a_test.py",
 			},
 			{
 				name = "nonexistent test",
-				file = "py/src/pkg/b.py",
-				want = "py/tests/pkg/b_test.py",
+				files = { "pyproject.toml", "src/pkg/a.py" },
+				file = "src/pkg/a.py",
+				want = "tests/pkg/a_test.py",
 			},
 			{
 				name = "nonexistent source",
-				file = "py/src/pkg/c.py",
-				want = "py/tests/pkg/c_test.py",
+				files = { "pyproject.toml" },
+				file = "src/pkg/a.py",
+				want = "tests/pkg/a_test.py",
 			},
 			{
 				name = "test of test",
-				file = "py/tests/pkg/a_test.py",
+				files = {
+					"pyproject.toml",
+					"src/pkg/a.py",
+					"tests/pkg/a_test.py",
+				},
+				file = "tests/pkg/a_test.py",
 			},
 			{
 				name = "source under test",
-				file = "py/tests/pkg/z.py",
+				files = { "pyproject.toml", "tests/pkg/a.py" },
+				file = "tests/pkg/a.py",
 			},
 			{
 				name = "source in nested package",
-				file = "py/src/pkg/sub/d.py",
-				want = "py/tests/pkg/sub/d_test.py",
+				files = { "pyproject.toml", "src/pkg/sub/a.py" },
+				file = "src/pkg/sub/a.py",
+				want = "tests/pkg/sub/a_test.py",
 			},
 			{
 				name = "source directly under src",
-				file = "py/src/top.py",
-				want = "py/tests/top_test.py",
+				files = { "pyproject.toml", "src/a.py" },
+				file = "src/a.py",
+				want = "tests/a_test.py",
 			},
 			{
 				name = "package init",
-				file = "py/src/pkg/__init__.py",
+				files = { "pyproject.toml", "src/pkg/__init__.py" },
+				file = "src/pkg/__init__.py",
 			},
 			{
 				name = "conftest under tests",
-				file = "py/tests/conftest.py",
+				files = { "pyproject.toml", "tests/conftest.py" },
+				file = "tests/conftest.py",
 			},
 			{
 				name = "conftest under src",
-				file = "py/src/conftest.py",
+				files = { "pyproject.toml", "src/conftest.py" },
+				file = "src/conftest.py",
 			},
 			{
 				name = "source outside src",
-				file = "py/setup.py",
+				files = { "pyproject.toml", "setup.py" },
+				file = "setup.py",
 			},
 			{
 				name = "not a python file",
-				file = "py/src/pkg/a.txt",
+				files = { "pyproject.toml", "src/pkg/a.txt" },
+				file = "src/pkg/a.txt",
 			},
 			{
 				name = "no project root",
-				file = "loose/a.py",
+				files = { "src/pkg/a.py" },
+				file = "src/pkg/a.py",
 			},
 		}
 		for _, tc in ipairs(tests) do
 			t:run(tc.name, function(t)
-				for _, rel in ipairs({
-					"loose/a.py",
-					"py/pyproject.toml",
-					"py/setup.py",
-					"py/src/conftest.py",
-					"py/src/pkg/__init__.py",
-					"py/src/pkg/a.py",
-					"py/src/pkg/a.txt",
-					"py/src/pkg/b.py",
-					"py/src/pkg/sub/d.py",
-					"py/src/top.py",
-					"py/tests/conftest.py",
-					"py/tests/pkg/a_test.py",
-					"py/tests/pkg/z.py",
-				}) do
+				for _, rel in ipairs(tc.files) do
 					touch(t:tmpdir(), rel)
 				end
 				local file = vim.fs.joinpath(t:tmpdir(), tc.file)
