@@ -21,7 +21,9 @@
 #   T.name = function(...)
 #
 # It needs a --- docstring right above it. A class is a table with
-# `T.__index = T`. Its `local T = {}` needs a ---@class T docstring.
+# `T.__index = T`. Its `local T = {}` needs a ---@class T docstring. The
+# class name may have a module prefix, e.g. ---@class testing.T, and an
+# attribute, e.g. ---@class (exact) T.
 #
 # lua-doc reports every finding as file:line: message and exits with 1 if it
 # finds any. StyLua puts top-level code at column 0, so the check works on
@@ -45,7 +47,7 @@ for file_; do
 
     /^local [A-Za-z_][A-Za-z0-9_]* = \{/ {
       name = $2
-      if (doc ~ ("@class[ \t]+" name "([ \t:]|\n)")) {
+      if (doc ~ ("@class[ \t]+(\\([a-z]+\\)[ \t]+)?([A-Za-z_][A-Za-z0-9_]*\\.)*" name "([ \t:]|\n)")) {
         classdoc[name] = 1
       }
       defined[name] = NR
