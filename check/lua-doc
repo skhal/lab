@@ -26,8 +26,8 @@
 # attribute, e.g. ---@class (exact) T.
 #
 # A docstring line has no tab after ---. LuaLS renders docstrings as Markdown,
-# where a tab-indented line is a code block. Put code samples in fenced code
-# blocks instead.
+# where a tab-indented line is a code block. Indent code samples by four
+# spaces after "--- " instead, see style/lua.md.
 #
 # lua-doc reports every finding as file:line: message and exits with 1 if it
 # finds any. StyLua puts top-level code at column 0, so the check works on

@@ -166,8 +166,7 @@ completion.
   e.g. on private functions and in function bodies.
 - Start with a one-line summary in the imperative mood, like the Python
   docstrings: "Get a git config value", not "Gets a git config value". Add a
-  blank `---` line and details if needed. Markdown works; put code samples
-  in `lua` code blocks.
+  blank `---` line and details if needed. Markdown works.
 - Document parameters with `---@param name type description` and results
   with `---@return type name description`. Mark optional parameters with
   `?`, e.g. `---@param opts? table`. Once a function has a `@param` or
@@ -181,9 +180,12 @@ completion.
 - `check/lua-doc` reports a public function without a `---` docstring right
   above it, and a class table without `---@class`. It checks modules, files
   under a `lua/` folder, and skips names that start with an underscore.
+- Indent code samples by four spaces after `--- `, with a blank `---` line
+  before them, see the example below. Markdown shows them as code blocks,
+  and the indent sets them apart from the prose in the source. Keep the
+  prose at one space after `---`: more indent turns it into code too.
 - Do not put a tab after `---`: in Markdown, a tab-indented line is a code
-  block, so hover shows prose as code. Put code samples in fenced `lua`
-  blocks instead. `check/lua-doc` reports such lines.
+  block, so hover shows prose as code. `check/lua-doc` reports such lines.
 - Write in the active voice and keep it short: "Foo does X", not "X is done
   by Foo" (`:help dev-doc`).
 
@@ -200,11 +202,9 @@ local Point = {}
 ---
 --- Cache the value for the session. Use it to check the setup:
 ---
---- ```lua
---- if M.config_get("user.name") == "" then
---- 	vim.notify("set user.name", vim.log.levels.WARN)
---- end
---- ```
+---     if M.config_get("user.name") == "" then
+---     	vim.notify("set user.name", vim.log.levels.WARN)
+---     end
 ---
 ---@param key string config key, e.g. `user.name`.
 ---@return string value config value.
