@@ -79,6 +79,7 @@ function suite.test_location_list(t)
 	}
 	for _, tc in ipairs(tests) do
 		t:run(tc.name, function(t)
+			t:log(("test case: %s"):format(vim.inspect(tc)))
 			local items = vim.deepcopy(tc.items)
 
 			local got = location_list.group(items)
@@ -88,10 +89,9 @@ function suite.test_location_list(t)
 			end, got)
 			if not vim.deep_equal(texts, tc.want) then
 				t:error(
-					("got {%s}, want {%s}\n%s"):format(
+					("got {%s}, want {%s}"):format(
 						table.concat(texts, ", "),
-						table.concat(tc.want, ", "),
-						vim.inspect(tc)
+						table.concat(tc.want, ", ")
 					)
 				)
 			end

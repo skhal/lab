@@ -33,6 +33,7 @@ local suite = {}
 ---@param tc go.related_file_test.TestCase test case.
 ---@param fn fun(path: string): string|string[]|nil function under test.
 local function run_test_case(t, tc, fn)
+	t:log(("test case: %s"):format(vim.inspect(tc)))
 	for _, rel in ipairs(tc.files) do
 		touch(t:tmpdir(), rel)
 	end
@@ -48,11 +49,7 @@ local function run_test_case(t, tc, fn)
 	end, got)
 	if not vim.deep_equal(got, tc.want) then
 		t:error(
-			("got %s, want %s\n%s"):format(
-				vim.inspect(got),
-				vim.inspect(tc.want),
-				vim.inspect(tc)
-			)
+			("got %s, want %s"):format(vim.inspect(got), vim.inspect(tc.want))
 		)
 	end
 end

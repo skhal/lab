@@ -38,6 +38,8 @@
 ---@class testing.T
 ---@field name string test name, with non-word characters replaced by _.
 ---@field failed boolean true if the test or one of its sub-tests failed.
+---@field private _output string[] log and error messages to print if the test
+---  fails.
 ---@field private _tmpdir string? temporary folder, nil until requested.
 ---@field package _cleanups fun()[] cleanup functions in scheduling order.
 local T = {}
@@ -52,6 +54,7 @@ function T.new(name)
 		-- Parentheses keep only the string, not the gsub() count.
 		name = (name:gsub("[^%w/]", "_")),
 		failed = false,
+		_output = {},
 		_tmpdir = nil,
 		_cleanups = {},
 	}, T)
@@ -99,9 +102,9 @@ local function run_cleanups(t)
 	t._cleanups = {}
 end
 
---- Run fn as a sub-test named name, then cleanup functions, and print test
---- status if the sub-test failed. Mark this test failed too if the sub-test
---- failed.
+--- Run fn as a sub-test named name, then cleanup functions. If the sub-test
+--- failed, print its log and error messages, indented, and its status. Mark
+--- this test failed too then.
 ---
 ---@param name string test name.
 ---@param fn fun(t: testing.T) test function.
@@ -111,27 +114,42 @@ function T:run(name, fn)
 
 	local ok, err = xpcall(fn, debug.traceback, t)
 	if not ok then
-		-- Do not use T:error() because err already includes the location.
 		t.failed = true
-		io.write(err, "\n")
+		-- err includes the location.
+		table.insert(t._output, err)
 	end
 
 	run_cleanups(t)
 
 	if t.failed then
 		self.failed = true
+		local prefix = "  "
+		for _, msg in ipairs(t._output) do
+			msg = (msg:gsub("\n", "\n" .. prefix))
+			io.write((prefix .. "%s\n"):format(msg))
+		end
 		io.write(("[FAIL] %s\n"):format(t.name))
 	end
 end
 
---- Mark the test failed and print error message msg with the file and line of
---- the caller. Continue to run the test.
+--- Log a message and print it only if the test fails.
+---
+---@param msg string log message.
+function T:log(msg)
+	table.insert(self._output, msg)
+end
+
+--- Mark the test failed and record the error message msg with the file and
+--- line of the caller. The test continues and prints it at the end of run.
 ---
 ---@param msg string error message.
 function T:error(msg)
 	self.failed = true
 	local info = debug.getinfo(2, "Sl")
-	io.write(("%s:%d: %s\n"):format(info.short_src, info.currentline, msg))
+	table.insert(
+		self._output,
+		("%s:%d: %s"):format(info.short_src, info.currentline, msg)
+	)
 end
 
 local M = {}

@@ -32,6 +32,7 @@ local suite = {}
 ---@param tc python.related_file_test.TestCase test case.
 ---@param fn fun(path: string): string? function under test
 local function run_test_case(t, tc, fn)
+	t:log(("test case: %s"):format(vim.inspect(tc)))
 	for _, rel in ipairs(tc.files) do
 		touch(t:tmpdir(), rel)
 	end
@@ -42,10 +43,9 @@ local function run_test_case(t, tc, fn)
 
 	if got ~= want then
 		t:error(
-			("got %s, want %s\n%s"):format(
+			("got %s, want %s"):format(
 				got and vim.fs.relpath(t:tmpdir(), got) or got,
-				want and vim.fs.relpath(t:tmpdir(), want) or want,
-				vim.inspect(tc)
+				want and vim.fs.relpath(t:tmpdir(), want) or want
 			)
 		)
 	end

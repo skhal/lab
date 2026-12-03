@@ -245,6 +245,10 @@ Test modules with logic, such as path mapping, not keymaps and options.
   `t`: run subtests with `t:run(name, fn)` and report a failure with
   `t:error(msg)`, which adds the caller's file and line and keeps the test
   running.
+- Log the test case with `t:log(msg)` at the start of the case, e.g.
+  `t:log(("test case: %s"):format(vim.inspect(tc)))`. A test prints its log
+  and error messages only if it fails, so the case shows once above the
+  errors, however many checks fail.
 - Prefer table-driven tests: a list of cases with a name, the input, and
   the expected result, each run as a subtest with `t:run()`. Describe the
   case fields with a `---@class` and annotate the list with `---@type`, so
@@ -260,8 +264,9 @@ Test modules with logic, such as path mapping, not keymaps and options.
 - Create files in the folder from `t:tmpdir()`, which the test deletes when
   it ends, and register other cleanups with `t:cleanup(fn)`. Stub
   interactive APIs, e.g. `vim.ui.select`, to pick an item.
-- Write output with `io.write()` and a trailing newline: `print()` in
-  `nvim -l` writes to stderr without the last newline.
+- Write test output with `t:log()` and `t:error()`, not `print()`: `print()`
+  in `nvim -l` writes to stderr without the last newline, and its output
+  shows for passing tests too.
 
 ```lua
 local testing = require("testing")
