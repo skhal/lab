@@ -3,67 +3,87 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
-local selector = require("file.selector")
+--- @brief
+--- Find files related to a Go file in the same package: doc.go, the tests,
+--- and the sources. A source is a Go file that is not doc.go, a test, or a
+--- generated `_string.go` file.
+
+local function is_doc(file)
+	return vim.fs.basename(file) == "doc.go"
+end
+
+local function is_test(file)
+	return file:find("_test%.go$") ~= nil
+end
+
+local function is_source(file)
+	return not is_doc(file)
+		and not is_test(file)
+		and not file:find("_string%.go$")
+end
+
+-- list_go returns the sorted Go files in the folder of file that match the
+-- filter, except file itself.
+local function list_go(file, filter)
+	local dir = vim.fs.dirname(file)
+	local files = {}
+	for name, type in vim.fs.dir(dir) do
+		local path = vim.fs.joinpath(dir, name)
+		if
+			type == "file"
+			and name:find("%.go$")
+			and path ~= file
+			and filter(path)
+		then
+			table.insert(files, path)
+		end
+	end
+	table.sort(files)
+	return files
+end
 
 local M = {}
 
-local function select_source(file)
-	local filter = function(item)
-		if item:find("doc%.go$") then
-			return false
-		end
-		if item:find("_test%.go$") then
-			return false
-		end
-		if item:find("_string%.go$") then
-			return false
-		end
-		return true
+--- Get doc.go of the package of a Go file. The doc may not exist yet.
+---
+---@param file string absolute path to the Go file.
+---@return string? doc path to doc.go, nil for doc.go itself.
+function M.doc_of(file)
+	if is_doc(file) then
+		return nil
 	end
-	selector.select(file, { pattern = "*.go", filter = filter }, vim.cmd.edit)
+	return vim.fs.joinpath(vim.fs.dirname(file), "doc.go")
 end
 
-local function select_test(file)
-	selector.select(file, { pattern = "*_test.go" }, vim.cmd.edit)
+--- Get the sources related to a Go file: the source of a test, or the other
+--- sources in the package of doc.go or a source.
+---
+--- The source of a test may not exist yet.
+---
+---@param file string absolute path to the Go file.
+---@return string[] sources sorted paths to the sources.
+function M.source_of(file)
+	if is_test(file) then
+		return { (file:gsub("_test%.go$", ".go")) }
+	end
+	return list_go(file, is_source)
 end
 
---- Open doc.go of the package with the current file.
-function M.doc()
-	local f = vim.fn.expand("%")
-	if f:find("doc.go$") then
-		return
+--- Get the tests related to a Go file: the test of a source, or the tests in
+--- the package of doc.go. A test has no related tests.
+---
+--- The test of a source may not exist yet.
+---
+---@param file string absolute path to the Go file.
+---@return string[] tests sorted paths to the tests.
+function M.test_of(file)
+	if is_test(file) then
+		return {}
 	end
-	f = vim.fs.joinpath(vim.fs.dirname(f), "doc.go")
-	vim.cmd.edit(f)
-end
-
---- Open the source of the current test, or select a source in the package.
-function M.source()
-	local f = vim.fn.expand("%")
-	if f:find("doc%.go$") then
-		select_source(f)
-		return
+	if is_doc(file) then
+		return list_go(file, is_test)
 	end
-	if not f:find("_test%.go$") then
-		select_source(f)
-		return
-	end
-	f = f:gsub("_test%.go$", ".go")
-	vim.cmd.edit(f)
-end
-
---- Open the test of the current source, or select a test from doc.go.
-function M.test()
-	local f = vim.fn.expand("%")
-	if f:find("doc%.go$") then
-		select_test(f)
-		return
-	end
-	if f:find("_test%.go$") then
-		return
-	end
-	f = f:gsub("%.go$", "_test.go")
-	vim.cmd.edit(f)
+	return { (file:gsub("%.go$", "_test.go")) }
 end
 
 return M
