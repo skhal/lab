@@ -50,7 +50,7 @@ T.__index = T
 function T.new(name)
 	return setmetatable({
 		-- Parentheses keep only the string, not the gsub() count.
-		name = (name:gsub("%W", "_")),
+		name = (name:gsub("[^%w/]", "_")),
 		failed = false,
 		_tmpdir = nil,
 		_cleanups = {},
@@ -106,7 +106,8 @@ end
 ---@param name string test name.
 ---@param fn fun(t: testing.T) test function.
 function T:run(name, fn)
-	local t = T.new(name)
+	local t =
+		T.new(#self.name > 0 and ("%s/%s"):format(self.name, name) or name)
 
 	local ok, err = xpcall(fn, debug.traceback, t)
 	if not ok then
@@ -142,7 +143,7 @@ local M = {}
 ---
 ---@param suite table<string, fun(t: testing.T)> test functions by name.
 function M.main(suite)
-	local t = T.new("main")
+	local t = T.new("")
 	local names = vim.tbl_keys(suite)
 	table.sort(names)
 
