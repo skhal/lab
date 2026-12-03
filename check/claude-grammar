@@ -21,6 +21,12 @@
 # nothing is staged, and prints a note and exits 0 if claude is not
 # installed or fails, or the diff is larger than GRAMMAR_MAX_LINES lines
 # (2000 by default).
+#
+# Claude also returns the commit message with its findings fixed. If the
+# commit runs in a terminal, claude-grammar shows the diff of the message on
+# /dev/tty and asks to apply it. On yes, it writes the fixed message to the
+# message file, and git commits it. Findings in the staged diff still fail
+# the commit: fix them in the files.
 
 set -e
 
@@ -44,6 +50,26 @@ if [ "${lines_}" -gt "${max_lines_}" ]; then
   exit 0
 fi
 
+tmp_=$(mktemp -d "${TMPDIR:-/tmp}/claude-grammar.XXXXXX")
+trap 'rm -rf "${tmp_}"' EXIT
+
+# trim drops blank lines at the start and the end of the input.
+trim() {
+  awk '
+    NF { for (; n > 0; n--) print ""; started = 1; print; next }
+    started { n++ }
+  '
+}
+
+# section prints the lines of the review section after the "=== name ==="
+# marker line, up to the next marker.
+section() {
+  awk -v marker="=== $1 ===" '
+    /^=== [A-Z ]+ ===$/ { on = ($0 == marker); next }
+    on
+  ' "${tmp_}/review"
+}
+
 # skill_ is the skill body without the YAML front matter.
 skill_=$(awk '
   NR == 1 && /^---$/ { fm = 1; next }
@@ -53,36 +79,95 @@ skill_=$(awk '
 
 # The message file ends with git comments and, with commit -v, the diff
 # after the scissors line. Keep the message only.
-message_=$(sed '/^# -* >8 -*$/,$d' "${msg_}" | grep -v '^#' || true)
+sed '/^# -* >8 -*$/,$d' "${msg_}" | grep -v '^#' | trim >"${tmp_}/message" \
+  || true
 
-prompt_="Review the commit message and the staged diff on stdin as the"
-prompt_="${prompt_} instructions say. Output only the findings or the"
-prompt_="${prompt_} no-issues line."
+prompt_=$(
+  cat <<'EOF'
+Review the commit message and the staged diff on stdin as the instructions
+say. Use this output format instead of the one in the instructions: three
+sections, each after its marker line, with no other text.
 
-review_=$(
-  printf 'Commit message:\n\n%s\n\nStaged diff:\n\n%s\n' \
-    "${message_}" "${diff_}" \
-    | claude -p \
-      --model "${model_}" \
-      --no-session-persistence \
-      --tools "" \
-      --system-prompt "${skill_}" \
-      "${prompt_}" \
-      2>&1
-) || {
+=== MESSAGE FINDINGS ===
+Findings in the commit message, one per line, as
+commit message:line: "quoted text" -> "fixed text" (short reason).
+Leave the section empty if there are none.
+=== FIXED MESSAGE ===
+The whole commit message with the message findings fixed. Change only the
+fixed text and copy every other line exactly, including trailers such as
+Issue and Co-Authored-By.
+=== DIFF FINDINGS ===
+Findings in the staged diff, one per line, in the format of the
+instructions. Leave the section empty if there are none.
+EOF
+)
+
+{
+  printf 'Commit message:\n\n'
+  cat "${tmp_}/message"
+  printf '\nStaged diff:\n\n%s\n' "${diff_}"
+} | claude -p \
+  --model "${model_}" \
+  --no-session-persistence \
+  --tools "" \
+  --system-prompt "${skill_}" \
+  "${prompt_}" \
+  >"${tmp_}/review" 2>"${tmp_}/stderr" || {
   echo "claude-grammar: [not available] claude failed, skip"
-  printf '%s\n' "${review_}"
+  grep -v '^Warning: this sign-in ends' "${tmp_}/stderr" || true
   exit 0
 }
 
-# Drop blank lines and the sign-in expiry warning of claude.
-review_=$(
-  printf '%s\n' "${review_}" \
-    | grep -v -e '^[[:space:]]*$' -e '^Warning: this sign-in ends' || true
-)
-printf '%s\n' "${review_}"
-if [ "${review_}" = "No grammar issues found." ]; then
-  exit 0
+# Fail with the raw review if it does not follow the format.
+if [ "$(grep -c '^=== [A-Z ]* ===$' "${tmp_}/review")" -ne 3 ]; then
+  cat "${tmp_}/review"
+  echo "claude-grammar: fix the findings above or skip with SKIP=claude-grammar"
+  exit 1
 fi
-echo "claude-grammar: fix the findings above or skip with SKIP=claude-grammar"
-exit 1
+
+message_findings_=$(
+  section "MESSAGE FINDINGS" | grep -v '^[[:space:]]*$' || true
+)
+diff_findings_=$(
+  section "DIFF FINDINGS" | grep -v '^[[:space:]]*$' || true
+)
+section "FIXED MESSAGE" | trim >"${tmp_}/fixed"
+
+status_=0
+
+if [ -n "${message_findings_}" ]; then
+  applied_=
+  if ! cmp -s "${tmp_}/message" "${tmp_}/fixed" \
+    && (: </dev/tty) 2>/dev/null; then
+    {
+      printf '%s\n\n' "${message_findings_}"
+      diff -u -L "commit message" -L "fixed commit message" \
+        "${tmp_}/message" "${tmp_}/fixed" || true
+      printf '\nApply the fixed commit message? [y/N] '
+    } >/dev/tty
+    read -r answer_ </dev/tty || answer_=
+    case "${answer_}" in
+      [yY] | [yY][eE][sS])
+        cp "${tmp_}/fixed" "${msg_}"
+        applied_=1
+        echo "claude-grammar: applied the fixed commit message"
+        ;;
+    esac
+  fi
+  if [ -z "${applied_}" ]; then
+    printf '%s\n' "${message_findings_}"
+    status_=1
+  fi
+fi
+
+if [ -n "${diff_findings_}" ]; then
+  printf '%s\n' "${diff_findings_}"
+  status_=1
+fi
+
+if [ "${status_}" -ne 0 ]; then
+  echo "claude-grammar: fix the findings above or skip with SKIP=claude-grammar"
+elif [ -z "${message_findings_}" ]; then
+  echo "No grammar issues found."
+fi
+exit "${status_}"
