@@ -73,105 +73,216 @@ end
 
 local suite = {}
 
-function suite.test_related_file_test_of(t)
-	t:run("python project", function(t)
-		-- Test cases
-		local tests = {
-			{
-				name = "test exists",
-				files = {
-					"pyproject.toml",
-					"src/pkg/a.py",
-					"tests/pkg/a_test.py",
-				},
-				file = "src/pkg/a.py",
-				want = "tests/pkg/a_test.py",
-			},
-			{
-				name = "nonexistent test",
-				files = { "pyproject.toml", "src/pkg/a.py" },
-				file = "src/pkg/a.py",
-				want = "tests/pkg/a_test.py",
-			},
-			{
-				name = "nonexistent source",
-				files = { "pyproject.toml" },
-				file = "src/pkg/a.py",
-				want = "tests/pkg/a_test.py",
-			},
-			{
-				name = "test of test",
-				files = {
-					"pyproject.toml",
-					"src/pkg/a.py",
-					"tests/pkg/a_test.py",
-				},
-				file = "tests/pkg/a_test.py",
-			},
-			{
-				name = "source under test",
-				files = { "pyproject.toml", "tests/pkg/a.py" },
-				file = "tests/pkg/a.py",
-			},
-			{
-				name = "source in nested package",
-				files = { "pyproject.toml", "src/pkg/sub/a.py" },
-				file = "src/pkg/sub/a.py",
-				want = "tests/pkg/sub/a_test.py",
-			},
-			{
-				name = "source directly under src",
-				files = { "pyproject.toml", "src/a.py" },
-				file = "src/a.py",
-				want = "tests/a_test.py",
-			},
-			{
-				name = "package init",
-				files = { "pyproject.toml", "src/pkg/__init__.py" },
-				file = "src/pkg/__init__.py",
-			},
-			{
-				name = "conftest under tests",
-				files = { "pyproject.toml", "tests/conftest.py" },
-				file = "tests/conftest.py",
-			},
-			{
-				name = "conftest under src",
-				files = { "pyproject.toml", "src/conftest.py" },
-				file = "src/conftest.py",
-			},
-			{
-				name = "source outside src",
-				files = { "pyproject.toml", "setup.py" },
-				file = "setup.py",
-			},
-			{
-				name = "not a python file",
-				files = { "pyproject.toml", "src/pkg/a.txt" },
-				file = "src/pkg/a.txt",
-			},
-			{
-				name = "no project root",
-				files = { "src/pkg/a.py" },
-				file = "src/pkg/a.py",
-			},
-		}
-		for _, tc in ipairs(tests) do
-			t:run(tc.name, function(t)
-				for _, rel in ipairs(tc.files) do
-					touch(t:tmpdir(), rel)
-				end
-				local file = vim.fs.joinpath(t:tmpdir(), tc.file)
-				local want = tc.want and vim.fs.joinpath(t:tmpdir(), tc.want)
+--- Test case.
+---
+---@class TestCase
+---@field name string case name.
+---@field files string[] files to create, relative to the temporary folder.
+---@field file string file to pass to the function under test.
+---@field want? string expected file, nil if none.
 
-				local got = related_file.test_of(file)
+--- Run a test case. Create files under temporary folder, run the function under
+--- test, and verify expectations.
+---
+---@param t table test.
+---@param tc TestCase test case.
+---@param fn fun(path: string): string? function under test
+local function run_test_case(t, tc, fn)
+	for _, rel in ipairs(tc.files) do
+		touch(t:tmpdir(), rel)
+	end
+	local file = vim.fs.joinpath(t:tmpdir(), tc.file)
+	local want = tc.want and vim.fs.joinpath(t:tmpdir(), tc.want)
 
-				if got ~= want then
-					t:error(("got %s, want %s"):format(got, want))
-				end
-			end)
-		end
-	end) -- python project
+	local got = fn(file)
+
+	if got ~= want then
+		t:error(("got %s, want %s"):format(got, want))
+	end
+end
+
+local function test_python_project_test_of(t)
+	---@type TestCase[]
+	local tests = {
+		{
+			name = "test exists",
+			files = {
+				"pyproject.toml",
+				"src/pkg/a.py",
+				"tests/pkg/a_test.py",
+			},
+			file = "src/pkg/a.py",
+			want = "tests/pkg/a_test.py",
+		},
+		{
+			name = "nonexistent test",
+			files = { "pyproject.toml", "src/pkg/a.py" },
+			file = "src/pkg/a.py",
+			want = "tests/pkg/a_test.py",
+		},
+		{
+			name = "nonexistent source",
+			files = { "pyproject.toml" },
+			file = "src/pkg/a.py",
+			want = "tests/pkg/a_test.py",
+		},
+		{
+			name = "test of test",
+			files = {
+				"pyproject.toml",
+				"src/pkg/a.py",
+				"tests/pkg/a_test.py",
+			},
+			file = "tests/pkg/a_test.py",
+		},
+		{
+			name = "source under test",
+			files = { "pyproject.toml", "tests/pkg/a.py" },
+			file = "tests/pkg/a.py",
+		},
+		{
+			name = "source in nested package",
+			files = { "pyproject.toml", "src/pkg/sub/a.py" },
+			file = "src/pkg/sub/a.py",
+			want = "tests/pkg/sub/a_test.py",
+		},
+		{
+			name = "source directly under src",
+			files = { "pyproject.toml", "src/a.py" },
+			file = "src/a.py",
+			want = "tests/a_test.py",
+		},
+		{
+			name = "package init",
+			files = { "pyproject.toml", "src/pkg/__init__.py" },
+			file = "src/pkg/__init__.py",
+		},
+		{
+			name = "conftest under tests",
+			files = { "pyproject.toml", "tests/conftest.py" },
+			file = "tests/conftest.py",
+		},
+		{
+			name = "conftest under src",
+			files = { "pyproject.toml", "src/conftest.py" },
+			file = "src/conftest.py",
+		},
+		{
+			name = "source outside src",
+			files = { "pyproject.toml", "setup.py" },
+			file = "setup.py",
+		},
+		{
+			name = "not a python file",
+			files = { "pyproject.toml", "src/pkg/a.txt" },
+			file = "src/pkg/a.txt",
+		},
+		{
+			name = "no project root",
+			files = { "src/pkg/a.py" },
+			file = "src/pkg/a.py",
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			run_test_case(t, tc, related_file.test_of)
+		end)
+	end
+end
+
+local function test_python_project_source_of(t)
+	local tests = {
+		{
+			name = "source exists",
+			files = {
+				"pyproject.toml",
+				"src/pkg/a.py",
+				"tests/pkg/a_test.py",
+			},
+			file = "tests/pkg/a_test.py",
+			want = "src/pkg/a.py",
+		},
+		{
+			name = "nonexistent test",
+			files = { "pyproject.toml", "src/pkg/a.py" },
+			file = "tests/pkg/a_test.py",
+			want = "src/pkg/a.py",
+		},
+		{
+			name = "nonexistent source",
+			files = { "pyproject.toml", "tests/pkg/a_test.py" },
+			file = "tests/pkg/a_test.py",
+		},
+		{
+			name = "source of source",
+			files = {
+				"pyproject.toml",
+				"src/pkg/a.py",
+				"tests/pkg/a_test.py",
+			},
+			file = "src/pkg/a.py",
+		},
+		{
+			name = "test in nested package",
+			files = {
+				"pyproject.toml",
+				"src/pkg/sub/a.py",
+				"tests/pkg/sub/a_test.py",
+			},
+			file = "tests/pkg/sub/a_test.py",
+			want = "src/pkg/sub/a.py",
+		},
+		{
+			name = "test directly under tests",
+			files = { "pyproject.toml", "src/a.py", "tests/a_test.py" },
+			file = "tests/a_test.py",
+			want = "src/a.py",
+		},
+		{
+			name = "test outside tests",
+			files = { "pyproject.toml", "src/pkg/a.py", "src/pkg/a_test.py" },
+			file = "src/pkg/a_test.py",
+		},
+		{
+			name = "test under folder ending with tests",
+			files = {
+				"pyproject.toml",
+				"src/pkg/a.py",
+				"mytests/pkg/a_test.py",
+			},
+			file = "mytests/pkg/a_test.py",
+		},
+		{
+			name = "source outside src",
+			files = { "pyproject.toml", "pkg/a.py", "tests/pkg/a_test.py" },
+			file = "tests/pkg/a_test.py",
+		},
+		{
+			name = "conftest",
+			files = { "pyproject.toml", "tests/conftest.py" },
+			file = "tests/conftest.py",
+		},
+		{
+			name = "test helper",
+			files = { "pyproject.toml", "src/pkg/a.py", "tests/pkg/a.py" },
+			file = "tests/pkg/a.py",
+		},
+		{
+			name = "no project root",
+			files = { "src/pkg/a.py", "tests/pkg/a_test.py" },
+			file = "tests/pkg/a_test.py",
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			run_test_case(t, tc, related_file.source_of)
+		end)
+	end
+end
+
+function suite.test_related_file(t)
+	t:run("python project test of", test_python_project_test_of)
+	t:run("python project source of", test_python_project_source_of)
 end
 
 local function test_main(suite)
