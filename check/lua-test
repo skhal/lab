@@ -8,10 +8,11 @@
 # Run the Lua tests with headless Neovim. A test is a tests/**/*_test.lua
 # file that mirrors the module path under lua/ in the same project, e.g.
 # home/nvim/tests/go/related_file_test.lua tests
-# home/nvim/lua/go/related_file.lua. Each test runs with nvim -l and the
-# project folder, the parent of tests/, in the runtimepath, so that
-# require() finds the modules. A test fails by raising an error or exiting
-# with a non-zero status.
+# home/nvim/lua/go/related_file.lua. Each test runs with nvim -l and two
+# folders in the runtimepath: the project folder, the parent of tests/, so
+# that require() finds the modules under test, and the tests/ folder, so
+# that it finds test helpers under tests/lua/, such as the testing module. A
+# test fails by raising an error or exiting with a non-zero status.
 
 git ls-files 'tests/*_test.lua' '*/tests/*_test.lua' | {
   status_=0
@@ -21,7 +22,12 @@ git ls-files 'tests/*_test.lua' '*/tests/*_test.lua' | {
       *) root_=${test_%%/tests/*} ;;
     esac
     echo "== $test_"
-    nvim --clean --headless --cmd "set rtp^=$PWD/$root_" -l "$test_" \
+    nvim \
+      --clean \
+      --headless \
+      --cmd "set rtp^=$PWD/$root_" \
+      --cmd "set rtp^=$PWD/$root_/tests" \
+      -l "$test_" \
       || status_=1
   done
   exit "$status_"

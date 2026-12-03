@@ -6,64 +6,8 @@
 --# selene: allow(shadowing)
 ---@diagnostic disable: redefined-local
 
+local testing = require("testing")
 local related_file = require("python.related_file")
-
-local T = {}
-T.__index = T
-
-function T.new(name)
-	return setmetatable(
-		{ name = name, failed = false, _tmpdir = nil, _cleanups = {} },
-		T
-	)
-end
-
-function T:tmpdir()
-	if not self._tmpdir then
-		self._tmpdir = vim.fn.tempname()
-		self:cleanup(function()
-			vim.fn.delete(self._tmpdir, "rf")
-		end)
-	end
-	return self._tmpdir
-end
-
-function T:cleanup(fn)
-	table.insert(self._cleanups, fn)
-end
-
-local function run_cleanups(t)
-	for i = #t._cleanups, 1, -1 do
-		pcall(t._cleanups[i])
-	end
-	t._cleanups = {}
-end
-
-function T:run(name, fn)
-	-- Second parentheses keep only the string. Gsub's count leaks without them as
-	-- a second argument.
-	local t = T.new((name:gsub("%W", "_")))
-
-	local ok, err = xpcall(fn, debug.traceback, t)
-	if not ok then
-		-- Do not use T:error() because err already includes the location.
-		t.failed = true
-		io.write(err, "\n")
-	end
-
-	if t.failed then
-		self.failed = true
-		io.write(("[FAIL] %s\n"):format(t.name))
-	end
-
-	run_cleanups(t)
-end
-
-function T:error(msg)
-	self.failed = true
-	local info = debug.getinfo(2, "Sl")
-	io.write(("%s:%d: %s\n"):format(info.short_src, info.currentline, msg))
-end
 
 local function touch(tmpdir, relpath)
 	local path = vim.fs.joinpath(tmpdir, relpath)
@@ -612,22 +556,4 @@ function suite.test_related_file(t)
 	t:run("ansible collection source of", test_ansible_collection_source_of)
 end
 
-local function test_main(suite)
-	local t = T.new("main")
-	local names = vim.tbl_keys(suite)
-	table.sort(names)
-
-	for _, name in ipairs(names) do
-		if name:find("^test_") then
-			t:run(name, suite[name])
-		end
-	end
-
-	run_cleanups(t)
-
-	if t.failed then
-		os.exit(1)
-	end
-end
-
-test_main(suite)
+testing.main(suite)

@@ -234,23 +234,53 @@ Test modules with logic, such as path mapping, not keymaps and options.
   under `lua/`: `home/nvim/lua/go/related_file.lua` is tested in
   `home/nvim/tests/go/related_file_test.lua`. The `tests/` folder is not
   installed with the config.
-- A test is a script that `nvim -l` runs with the project folder in the
-  runtimepath, so `require()` loads the module under test. It fails by
-  raising an error or exiting with a non-zero status, e.g. `os.exit(1)`.
+- A test is a script that `nvim -l` runs with the project folder and its
+  `tests/` folder in the runtimepath, so `require()` loads the module under
+  test and the test helpers under `tests/lua/`. It fails by raising an
+  error or exiting with a non-zero status, e.g. `os.exit(1)`.
+- Write tests with the `testing` module in `home/nvim/tests/lua/`, modeled
+  on Go's `testing` package. Collect test functions named `test_*` in a
+  suite table and pass it to `testing.main()`, which runs them in name
+  order and exits with status 1 on failure. A test function gets a test
+  `t`: run subtests with `t:run(name, fn)` and report a failure with
+  `t:error(msg)`, which adds the caller's file and line and keeps the test
+  running.
 - Prefer table-driven tests: a list of cases with a name, the input, and
-  the expected result. Report each failed case with its name, the result,
-  and the expected value, and fail once at the end. Write the report with
-  `io.write()` and a trailing newline: `print()` in `nvim -l` writes to
-  stderr without the last newline.
+  the expected result, each run as a subtest with `t:run()`. Describe the
+  case fields with a `---@class` and annotate the list with `---@type`, so
+  LuaLS checks every case. Report the result and the expected value, e.g.
+  `got %s, want %s`.
 - Organize each test case in three blocks, separated by an empty line:
   arrange the context, act by calling the function under test, and assert
   the result. Do not label the blocks with comments.
-- Create files in a temporary folder from `vim.fn.tempname()` and delete it
-  at the end. Stub interactive APIs, e.g. `vim.ui.select`, to pick an item.
+- Create files in the folder from `t:tmpdir()`, which the test deletes when
+  it ends, and register other cleanups with `t:cleanup(fn)`. Stub
+  interactive APIs, e.g. `vim.ui.select`, to pick an item.
+- Write output with `io.write()` and a trailing newline: `print()` in
+  `nvim -l` writes to stderr without the last newline.
+
+```lua
+local testing = require("testing")
+
+local suite = {}
+
+function suite.test_add(t)
+	t:run("small numbers", function(t)
+		local got = 1 + 2
+
+		if got ~= 3 then
+			t:error(("got %d, want 3"):format(got))
+		end
+	end)
+end
+
+testing.main(suite)
+```
 
 Run a single test by hand:
 
 ```console
 % nvim --clean --headless --cmd "set rtp^=$PWD/home/nvim" \
-    -l home/nvim/tests/go/related_file_test.lua
+    --cmd "set rtp^=$PWD/home/nvim/tests" \
+    -l home/nvim/tests/python/related_file_test.lua
 ```
