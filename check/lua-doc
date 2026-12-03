@@ -5,9 +5,9 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-# lua-doc checks that every public entity of a Lua module has a docstring, see
-# style/lua.md. A module is a file under a lua/ folder; other Lua files are
-# scripts without public entities.
+# lua-doc checks that every public entity of a Lua module has a docstring, and
+# that docstrings have no tab after ---, see style/lua.md. A module is a file
+# under a lua/ folder; other Lua files are scripts without public entities.
 #
 # SYNOPSIS
 #
@@ -25,6 +25,10 @@
 # class name may have a module prefix, e.g. ---@class testing.T, and an
 # attribute, e.g. ---@class (exact) T.
 #
+# A docstring line has no tab after ---. LuaLS renders docstrings as Markdown,
+# where a tab-indented line is a code block. Put code samples in fenced code
+# blocks instead.
+#
 # lua-doc reports every finding as file:line: message and exits with 1 if it
 # finds any. StyLua puts top-level code at column 0, so the check works on
 # lines and does not parse Lua.
@@ -41,6 +45,10 @@ for file_; do
     # doc is the --- block right above the current line, cleared by any other
     # line, blank lines included.
     /^---/ {
+      if (/^---\t/) {
+        printf "%s:%d: docstring has a tab after ---\n", file, NR
+        failed = 1
+      }
       doc = doc $0 "\n"
       next
     }

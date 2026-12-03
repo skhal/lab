@@ -181,6 +181,9 @@ completion.
 - `check/lua-doc` reports a public function without a `---` docstring right
   above it, and a class table without `---@class`. It checks modules, files
   under a `lua/` folder, and skips names that start with an underscore.
+- Do not put a tab after `---`: in Markdown, a tab-indented line is a code
+  block, so hover shows prose as code. Put code samples in fenced `lua`
+  blocks instead. `check/lua-doc` reports such lines.
 - Write in the active voice and keep it short: "Foo does X", not "X is done
   by Foo" (`:help dev-doc`).
 
@@ -195,7 +198,13 @@ local Point = {}
 
 --- Get a git config value.
 ---
---- Cache the value for the session.
+--- Cache the value for the session. Use it to check the setup:
+---
+--- ```lua
+--- if M.config_get("user.name") == "" then
+--- 	vim.notify("set user.name", vim.log.levels.WARN)
+--- end
+--- ```
 ---
 ---@param key string config key, e.g. `user.name`.
 ---@return string value config value.
