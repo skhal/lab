@@ -393,6 +393,14 @@ repos:
     pass_filenames: true
 
   # ... everything else
+  - id: claude-grammar
+    name: "Claude grammar"
+    description: "review grammar of the commit with Claude"
+    entry: ./check/claude-grammar
+    language: system
+    stages: [commit-msg]
+    verbose: true
+    require_serial: true
   - id: issue
     name: "Issue"
     description: "a commit message must have an issue set"

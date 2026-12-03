@@ -1,0 +1,88 @@
+#!/bin/sh
+#
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# claude-grammar reviews English grammar and style of a commit with Claude,
+# as the grammar skill in .agents/skills/grammar/SKILL.md says. It prints
+# the findings and exits with 1 if there are any. Skip it for one commit
+# with SKIP=claude-grammar git commit.
+#
+# SYNOPSIS
+#
+#   claude-grammar commit-msg-file
+#
+# The pre-commit commit-msg stage passes the commit message file.
+# claude-grammar sends the message and the staged diff to `claude -p` in one
+# call, with the skill as the system prompt and no tools, so the model only
+# reads the input. It does not block work it cannot review: it exits 0 if
+# nothing is staged, and prints a note and exits 0 if claude is not
+# installed or fails, or the diff is larger than GRAMMAR_MAX_LINES lines
+# (2000 by default).
+
+set -e
+
+msg_=$1
+model_=sonnet
+max_lines_=${GRAMMAR_MAX_LINES:-2000}
+
+if ! command -v claude >/dev/null 2>&1; then
+  echo "claude-grammar: [not available] claude is not installed, skip"
+  exit 0
+fi
+
+diff_=$(git diff --cached -U3 -- . \
+  ':(exclude)*.diff' ':(exclude)*.diff.j2' ':(exclude)*.patch')
+if [ -z "${diff_}" ]; then
+  exit 0
+fi
+lines_=$(printf '%s\n' "${diff_}" | wc -l)
+if [ "${lines_}" -gt "${max_lines_}" ]; then
+  echo "claude-grammar: diff has ${lines_} lines, more than ${max_lines_}, skip"
+  exit 0
+fi
+
+# skill_ is the skill body without the YAML front matter.
+skill_=$(awk '
+  NR == 1 && /^---$/ { fm = 1; next }
+  fm && /^---$/ { fm = 0; next }
+  !fm
+' "$(git rev-parse --show-toplevel)/.agents/skills/grammar/SKILL.md")
+
+# The message file ends with git comments and, with commit -v, the diff
+# after the scissors line. Keep the message only.
+message_=$(sed '/^# -* >8 -*$/,$d' "${msg_}" | grep -v '^#' || true)
+
+prompt_="Review the commit message and the staged diff on stdin as the"
+prompt_="${prompt_} instructions say. Output only the findings or the"
+prompt_="${prompt_} no-issues line."
+
+review_=$(
+  printf 'Commit message:\n\n%s\n\nStaged diff:\n\n%s\n' \
+    "${message_}" "${diff_}" \
+    | claude -p \
+      --model "${model_}" \
+      --no-session-persistence \
+      --tools "" \
+      --system-prompt "${skill_}" \
+      "${prompt_}" \
+      2>&1
+) || {
+  echo "claude-grammar: [not available] claude failed, skip"
+  printf '%s\n' "${review_}"
+  exit 0
+}
+
+# Drop blank lines and the sign-in expiry warning of claude.
+review_=$(
+  printf '%s\n' "${review_}" \
+    | grep -v -e '^[[:space:]]*$' -e '^Warning: this sign-in ends' || true
+)
+printf '%s\n' "${review_}"
+if [ "${review_}" = "No grammar issues found." ]; then
+  exit 0
+fi
+echo "claude-grammar: fix the findings above or skip with SKIP=claude-grammar"
+exit 1
