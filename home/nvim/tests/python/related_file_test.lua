@@ -97,7 +97,13 @@ local function run_test_case(t, tc, fn)
 	local got = fn(file)
 
 	if got ~= want then
-		t:error(("got %s, want %s"):format(got, want))
+		t:error(
+			("got %s, want %s\n%s"):format(
+				got and vim.fs.relpath(t:tmpdir(), got) or got,
+				want and vim.fs.relpath(t:tmpdir(), want) or want,
+				vim.inspect(tc)
+			)
+		)
 	end
 end
 
@@ -280,9 +286,330 @@ local function test_python_project_source_of(t)
 	end
 end
 
+local function test_ansible_project_test_of(t)
+	---@type TestCase[]
+	local tests = {
+		{
+			name = "test exists",
+			files = {
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/plugins/filter/a_test.py",
+			},
+			file = "plugins/filter/a.py",
+			want = "tests/plugins/filter/a_test.py",
+		},
+		{
+			name = "nonexistent test",
+			files = { "pytest.ini", "plugins/filter/a.py" },
+			file = "plugins/filter/a.py",
+			want = "tests/plugins/filter/a_test.py",
+		},
+		{
+			name = "source directly under root",
+			files = { "pytest.ini", "a.py" },
+			file = "a.py",
+			want = "tests/a_test.py",
+		},
+		{
+			name = "source under src",
+			files = { "pytest.ini", "src/a.py" },
+			file = "src/a.py",
+			want = "tests/src/a_test.py",
+		},
+		{
+			name = "test of test",
+			files = {
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/plugins/filter/a_test.py",
+			},
+			file = "tests/plugins/filter/a_test.py",
+		},
+		{
+			name = "source under tests",
+			files = { "pytest.ini", "tests/plugins/filter/a.py" },
+			file = "tests/plugins/filter/a.py",
+		},
+		{
+			name = "package init",
+			files = { "pytest.ini", "plugins/__init__.py" },
+			file = "plugins/__init__.py",
+		},
+		{
+			name = "conftest under tests",
+			files = { "pytest.ini", "tests/conftest.py" },
+			file = "tests/conftest.py",
+		},
+		{
+			name = "project in python project",
+			files = {
+				"pyproject.toml",
+				"lab/pytest.ini",
+				"lab/plugins/filter/a.py",
+			},
+			file = "lab/plugins/filter/a.py",
+			want = "lab/tests/plugins/filter/a_test.py",
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			run_test_case(t, tc, related_file.test_of)
+		end)
+	end
+end
+
+local function test_ansible_project_source_of(t)
+	---@type TestCase[]
+	local tests = {
+		{
+			name = "source exists",
+			files = {
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/plugins/filter/a_test.py",
+			},
+			file = "tests/plugins/filter/a_test.py",
+			want = "plugins/filter/a.py",
+		},
+		{
+			name = "nonexistent test",
+			files = { "pytest.ini", "plugins/filter/a.py" },
+			file = "tests/plugins/filter/a_test.py",
+			want = "plugins/filter/a.py",
+		},
+		{
+			name = "nonexistent source",
+			files = { "pytest.ini", "tests/plugins/filter/a_test.py" },
+			file = "tests/plugins/filter/a_test.py",
+		},
+		{
+			name = "test directly under tests",
+			files = { "pytest.ini", "a.py", "tests/a_test.py" },
+			file = "tests/a_test.py",
+			want = "a.py",
+		},
+		{
+			name = "source of source",
+			files = {
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/plugins/filter/a_test.py",
+			},
+			file = "plugins/filter/a.py",
+		},
+		{
+			name = "test outside tests",
+			files = {
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"plugins/filter/a_test.py",
+			},
+			file = "plugins/filter/a_test.py",
+		},
+		{
+			name = "test under tests unit",
+			files = {
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/unit/plugins/filter/a_test.py",
+			},
+			file = "tests/unit/plugins/filter/a_test.py",
+		},
+		{
+			name = "conftest",
+			files = { "pytest.ini", "tests/conftest.py" },
+			file = "tests/conftest.py",
+		},
+		{
+			name = "project in python project",
+			files = {
+				"pyproject.toml",
+				"lab/pytest.ini",
+				"lab/plugins/filter/a.py",
+				"lab/tests/plugins/filter/a_test.py",
+			},
+			file = "lab/tests/plugins/filter/a_test.py",
+			want = "lab/plugins/filter/a.py",
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			run_test_case(t, tc, related_file.source_of)
+		end)
+	end
+end
+
+local function test_ansible_collection_test_of(t)
+	---@type TestCase[]
+	local tests = {
+		{
+			name = "test exists",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/unit/plugins/filter/a_test.py",
+			},
+			file = "plugins/filter/a.py",
+			want = "tests/unit/plugins/filter/a_test.py",
+		},
+		{
+			name = "nonexistent test",
+			files = { "galaxy.yml", "pytest.ini", "plugins/filter/a.py" },
+			file = "plugins/filter/a.py",
+			want = "tests/unit/plugins/filter/a_test.py",
+		},
+		{
+			name = "collection without pytest.ini",
+			files = { "galaxy.yml", "plugins/filter/a.py" },
+			file = "plugins/filter/a.py",
+			want = "tests/unit/plugins/filter/a_test.py",
+		},
+		{
+			name = "test of test",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/unit/plugins/filter/a_test.py",
+			},
+			file = "tests/unit/plugins/filter/a_test.py",
+		},
+		{
+			name = "source under tests unit",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"tests/unit/plugins/filter/a.py",
+			},
+			file = "tests/unit/plugins/filter/a.py",
+		},
+		{
+			name = "source under tests integration",
+			files = { "galaxy.yml", "pytest.ini", "tests/integration/a.py" },
+			file = "tests/integration/a.py",
+		},
+		{
+			name = "package init",
+			files = { "galaxy.yml", "pytest.ini", "plugins/__init__.py" },
+			file = "plugins/__init__.py",
+		},
+		{
+			name = "conftest under tests unit",
+			files = { "galaxy.yml", "pytest.ini", "tests/unit/conftest.py" },
+			file = "tests/unit/conftest.py",
+		},
+		{
+			name = "collection in python project",
+			files = {
+				"pyproject.toml",
+				"collections/lab/x/galaxy.yml",
+				"collections/lab/x/pytest.ini",
+				"collections/lab/x/plugins/filter/a.py",
+			},
+			file = "collections/lab/x/plugins/filter/a.py",
+			want = "collections/lab/x/tests/unit/plugins/filter/a_test.py",
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			run_test_case(t, tc, related_file.test_of)
+		end)
+	end
+end
+
+local function test_ansible_collection_source_of(t)
+	---@type TestCase[]
+	local tests = {
+		{
+			name = "source exists",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/unit/plugins/filter/a_test.py",
+			},
+			file = "tests/unit/plugins/filter/a_test.py",
+			want = "plugins/filter/a.py",
+		},
+		{
+			name = "nonexistent test",
+			files = { "galaxy.yml", "pytest.ini", "plugins/filter/a.py" },
+			file = "tests/unit/plugins/filter/a_test.py",
+			want = "plugins/filter/a.py",
+		},
+		{
+			name = "nonexistent source",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"tests/unit/plugins/filter/a_test.py",
+			},
+			file = "tests/unit/plugins/filter/a_test.py",
+		},
+		{
+			name = "source of source",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/unit/plugins/filter/a_test.py",
+			},
+			file = "plugins/filter/a.py",
+		},
+		{
+			name = "test outside tests unit",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/plugins/filter/a_test.py",
+			},
+			file = "tests/plugins/filter/a_test.py",
+		},
+		{
+			name = "test under tests integration",
+			files = {
+				"galaxy.yml",
+				"pytest.ini",
+				"plugins/filter/a.py",
+				"tests/integration/plugins/filter/a_test.py",
+			},
+			file = "tests/integration/plugins/filter/a_test.py",
+		},
+		{
+			name = "conftest",
+			files = { "galaxy.yml", "pytest.ini", "tests/unit/conftest.py" },
+			file = "tests/unit/conftest.py",
+		},
+		{
+			name = "collection in python project",
+			files = {
+				"pyproject.toml",
+				"collections/lab/x/galaxy.yml",
+				"collections/lab/x/pytest.ini",
+				"collections/lab/x/plugins/filter/a.py",
+				"collections/lab/x/tests/unit/plugins/filter/a_test.py",
+			},
+			file = "collections/lab/x/tests/unit/plugins/filter/a_test.py",
+			want = "collections/lab/x/plugins/filter/a.py",
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			run_test_case(t, tc, related_file.source_of)
+		end)
+	end
+end
+
 function suite.test_related_file(t)
 	t:run("python project test of", test_python_project_test_of)
 	t:run("python project source of", test_python_project_source_of)
+	t:run("ansible project test of", test_ansible_project_test_of)
+	t:run("ansible project source of", test_ansible_project_source_of)
+	t:run("ansible collection test of", test_ansible_collection_test_of)
+	t:run("ansible collection source of", test_ansible_collection_source_of)
 end
 
 local function test_main(suite)

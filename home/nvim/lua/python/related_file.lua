@@ -80,7 +80,8 @@ local function get_test_from_source(base, src, src_prefix, test_prefix)
 		return nil
 	end
 
-	if vim.startswith(relpath, test_prefix) then
+	local test_root = test_prefix:match("^[^/]+/")
+	if vim.startswith(relpath, test_root) then
 		-- skip a source file in the tests folder
 		return nil
 	end
