@@ -110,3 +110,79 @@ def test_pw_useradd_error_reports_groups(user_migrate, groups, want_msg):
     assert exc.value.user == user
     assert exc.value.supplemental_groups == sorted(groups)
     assert not pw.changed
+
+
+def test_user_from_passwd(user_migrate):
+    want = user_migrate.User(
+        name="root",
+        uid=1,
+        gid=2,
+        gecos="Charlie &",
+        home="/root",
+        shell="/bin/sh",
+    )
+
+    got = user_migrate.User.from_passwd(
+        "root:*:1:2::0:0:Charlie &:/root:/bin/sh"
+    )
+
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param(
+            "root:*:1:2::0:0:Charlie &:/root",
+            id="missing shell",
+        ),
+        pytest.param(
+            "root:*:a:2::0:0:Charlie &:/root:/bin/sh",
+            id="uid is not int",
+        ),
+        pytest.param(
+            "root:*:1:a::0:0:Charlie &:/root:/bin/sh",
+            id="gid is not int",
+        ),
+    ],
+)
+def test_user_from_passwd_error(user_migrate, record):
+    with pytest.raises(user_migrate.PasswdRecordError) as ex:
+        user_migrate.User.from_passwd(record)
+
+    assert ex.value.record == record
+
+
+@pytest.mark.parametrize(
+    "record, users",
+    [
+        pytest.param("group:*:1:", frozenset(), id="no users"),
+        pytest.param("group:*:1:a,b", frozenset(["a", "b"]), id="users"),
+    ],
+)
+def test_group_from_group(user_migrate, record, users):
+    want = user_migrate.Group(name="group", gid=1, users=users)
+
+    got = user_migrate.Group.from_group(record)
+
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        pytest.param(
+            "group:*:1",
+            id="missing users",
+        ),
+        pytest.param(
+            "group:*:z:a,b",
+            id="gid is not int",
+        ),
+    ],
+)
+def test_group_from_group_error(user_migrate, record):
+    with pytest.raises(user_migrate.GroupRecordError) as ex:
+        user_migrate.Group.from_group(record)
+
+    assert ex.value.record == record

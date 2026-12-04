@@ -123,6 +123,32 @@ class UserShowError(error.LabError):
         super().__init__(f"failed to show user\n{stderr}")
 
 
+class PasswdRecordError(error.LabError):
+    """Invalid passwd record."""
+
+    def __init__(self, record: str) -> None:
+        """Initialize PasswdRecordError.
+
+        Args:
+            record: invalid record.
+        """
+        super().__init__(f"invalid passwd record: {record}")
+        self.record = record
+
+
+class GroupRecordError(error.LabError):
+    """Invalid group record."""
+
+    def __init__(self, record: str) -> None:
+        """Initialize GroupRecordError.
+
+        Args:
+            record: invalid record.
+        """
+        super().__init__(f"invalid group record: {record}")
+        self.record = record
+
+
 @dataclasses.dataclass(eq=True, frozen=True)
 class User:
     """Describes a user from `getent passwd`."""
@@ -157,14 +183,17 @@ class User:
     def from_passwd(cls, record: str) -> User:
         """Create a User from a passwd(5) record."""
         tokens = record.split(sep=":")
-        return cls(
-            name=tokens[cls._PasswdIndex.NAME],
-            uid=int(tokens[cls._PasswdIndex.UID]),
-            gid=int(tokens[cls._PasswdIndex.GID]),
-            gecos=tokens[cls._PasswdIndex.GECOS],
-            home=tokens[cls._PasswdIndex.HOME],
-            shell=tokens[cls._PasswdIndex.SHELL],
-        )
+        try:
+            return cls(
+                name=tokens[cls._PasswdIndex.NAME],
+                uid=int(tokens[cls._PasswdIndex.UID]),
+                gid=int(tokens[cls._PasswdIndex.GID]),
+                gecos=tokens[cls._PasswdIndex.GECOS],
+                home=tokens[cls._PasswdIndex.HOME],
+                shell=tokens[cls._PasswdIndex.SHELL],
+            )
+        except (IndexError, ValueError) as ex:
+            raise PasswdRecordError(record) from ex
 
 
 @dataclasses.dataclass(eq=True, frozen=True)
@@ -195,11 +224,16 @@ class Group:
     def from_group(cls, record: str) -> Group:
         """Create a Group from a group(5) record."""
         tokens = record.split(sep=":")
-        return cls(
-            name=tokens[cls._GroupIndex.NAME],
-            gid=int(tokens[cls._GroupIndex.GID]),
-            users=frozenset(tokens[cls._GroupIndex.USERS].split(",")),
-        )
+        try:
+            return cls(
+                name=tokens[cls._GroupIndex.NAME],
+                gid=int(tokens[cls._GroupIndex.GID]),
+                users=frozenset(
+                    u for u in tokens[cls._GroupIndex.USERS].split(",") if u
+                ),
+            )
+        except (IndexError, ValueError) as ex:
+            raise GroupRecordError(record) from ex
 
 
 class PW:
@@ -395,6 +429,7 @@ class PW:
 
         Raises:
             UserShowError: when pw usershow fails.
+            PasswdRecordError: failed to parse a passwd record.
 
         Returns:
             A list of users.
@@ -506,6 +541,7 @@ class PW:
 
         Raises:
             GroupShowError: when pw groupshow fails.
+            GroupRecordError: failed to parse a group record.
 
         Returns:
             A list of groups.
@@ -576,6 +612,8 @@ class UserMigrator:
         Raises:
             UserNotFoundError: some of the users are missing at the source.
             UserShowError, GroupShowError: failed to list users or groups.
+            PasswdRecordError: failed to parse a passwd record.
+            GroupRecordError: failed to parse a group record.
             UserAddError, GroupAddError: failed to add a user or a group.
             UserModError, GroupModError: failed to modify a user or a group.
         """
