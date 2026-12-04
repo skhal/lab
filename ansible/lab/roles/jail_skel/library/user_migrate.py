@@ -746,10 +746,13 @@ class UserMigrator:
 
 
 def run(module: basic.AnsibleModule) -> dict:
-    """Run the module.
+    """Migrate the requested users and their groups to the dest root dir.
+
+    Args:
+        module: Ansible module.
 
     Returns:
-        A dictionary of changes.
+        The module result with migrated users, groups, changed flag, and diff.
     """
     users = module.params["name"]
     dest = module.params["dest"]
@@ -766,7 +769,7 @@ def run(module: basic.AnsibleModule) -> dict:
 
 
 def main() -> None:
-    """Module's entry point."""
+    """Parse the arguments, run the migration, and report the result."""
     module = basic.AnsibleModule(
         argument_spec=dict(
             name=dict(type="list", elements="str", required=True),
