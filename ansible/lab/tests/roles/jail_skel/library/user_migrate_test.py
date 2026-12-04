@@ -186,3 +186,170 @@ def test_group_from_group_error(user_migrate, record):
         user_migrate.Group.from_group(record)
 
     assert ex.value.record == record
+
+
+_SRC_PASSWD = """\
+root:*:0:0::0:0:Charlie &:/root:/bin/sh
+foo:*:1001:1001::0:0:Foo:/home/foo:/bin/sh
+bar:*:1002:1002::0:0:Bar:/home/bar:/bin/sh
+"""
+
+_SRC_GROUP = """\
+wheel:*:0:root,foo
+foo:*:1001:
+bar:*:1002:
+staff:*:20:bar
+"""
+
+
+class FakePW:
+    """Answers pw(8) list commands from a database per rootdir.
+
+    It records the write commands as (rootdir, command, name).
+    """
+
+    def __init__(
+        self, dbs: dict[str | None, tuple[str, str]], check_mode: bool = False
+    ) -> None:
+        self.dbs = dbs
+        self.check_mode = check_mode
+        self.commands: list[list[str]] = []
+        self.writes: list[tuple[str | None, str, str]] = []
+
+    def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
+        rootdir, args = None, list(cmd[1:])
+        if args[0] == "-R":
+            rootdir, args = args[1], args[2:]
+
+        if args == ["usershow", "-a"]:
+            return os.EX_OK, self.dbs[rootdir][0], ""
+        if args == ["groupshow", "-a"]:
+            return os.EX_OK, self.dbs[rootdir][1], ""
+
+        self.commands.append(list(cmd))
+        self.writes.append((rootdir, args[0], args[args.index("-n") + 1]))
+        return os.EX_OK, "", ""
+
+
+def test_migrate_no_users(user_migrate):
+    fake = FakePW({})
+    um = user_migrate.UserMigrator(fake)
+
+    um.migrate([], "/jail")
+
+    assert not fake.writes
+    assert not um.changed
+
+
+@pytest.mark.parametrize(
+    "src, users, want",
+    [
+        pytest.param(("", ""), ["foo"], ["foo"], id="empty source"),
+        pytest.param(
+            (_SRC_PASSWD, _SRC_GROUP),
+            ["foo", "baz", "qux"],
+            ["baz", "qux"],
+            id="missing users",
+        ),
+    ],
+)
+def test_migrate_user_not_found(user_migrate, src, users, want):
+    fake = FakePW({None: src})
+    um = user_migrate.UserMigrator(fake)
+
+    with pytest.raises(user_migrate.UserNotFoundError) as ex:
+        um.migrate(users, "/jail")
+
+    assert ex.value.users == want
+    assert not fake.writes
+
+
+def test_migrate_add(user_migrate, tmp_path):
+    dest = str(tmp_path / "jail")
+    fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP)})
+    um = user_migrate.UserMigrator(fake)
+
+    um.migrate(["foo"], dest)
+
+    assert sorted(fake.writes) == [
+        (dest, "groupadd", "foo"),
+        (dest, "groupadd", "wheel"),
+        (dest, "useradd", "foo"),
+    ]
+    assert fake.writes[-1] == (dest, "useradd", "foo")
+    assert sorted(um.migrated_groups) == ["foo", "wheel"]
+    assert um.migrated_users == ["foo"]
+    assert um.changed
+
+
+@pytest.mark.parametrize(
+    "src_group",
+    [
+        pytest.param(_SRC_GROUP, id="supplemental"),
+        pytest.param(
+            _SRC_GROUP.replace("foo:*:1001:", "foo:*:1001:foo"),
+            id="member of primary group",
+        ),
+    ],
+)
+def test_migrate_add_supplemental_groups(user_migrate, tmp_path, src_group):
+    dest = str(tmp_path / "jail")
+    fake = FakePW({None: (_SRC_PASSWD, src_group)})
+    um = user_migrate.UserMigrator(fake)
+
+    um.migrate(["foo"], dest)
+
+    useradd = fake.commands[-1]
+    assert useradd[useradd.index("-G") + 1] == "0"
+
+
+def test_migrate_modify(user_migrate, tmp_path):
+    dest = str(tmp_path)
+    dst_passwd = "foo:*:1001:1001::0:0:Foo:/home/foo:/bin/csh\n"
+    dst_group = "wheel:*:0:root\nfoo:*:1001:\n"
+    fake = FakePW(
+        {None: (_SRC_PASSWD, _SRC_GROUP), dest: (dst_passwd, dst_group)}
+    )
+    um = user_migrate.UserMigrator(fake)
+
+    um.migrate(["foo"], dest)
+
+    assert fake.writes == [
+        (dest, "groupmod", "wheel"),
+        (dest, "usermod", "foo"),
+    ]
+    assert um.migrated_groups == ["wheel"]
+    assert um.migrated_users == ["foo"]
+    assert um.changed
+
+
+def test_migrate_up_to_date(user_migrate, tmp_path):
+    dest = str(tmp_path)
+    fake = FakePW(
+        {None: (_SRC_PASSWD, _SRC_GROUP), dest: (_SRC_PASSWD, _SRC_GROUP)}
+    )
+    um = user_migrate.UserMigrator(fake)
+
+    um.migrate(["foo"], dest)
+
+    assert not fake.writes
+    assert not um.migrated_groups
+    assert not um.migrated_users
+    assert not um.changed
+    assert not um.diff
+
+
+def test_migrate_check_mode(user_migrate, tmp_path):
+    dest = str(tmp_path / "jail")
+    fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP)}, check_mode=True)
+    um = user_migrate.UserMigrator(fake)
+
+    um.migrate(["foo"], dest)
+
+    assert not fake.writes
+    assert sorted(d["after_header"] for d in um.diff) == [
+        "group: foo",
+        "group: wheel",
+        "user: foo",
+    ]
+    assert um.changed
