@@ -80,9 +80,8 @@ function suite.test_location_list(t)
 	for _, tc in ipairs(tests) do
 		t:run(tc.name, function(t)
 			t:log(("test case: %s"):format(vim.inspect(tc)))
-			local items = vim.deepcopy(tc.items)
 
-			local got = vim.iter(location_list.group(items))
+			local got = vim.iter(location_list.group(tc.items))
 				:map(location_list.rename)
 				:totable()
 
