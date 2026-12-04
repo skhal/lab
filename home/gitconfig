@@ -26,6 +26,8 @@
   #   git week path
   week = "!bydate() { [ -x ./git/log-bydate ] && ./git/log-bydate || cut -d ' ' -f 1,3-; }; week() { dow=`date +%u`; since=`date -j -v-${dow}d +%Y-%m-%dT00:00:00` ; [ -t 1 ] && color='--color' || color=; git '_x' ${color} --since=${since} --date=short --format='%ad %C(auto)%h%d %s' "$@" | bydate; }; week"
 
+  recommit = !git commit -e -F `git rev-parse --git-dir`/COMMIT_EDITMSG
+
 [commit]
 	gpgsign = true
 
