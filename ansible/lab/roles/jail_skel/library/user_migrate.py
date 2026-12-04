@@ -571,7 +571,17 @@ class AdminDB:
 
 
 class UserMigrator:
-    """Migrates users between different root dirs."""
+    """Migrates users to the target root dir.
+
+    It ensures that requested users exist at the root dir and does not remove
+    the users from the source. The migration covers:
+
+    - users and primary groups
+    - supplementary groups
+
+    It does not recursively migrate non-requested members of supplementary
+    groups.
+    """
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
         """Initialize UserMigrator.
@@ -607,7 +617,7 @@ class UserMigrator:
         return self._diff
 
     def migrate(self, users: list[str], dest: str) -> None:
-        """Migrates users to the destination root dir.
+        """Migrate users to the target root dir.
 
         Raises:
             UserNotFoundError: some of the users are missing at the source.
@@ -620,12 +630,7 @@ class UserMigrator:
         if not users:
             return
 
-        src_admdb = self._getent()
-        if src_admdb.empty():
-            raise UserNotFoundError(*users)
-
-        # all requested users must be present at the source.
-        src_admdb, src_missing_users = self._filter(src_admdb, users)
+        src_admdb, src_missing_users = self._filter(self._getent(), users)
         if src_missing_users:
             raise UserNotFoundError(*src_missing_users)
 
@@ -648,8 +653,22 @@ class UserMigrator:
     def _filter(
         self, db: AdminDB, users: list[str]
     ) -> tuple[AdminDB, list[str]]:
+        """Filter out users and groups from db that are not related to users.
+
+        Db entries are related to the users if:
+
+        - a user is listed in the users.
+        - a group has a member from the users list.
+
+        Args:
+            db: user database.
+            users: requested users.
+
+        Returns:
+            A filtered user database and a list of missing users.
+        """
         if db.empty():
-            return db, []
+            return db, users
 
         requested_users = set(users)
 

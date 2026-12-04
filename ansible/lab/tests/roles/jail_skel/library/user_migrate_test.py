@@ -241,6 +241,18 @@ def test_migrate_no_users(user_migrate):
     assert not um.changed
 
 
+def test_migrate_no_source_users(user_migrate):
+    fake = FakePW({None: ("", "")})
+    um = user_migrate.UserMigrator(fake)
+
+    with pytest.raises(user_migrate.UserNotFoundError) as ex:
+        um.migrate(["a"], "/jail")
+
+    assert ex.value.users == ["a"]
+    assert not fake.writes
+    assert not um.changed
+
+
 @pytest.mark.parametrize(
     "src, users, want",
     [
