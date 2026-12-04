@@ -262,8 +262,12 @@ local M = {
 ---  `:help vim.lsp.LocationOpts.OnList`.
 function M.on_list(opts)
 	opts.title = "Document symbols"
-	opts.items = M.group(opts.items)
+
+	local items = M.group(opts.items)
+	opts.items = vim.iter(items):map(M.rename):totable()
+
 	opts.quickfixtextfunc = M.quickfixtextfunc
+
 	vim.fn.setloclist(opts.winid, {}, " ", opts)
 	vim.cmd.lopen()
 end
@@ -279,11 +283,7 @@ function M.group(items)
 		item.ident = item.text:gsub("^%[%w+%] ", "")
 		lt:add(item)
 	end
-	return vim.iter(lt:flatten())
-		:map(function(o)
-			return M.rename(o)
-		end)
-		:totable()
+	return lt:flatten()
 end
 
 --- Replace the "[Kind]" prefix in the text of a location item with the kind
