@@ -25,14 +25,20 @@
 # Claude also returns the commit message with its findings fixed. If the
 # commit runs in a terminal, claude-grammar shows the diff of the message on
 # /dev/tty and asks to apply it. On yes, it writes the fixed message to the
-# message file, and git commits it. Findings in the staged diff still fail
-# the commit: fix them in the files.
+# message file, and git commits it.
+#
+# Findings in the staged diff fail the commit. claude-grammar applies each of
+# them to its file in the work tree, like a formatter, if the quoted text
+# occurs on the finding's line exactly once. Review the fixes with git diff,
+# stage them, and fix the rest by hand. If a fix touches lines next to
+# unstaged changes, pre-commit rolls back the fixes and keeps the changes.
 
 set -e
 
 msg_=$1
 model_=sonnet
 max_lines_=${GRAMMAR_MAX_LINES:-2000}
+top_=$(git rev-parse --show-toplevel)
 
 if ! command -v claude >/dev/null 2>&1; then
   echo "claude-grammar: [not available] claude is not installed, skip"
@@ -70,12 +76,51 @@ section() {
   ' "${tmp_}/review"
 }
 
+# fix applies a diff finding to its file in the work tree. The finding is
+#
+#   path:line: "quoted text" -> "fixed text" (short reason)
+#
+# fix replaces the quoted text on that line only if it occurs there once,
+# and fails otherwise.
+fix() {
+  fix_path_=$(printf '%s\n' "$1" \
+    | sed -n 's/^\([^:]*\):[0-9][0-9]*: ".*" -> ".*" (.*)$/\1/p')
+  fix_line_=$(printf '%s\n' "$1" \
+    | sed -n 's/^[^:]*:\([0-9][0-9]*\): ".*" -> ".*" (.*)$/\1/p')
+  fix_old_=$(printf '%s\n' "$1" \
+    | sed -n 's/^[^:]*:[0-9][0-9]*: "\(.*\)" -> ".*" (.*)$/\1/p')
+  fix_new_=$(printf '%s\n' "$1" \
+    | sed -n 's/^[^:]*:[0-9][0-9]*: ".*" -> "\(.*\)" (.*)$/\1/p')
+  if [ -z "${fix_path_}" ] || [ -z "${fix_old_}" ]; then
+    return 1
+  fi
+  fix_file_="${top_}/${fix_path_}"
+  if [ ! -f "${fix_file_}" ]; then
+    return 1
+  fi
+  # awk -v processes escapes; pass the texts in the environment instead.
+  OLD="${fix_old_}" NEW="${fix_new_}" awk -v n="${fix_line_}" '
+    NR == n {
+      old = ENVIRON["OLD"]
+      i = index($0, old)
+      if (i > 0 && index(substr($0, i + length(old)), old) == 0) {
+        $0 = substr($0, 1, i - 1) ENVIRON["NEW"] substr($0, i + length(old))
+        fixed = 1
+      }
+    }
+    { print }
+    END { exit !fixed }
+  ' "${fix_file_}" >"${tmp_}/fixed-file" || return 1
+  # cat keeps the file mode, unlike mv.
+  cat "${tmp_}/fixed-file" >"${fix_file_}"
+}
+
 # skill_ is the skill body without the YAML front matter.
 skill_=$(awk '
   NR == 1 && /^---$/ { fm = 1; next }
   fm && /^---$/ { fm = 0; next }
   !fm
-' "$(git rev-parse --show-toplevel)/.agents/skills/grammar/SKILL.md")
+' "${top_}/.agents/skills/grammar/SKILL.md")
 
 # The message file ends with git comments and, with commit -v, the diff
 # after the scissors line. Keep the message only.
@@ -161,7 +206,20 @@ if [ -n "${message_findings_}" ]; then
 fi
 
 if [ -n "${diff_findings_}" ]; then
-  printf '%s\n' "${diff_findings_}"
+  fixed_=0
+  while IFS= read -r finding_; do
+    if fix "${finding_}"; then
+      printf '%s [fixed]\n' "${finding_}"
+      fixed_=1
+    else
+      printf '%s\n' "${finding_}"
+    fi
+  done <<EOF
+${diff_findings_}
+EOF
+  if [ "${fixed_}" -gt 0 ]; then
+    echo "claude-grammar: applied the [fixed] findings to the work tree, review them with git diff"
+  fi
   status_=1
 fi
 
