@@ -630,17 +630,17 @@ class UserMigrator:
         if not users:
             return
 
-        src_admdb, src_missing_users = self._filter(self._getent(), users)
-        if src_missing_users:
-            raise UserNotFoundError(*src_missing_users)
+        srcdb, missing_users = self._filter(self._getent(), users)
+        if missing_users:
+            raise UserNotFoundError(*missing_users)
 
-        dst_admdb = AdminDB([], [])
+        dstdb = AdminDB([], [])
         if os.path.exists(dest):
-            dst_admdb = self._getent(dest)
+            dstdb = self._getent(dest)
 
-        add_admdb, mod_admdb = self._difference(src_admdb, dst_admdb)
+        adddb, moddb = self._difference(srcdb, dstdb)
 
-        self._migrate(add_admdb, mod_admdb, dest)
+        self._migrate(adddb, moddb, dest)
 
     def _getent(self, rootdir: str | None = None) -> AdminDB:
         pw = PW(self._runner, rootdir=rootdir)
@@ -715,6 +715,16 @@ class UserMigrator:
         return add_from_x, mod_from_x
 
     def _migrate(self, add_db: AdminDB, mod_db: AdminDB, rootdir: str) -> None:
+        """Add and modify users and groups at rootdir.
+
+        Add users and groups from add_db at rootdir. Modify users and groups
+        from mod_db at rootdir.
+
+        Args:
+            add_db: users and groups to add.
+            mod_db: users and groups to modify.
+            rootdir: target root dir.
+        """
         self._add(add_db, rootdir)
         self._modify(mod_db, rootdir)
 
@@ -724,25 +734,36 @@ class UserMigrator:
 
         pw = PW(self._runner, rootdir=rootdir)
 
-        group_users = {}
-        for g in db.groups:
+        user_groups = self._add_groups(pw, db.groups)
+        self._add_users(pw, db.users, user_groups)
+
+        self._changed |= pw.changed
+        self._diff.extend(pw.diff)
+
+    def _add_groups(self, pw: PW, groups: list[Group]) -> dict[str, set[int]]:
+        user_groups = {}
+
+        user_groups = {}
+        for g in groups:
             for u in g.users:
-                group_users.setdefault(u, set()).add(g.gid)
+                user_groups.setdefault(u, set()).add(g.gid)
             pw.groupadd(g)
 
-        self._migrated_groups.extend(g.name for g in db.groups)
+        self._migrated_groups.extend(g.name for g in groups)
 
-        for u in db.users:
-            supplemental_groups = group_users.get(u.name, set())
+        return user_groups
+
+    def _add_users(
+        self, pw: PW, users: list[User], user_groups: dict[str, set[int]]
+    ) -> None:
+        for u in users:
+            supplemental_groups = user_groups.get(u.name, set())
             if u.gid in supplemental_groups:
                 supplemental_groups.remove(u.gid)
 
             pw.useradd(u, supplemental_groups)
 
-        self._migrated_users.extend(u.name for u in db.users)
-
-        self._changed |= pw.changed
-        self._diff.extend(pw.diff)
+        self._migrated_users.extend(u.name for u in users)
 
     def _modify(self, db: AdminDB, rootdir: str) -> None:
         if db.empty():
@@ -750,18 +771,23 @@ class UserMigrator:
 
         pw = PW(self._runner, rootdir=rootdir)
 
-        for g in db.groups:
-            pw.groupmod(g)
-
-        self._migrated_groups.extend(g.name for g in db.groups)
-
-        for u in db.users:
-            pw.usermod(u)
-
-        self._migrated_users.extend(u.name for u in db.users)
+        self._modify_groups(pw, db.groups)
+        self._modify_users(pw, db.users)
 
         self._changed |= pw.changed
         self._diff.extend(pw.diff)
+
+    def _modify_groups(self, pw: PW, groups: list[Group]) -> None:
+        for g in groups:
+            pw.groupmod(g)
+
+        self._migrated_groups.extend(g.name for g in groups)
+
+    def _modify_users(self, pw: PW, users: list[User]) -> None:
+        for u in users:
+            pw.usermod(u)
+
+        self._migrated_users.extend(u.name for u in users)
 
 
 def run(module: basic.AnsibleModule) -> dict:
