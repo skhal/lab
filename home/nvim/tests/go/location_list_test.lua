@@ -82,7 +82,8 @@ function suite.test_location_list(t)
 			t:log(("test case: %s"):format(vim.inspect(tc)))
 
 			local got = vim.iter(location_list.group(tc.items))
-				:map(location_list.rename)
+				:map(location_list.label)
+				:map(location_list.format)
 				:totable()
 
 			local texts = vim.tbl_map(function(o)

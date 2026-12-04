@@ -12,6 +12,14 @@
 ---@field kind string item kind, such as "Method".
 ---@field item table location item from the LSP.
 
+--- Display parts of a location item, see [M.label] and [M.format].
+---
+---@class go.location_list.Label
+---@field item table location item from the LSP.
+---@field letter string kind letter, lowercase for unexported names.
+---@field name string name without the receiver, such as "Bar".
+---@field prefix string indentation, empty for top-level items.
+
 --- Hierarchy of location items with structure fields and methods stored in
 --- a structure block. It groups methods by structure type in method
 --- declaration order, see [LocationTree.add].
@@ -284,7 +292,7 @@ function M.on_list(opts)
 	opts.title = "Document symbols"
 
 	local items = M.group(opts.items)
-	opts.items = vim.iter(items):map(M.rename):totable()
+	opts.items = vim.iter(items):map(M.label):map(M.format):totable()
 
 	opts.quickfixtextfunc = M.quickfixtextfunc
 
@@ -311,26 +319,39 @@ function M.group(items)
 	return lt:flatten()
 end
 
---- Copy the wrapped location item and set its text to the kind letter from
---- [M.renames.kind] and the identifier. Use a lowercase letter for
---- unexported names and indent fields and methods.
+--- Label a wrapped location item: take the kind letter from
+--- [M.renames.kind], lowercase for unexported names, strip the receiver from
+--- method names, and indent fields and methods.
 ---
 ---@param item go.location_list.LocationItemWrapper wrapped location item.
----@return table item copy of the location item with the new text.
-function M.rename(item)
-	local kind = M.renames.kind[item.kind] or item.kind
+---@return go.location_list.Label label display parts of the item.
+function M.label(item)
+	local letter = M.renames.kind[item.kind] or item.kind
 	local name = item.ident
 	if item.kind == "Method" then
 		name = name:gsub("^%(%*?(%w+)%)%.", "")
 	end
 	if not name:match("^%u") then
-		kind = kind:lower()
+		letter = letter:lower()
 	end
-	local text = ("%s %s"):format(kind, name)
-	if M.indent.kind[item.kind] then
-		text = M.indentation .. text
-	end
-	return vim.tbl_extend("force", item.item, { text = text })
+	return {
+		-- keep-sorted start
+		item = item.item,
+		letter = letter,
+		name = name,
+		prefix = M.indent.kind[item.kind] and M.indentation or "",
+		-- keep-sorted end
+	}
+end
+
+--- Format a label into the "<prefix><letter> <name>" text of a copy of the
+--- location item.
+---
+---@param label go.location_list.Label display parts of the item.
+---@return table item copy of the location item with the new text.
+function M.format(label)
+	local text = ("%s%s %s"):format(label.prefix, label.letter, label.name)
+	return vim.tbl_extend("force", label.item, { text = text })
 end
 
 --- Show only the item text in the location list window, see
