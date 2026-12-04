@@ -3,6 +3,9 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
+-- Install plugins before the rest of the configuration requires them.
+require("config.pack")
+
 -- keep-sorted start
 require("config.color")
 require("config.complete")
