@@ -24,7 +24,8 @@
 #
 # Claude also returns the commit message with its findings fixed. If the
 # commit runs in a terminal, claude-grammar shows the diff of the message on
-# /dev/tty and asks to apply it. On yes, it writes the fixed message to the
+# /dev/tty, with the changed words in color unless NO_COLOR is set, and asks
+# to apply it. On yes, it writes the fixed message to the
 # message file, and git commits it.
 #
 # Findings in the staged diff fail the commit. claude-grammar applies each of
@@ -186,8 +187,14 @@ if [ -n "${message_findings_}" ]; then
     && (: </dev/tty) 2>/dev/null; then
     {
       printf '%s\n\n' "${message_findings_}"
-      diff -u -L "commit message" -L "fixed commit message" \
-        "${tmp_}/message" "${tmp_}/fixed" || true
+      if [ -n "${NO_COLOR}" ]; then
+        diff -u -L "commit message" -L "fixed commit message" \
+          "${tmp_}/message" "${tmp_}/fixed" || true
+      else
+        # sed drops the diff header with the temporary file paths.
+        git diff --no-index --color=always --word-diff=color \
+          "${tmp_}/message" "${tmp_}/fixed" | sed '1,4d' || true
+      fi
       printf '\nApply the fixed commit message? [y/N] '
     } >/dev/tty
     read -r answer_ </dev/tty || answer_=
