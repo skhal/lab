@@ -7,11 +7,11 @@
 ---@diagnostic disable: redefined-local
 
 local testing = require("testing")
-local location_list = require("go.location_list")
+local tree = require("go.location_list.tree")
 
 --- Test case.
 ---
----@class go.location_list_test.TestCase
+---@class go.location_list.tree_test.TestCase
 ---@field name string case name.
 ---@field items table[] LSP location items, see item().
 ---@field want string[] list of expected items.
@@ -23,7 +23,7 @@ end
 local suite = {}
 
 function suite.test_location_list(t)
-	---@type go.location_list_test.TestCase[]
+	---@type go.location_list.tree_test.TestCase[]
 	local tests = {
 		{
 			name = "top-level items",
@@ -81,9 +81,9 @@ function suite.test_location_list(t)
 		t:run(tc.name, function(t)
 			t:log(("test case: %s"):format(vim.inspect(tc)))
 
-			local got = vim.iter(location_list.group(tc.items))
-				:map(location_list.label)
-				:map(location_list.format)
+			local got = vim.iter(tree.group(tc.items))
+				:map(tree.label)
+				:map(tree.format)
 				:totable()
 
 			local texts = vim.tbl_map(function(o)
