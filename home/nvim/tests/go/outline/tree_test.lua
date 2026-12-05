@@ -7,11 +7,11 @@
 ---@diagnostic disable: redefined-local
 
 local testing = require("testing")
-local tree = require("go.location_list.tree")
+local tree = require("go.outline.tree")
 
 --- Test case.
 ---
----@class go.location_list.tree_test.TestCase
+---@class go.outline.tree_test.TestCase
 ---@field name string case name.
 ---@field items table[] LSP location items, see item().
 ---@field want string[] list of expected items.
@@ -23,7 +23,7 @@ end
 local suite = {}
 
 function suite.test_items(t)
-	---@type go.location_list.tree_test.TestCase[]
+	---@type go.outline.tree_test.TestCase[]
 	local tests = {
 		{
 			name = "top-level items",

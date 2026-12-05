@@ -3,9 +3,9 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
-local tree = require("go.location_list.tree")
+local tree = require("go.outline.tree")
 
-local namespace = vim.api.nvim_create_namespace("go-loclist")
+local namespace = vim.api.nvim_create_namespace("go.outline")
 
 --- Highlight exported and unexported names in the location list buffer.
 ---

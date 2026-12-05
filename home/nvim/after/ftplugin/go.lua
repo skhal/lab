@@ -5,7 +5,7 @@
 
 -- keep-sorted start
 local generate = require("go.generate")
-local location_list = require("go.location_list")
+local outline = require("go.outline")
 local related_file = require("go.related_file")
 local selector = require("file.selector")
 -- keep-sorted end
@@ -47,7 +47,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
 	callback = function(_)
 		vim.keymap.set("n", "gO", function()
 			vim.lsp.buf.document_symbol({
-				on_list = location_list.on_list,
+				on_list = outline.on_list,
 				loclist = true,
 			})
 		end, { buffer = true })

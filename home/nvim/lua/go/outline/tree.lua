@@ -3,12 +3,12 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
---- Internal implementation of the go.location_list module.
+--- Internal implementation of the go.outline module.
 
 --- Location item from the LSP with its identifier and kind, see [group].
 --- The wrapper leaves the item unchanged.
 ---
----@class go.location_list.LocationItemWrapper
+---@class go.outline.LocationItemWrapper
 ---@field ident string item text without the "[Kind] " prefix, such as
 ---  "(*Foo).Bar".
 ---@field kind string item kind, such as "Method".
@@ -16,7 +16,7 @@
 
 --- Display parts of a location item, see [label] and [format].
 ---
----@class go.location_list.Label
+---@class go.outline.Label
 ---@field item table location item from the LSP.
 ---@field letter string kind letter, lowercase for unexported names.
 ---@field name string name without the receiver, such as "Bar".
@@ -37,12 +37,12 @@
 --- The receiver type may also be declared in another file of the package, so
 --- it stays pending.
 ---
----@class go.location_list.LocationTree
----@field items go.location_list.LocationItemWrapper[] top-level items
+---@class go.outline.LocationTree
+---@field items go.outline.LocationItemWrapper[] top-level items
 ---  without fields and methods.
----@field structs table<string, {fields: go.location_list.LocationItemWrapper[], methods: go.location_list.LocationItemWrapper[]}>
+---@field structs table<string, {fields: go.outline.LocationItemWrapper[], methods: go.outline.LocationItemWrapper[]}>
 ---  fields and methods by struct type name.
----@field interfaces table<string, {methods: go.location_list.LocationItemWrapper[]}>
+---@field interfaces table<string, {methods: go.outline.LocationItemWrapper[]}>
 ---  methods by interface type name.
 ---@field last_name string? last structure or interface type name.
 ---@field pending table<string, boolean> set of structure type names with a
@@ -53,7 +53,7 @@ LocationTree.__index = LocationTree
 
 --- Create an empty LocationTree.
 ---
----@return go.location_list.LocationTree tree empty tree.
+---@return go.outline.LocationTree tree empty tree.
 function LocationTree.new()
 	local o = {
 		items = {},
@@ -81,7 +81,7 @@ end
 --- Add an item to the tree. Store field and method items under their
 --- structure, in declaration order, and everything else in the items list.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 function LocationTree:add(item)
 	local add = self._adders.kind[item.kind] or self._adders.default
 	add(self, item)
@@ -94,7 +94,7 @@ end
 --- Register a structure to receive fields and methods. The structure may
 --- already exist if method declarations precede type declaration.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 function LocationTree:_add_struct(item)
 	table.insert(self.items, item)
 	if self.structs[item.ident] then
@@ -109,7 +109,7 @@ end
 --- [self.last_name] to add interface methods, which do not have a receiver and
 --- come right after the interface type declaration.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 function LocationTree:_add_interface(item)
 	table.insert(self.items, item)
 	self.interfaces[item.ident] = {
@@ -129,7 +129,7 @@ end
 
 --- Attach a field to the structure.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 function LocationTree:_add_field(item)
 	table.insert(self.structs[self.last_name].fields, item)
 end
@@ -137,7 +137,7 @@ end
 --- Attach a method to the receiver type. Mark the structure "pending" if a
 --- method is declared before the receiver.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 function LocationTree:_add_method(item)
 	local name = item.ident:match("^%(%*?(%w+)%)")
 	if name ~= nil then
@@ -149,7 +149,7 @@ end
 
 --- Add the method item to the structure type name.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 ---@param name string name of the structure.
 function LocationTree:_add_struct_method(item, name)
 	local struct = self.structs[name]
@@ -162,7 +162,7 @@ end
 
 --- Add a method to the interface type [self.last_name].
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
 function LocationTree:_add_interface_method(item)
 	local interface = self.interfaces[self.last_name]
 	table.insert(interface.methods, item)
@@ -170,17 +170,17 @@ end
 
 --- Flattener of a LocationTree into a list of location items.
 ---
----@class go.location_list.LocationItemsCollector
----@field loctree go.location_list.LocationTree tree to flatten.
----@field items go.location_list.LocationItemWrapper[] collected items.
+---@class go.outline.LocationItemsCollector
+---@field loctree go.outline.LocationTree tree to flatten.
+---@field items go.outline.LocationItemWrapper[] collected items.
 ---@field private _collectors table item handlers by item kind.
 local LocationItemsCollector = {}
 LocationItemsCollector.__index = LocationItemsCollector
 
 --- Create a collector for a tree.
 ---
----@param lt go.location_list.LocationTree tree to flatten.
----@return go.location_list.LocationItemsCollector collector new collector.
+---@param lt go.outline.LocationTree tree to flatten.
+---@return go.outline.LocationItemsCollector collector new collector.
 function LocationItemsCollector.new(lt)
 	local o = {
 		loctree = lt,
@@ -203,7 +203,7 @@ end
 --- Collect the tree items: every structure followed by its fields and
 --- methods, then the methods of pending structures.
 ---
----@return go.location_list.LocationItemWrapper[] items flat list of items.
+---@return go.outline.LocationItemWrapper[] items flat list of items.
 function LocationItemsCollector:collect()
 	self.items = {}
 	for _, item in ipairs(self.loctree.items) do
@@ -253,7 +253,7 @@ end
 --- Flatten the tree into a list of items: every structure followed by its
 --- fields and methods. Methods of pending structures go to the end.
 ---
----@return go.location_list.LocationItemWrapper[] items flat list of items.
+---@return go.outline.LocationItemWrapper[] items flat list of items.
 function LocationTree:flatten()
 	return LocationItemsCollector.new(self):collect()
 end
@@ -288,7 +288,7 @@ local config = {
 --- declaration order. Wrap the items and leave them unchanged.
 ---
 ---@param items table[] location items from the LSP.
----@return go.location_list.LocationItemWrapper[] items grouped items.
+---@return go.outline.LocationItemWrapper[] items grouped items.
 local function group(items)
 	local lt = LocationTree.new()
 	for _, item in ipairs(items) do
@@ -307,8 +307,8 @@ end
 --- [config.renames.kind], lowercase for unexported names, strip the receiver
 --- from method names, and indent fields and methods.
 ---
----@param item go.location_list.LocationItemWrapper wrapped location item.
----@return go.location_list.Label label display parts of the item.
+---@param item go.outline.LocationItemWrapper wrapped location item.
+---@return go.outline.Label label display parts of the item.
 local function label(item)
 	local letter = config.renames.kind[item.kind] or item.kind
 	local name = item.ident
@@ -331,7 +331,7 @@ end
 --- Format a label into the "<prefix><letter> <name>" text of a copy of the
 --- location item.
 ---
----@param lbl go.location_list.Label display parts of the item.
+---@param lbl go.outline.Label display parts of the item.
 ---@return table item copy of the location item with the new text.
 local function format(lbl)
 	local text = ("%s%s %s"):format(lbl.prefix, lbl.letter, lbl.name)
