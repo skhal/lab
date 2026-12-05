@@ -258,7 +258,7 @@ function LocationTree:flatten()
 	return LocationItemsCollector.new(self):collect()
 end
 
-local M = {
+local config = {
 	indentation = "  ",
 	indent = {
 		kind = {
@@ -284,6 +284,8 @@ local M = {
 	},
 }
 
+local M = {}
+
 --- Group location items: structure fields and methods under their type, in
 --- declaration order. Wrap the items and leave them unchanged.
 ---
@@ -304,13 +306,13 @@ function M.group(items)
 end
 
 --- Label a wrapped location item: take the kind letter from
---- [M.renames.kind], lowercase for unexported names, strip the receiver from
---- method names, and indent fields and methods.
+--- [config.renames.kind], lowercase for unexported names, strip the receiver
+--- from method names, and indent fields and methods.
 ---
 ---@param item go.location_list.LocationItemWrapper wrapped location item.
 ---@return go.location_list.Label label display parts of the item.
 function M.label(item)
-	local letter = M.renames.kind[item.kind] or item.kind
+	local letter = config.renames.kind[item.kind] or item.kind
 	local name = item.ident
 	if item.kind == "Method" then
 		name = name:gsub("^%(%*?(%w+)%)%.", "")
@@ -323,7 +325,7 @@ function M.label(item)
 		item = item.item,
 		letter = letter,
 		name = name,
-		prefix = M.indent.kind[item.kind] and M.indentation or "",
+		prefix = config.indent.kind[item.kind] and config.indentation or "",
 		-- keep-sorted end
 	}
 end
