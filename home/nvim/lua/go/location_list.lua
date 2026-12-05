@@ -64,10 +64,7 @@ local M = {}
 ---  `:help vim.lsp.LocationOpts.OnList`.
 function M.on_list(opts)
 	opts.title = "Document symbols"
-
-	local items = tree.group(opts.items)
-	opts.items = vim.iter(items):map(tree.label):map(tree.format):totable()
-
+	opts.items = tree.items(opts.items)
 	opts.quickfixtextfunc = quickfixtextfunc
 
 	vim.fn.setloclist(opts.winid, {}, " ", opts)

@@ -3,9 +3,9 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
---- Internal implementation of go/location_list.lua module.
+--- Internal implementation of the go.location_list module.
 
---- Location item from the LSP with its identifier and kind, see [M.group].
+--- Location item from the LSP with its identifier and kind, see [group].
 --- The wrapper leaves the item unchanged.
 ---
 ---@class go.location_list.LocationItemWrapper
@@ -14,7 +14,7 @@
 ---@field kind string item kind, such as "Method".
 ---@field item table location item from the LSP.
 
---- Display parts of a location item, see [M.label] and [M.format].
+--- Display parts of a location item, see [label] and [format].
 ---
 ---@class go.location_list.Label
 ---@field item table location item from the LSP.
@@ -284,14 +284,12 @@ local config = {
 	},
 }
 
-local M = {}
-
 --- Group location items: structure fields and methods under their type, in
 --- declaration order. Wrap the items and leave them unchanged.
 ---
 ---@param items table[] location items from the LSP.
 ---@return go.location_list.LocationItemWrapper[] items grouped items.
-function M.group(items)
+local function group(items)
 	local lt = LocationTree.new()
 	for _, item in ipairs(items) do
 		lt:add({
@@ -311,7 +309,7 @@ end
 ---
 ---@param item go.location_list.LocationItemWrapper wrapped location item.
 ---@return go.location_list.Label label display parts of the item.
-function M.label(item)
+local function label(item)
 	local letter = config.renames.kind[item.kind] or item.kind
 	local name = item.ident
 	if item.kind == "Method" then
@@ -333,11 +331,22 @@ end
 --- Format a label into the "<prefix><letter> <name>" text of a copy of the
 --- location item.
 ---
----@param label go.location_list.Label display parts of the item.
+---@param lbl go.location_list.Label display parts of the item.
 ---@return table item copy of the location item with the new text.
-function M.format(label)
-	local text = ("%s%s %s"):format(label.prefix, label.letter, label.name)
-	return vim.tbl_extend("force", label.item, { text = text })
+local function format(lbl)
+	local text = ("%s%s %s"):format(lbl.prefix, lbl.letter, lbl.name)
+	return vim.tbl_extend("force", lbl.item, { text = text })
+end
+
+local M = {}
+
+--- Convert LSP location items to list items: group fields and methods under
+--- their type, and label each item as "<prefix><letter> <name>".
+---
+---@param items table[] location items from the LSP.
+---@return table[] items copies of the items with the new text.
+function M.items(items)
+	return vim.iter(group(items)):map(label):map(format):totable()
 end
 
 return M

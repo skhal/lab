@@ -22,7 +22,7 @@ end
 
 local suite = {}
 
-function suite.test_location_list(t)
+function suite.test_items(t)
 	---@type go.location_list.tree_test.TestCase[]
 	local tests = {
 		{
@@ -81,10 +81,7 @@ function suite.test_location_list(t)
 		t:run(tc.name, function(t)
 			t:log(("test case: %s"):format(vim.inspect(tc)))
 
-			local got = vim.iter(tree.group(tc.items))
-				:map(tree.label)
-				:map(tree.format)
-				:totable()
+			local got = tree.items(tc.items)
 
 			local texts = vim.tbl_map(function(o)
 				return o.text
