@@ -5,8 +5,6 @@
 
 local tree = require("go.outline.tree")
 
-local namespace = vim.api.nvim_create_namespace("go.outline")
-
 --- Highlight exported and unexported names in the location list buffer.
 ---
 ---@param bufnr integer location list buffer.
@@ -41,9 +39,6 @@ end
 local function quickfixtextfunc(opts)
 	local loclist =
 		vim.fn.getloclist(opts.winid, { id = opts.id, items = 0, qfbufnr = 1 })
-	if opts.start_idx == 1 then
-		vim.api.nvim_buf_clear_namespace(loclist.qfbufnr, namespace, 0, -1)
-	end
 	local formatted = {}
 	for i = opts.start_idx, opts.end_idx do
 		local item = loclist.items[i]
