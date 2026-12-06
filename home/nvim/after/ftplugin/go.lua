@@ -5,7 +5,7 @@
 
 -- keep-sorted start
 local generate = require("go.generate")
-local outline = require("go.outline")
+local outline = require("outline")
 local related_file = require("go.related_file")
 local selector = require("file.selector")
 -- keep-sorted end

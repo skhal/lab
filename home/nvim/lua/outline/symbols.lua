@@ -3,24 +3,24 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
---- Internal implementation of the go.outline module.
+--- Internal implementation of the outline module.
 
----@class (private) go.outline.symbols.Item
+---@class (private) outline.symbols.Item
 ---@field bufnr integer buffer number.
 ---@field name string document symbol name.
 ---@field kind integer document symbol kind.
 ---@field range vim.Range document symbol selection range.
 ---@field depth integer depth of the symbol, top-level is 0.
 
----@class (private) go.outline.symbols.Label
----@field item go.outline.symbols.Item
+---@class (private) outline.symbols.Label
+---@field item outline.symbols.Item
 ---@field letter string kind letter, lowercase for unexported names.
 ---@field name string name without the receiver, such as "Bar".
 ---@field prefix string indentation, empty for top-level items.
 
----@class (private) go.outline.symbols.Line
+---@class (private) outline.symbols.Line
 ---@field text string formatted label.
----@field item go.outline.symbols.Item
+---@field item outline.symbols.Item
 
 --- Convert a document symbol to an item.
 ---
@@ -28,7 +28,7 @@
 ---@param bufnr integer
 ---@param encoding string
 ---@param depth integer
----@return go.outline.symbols.Item
+---@return outline.symbols.Item
 local function new_item(symbol, bufnr, encoding, depth)
 	local sym_range = symbol.selectionRange or symbol.location.range
 	local range = vim.range.lsp(bufnr, sym_range, encoding)
@@ -47,7 +47,7 @@ end
 ---@param bufnr integer
 ---@param encoding string
 ---@param depth integer
----@return go.outline.symbols.Item[]
+---@return outline.symbols.Item[]
 local function flatten(symbols, bufnr, encoding, depth)
 	local items = {}
 	for _, symbol in ipairs(symbols) do
@@ -98,8 +98,8 @@ end
 --- Label an item: take the kind letter, lowercase for unexported names, strip
 --- the receiver from method names, and indent by depth.
 ---
----@param item go.outline.symbols.Item
----@return go.outline.symbols.Label label display parts of the item.
+---@param item outline.symbols.Item
+---@return outline.symbols.Label label display parts of the item.
 local function to_label(item)
 	local kind = vim.lsp.protocol.SymbolKind[item.kind] or "?"
 	local name = item.name
@@ -122,8 +122,8 @@ end
 
 --- Format a label into the "<prefix><letter> <name>" line.
 ---
----@param label go.outline.symbols.Label display parts of the item.
----@return go.outline.symbols.Line
+---@param label outline.symbols.Label display parts of the item.
+---@return outline.symbols.Line
 local function format(label)
 	local text = ("%s%s %s"):format(label.prefix, label.letter, label.name)
 	return {
@@ -134,7 +134,7 @@ end
 
 --- Render a line to a quickfix entry.
 ---
----@param line go.outline.symbols.Line
+---@param line outline.symbols.Line
 ---@return vim.quickfix.entry
 local function render(line)
 	local filename = vim.api.nvim_buf_get_name(line.item.bufnr)

@@ -3,7 +3,7 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
-local symbols = require("go.outline.symbols")
+local symbols = require("outline.symbols")
 
 --- Highlight exported and unexported names in the location list buffer.
 ---

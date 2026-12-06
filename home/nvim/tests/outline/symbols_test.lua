@@ -7,11 +7,11 @@
 ---@diagnostic disable: redefined-local
 
 local testing = require("testing")
-local symbols = require("go.outline.symbols")
+local symbols = require("outline.symbols")
 
 --- Test case.
 ---
----@class go.outline.symbols_test.TestCase
+---@class outline.symbols_test.TestCase
 ---@field name string case name.
 ---@field symbols table[] LSP document symbols, see symbol().
 ---@field want string[] list of expected entry texts.
@@ -55,7 +55,7 @@ end
 local suite = {}
 
 function suite.test_to_entries_text(t)
-	---@type go.outline.symbols_test.TestCase[]
+	---@type outline.symbols_test.TestCase[]
 	local tests = {
 		{
 			name = "top-level items",
