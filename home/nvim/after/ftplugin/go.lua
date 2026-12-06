@@ -37,10 +37,10 @@ local function open_test()
 	)
 end
 
+-- keep-sorted start
+vim.keymap.set("n", "<localleader>gen", generate.run_file, { buffer = true })
 vim.keymap.set("n", "<localleader>rd", open_doc, { buffer = true })
 vim.keymap.set("n", "<localleader>rs", open_source, { buffer = true })
 vim.keymap.set("n", "<localleader>rt", open_test, { buffer = true })
-
-vim.keymap.set("n", "<localleader>gen", generate.run_file, { buffer = true })
-
 vim.keymap.set("n", "gO", outline.open, { buf = 0 })
+-- keep-sorted end
