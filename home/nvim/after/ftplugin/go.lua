@@ -43,13 +43,4 @@ vim.keymap.set("n", "<localleader>rt", open_test, { buffer = true })
 
 vim.keymap.set("n", "<localleader>gen", generate.run_file, { buffer = true })
 
-vim.api.nvim_create_autocmd("LspAttach", {
-	callback = function(_)
-		vim.keymap.set("n", "gO", function()
-			vim.lsp.buf.document_symbol({
-				on_list = outline.on_list,
-				loclist = true,
-			})
-		end, { buffer = true })
-	end,
-})
+vim.keymap.set("n", "gO", outline.open, { buf = 0 })

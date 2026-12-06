@@ -3,7 +3,7 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
-local tree = require("go.outline.tree")
+local symbols = require("go.outline.symbols")
 
 --- Highlight exported and unexported names in the location list buffer.
 ---
@@ -52,18 +52,57 @@ end
 
 local M = {}
 
---- Show LSP document symbols in the location list, grouped by type. Use it
---- as the `on_list` handler of `vim.lsp.buf.document_symbol()`.
----
----@param opts table list of symbols from the LSP, see
----  `:help vim.lsp.LocationOpts.OnList`.
-function M.on_list(opts)
-	opts.title = "Document symbols"
-	opts.items = tree.items(opts.items)
-	opts.quickfixtextfunc = quickfixtextfunc
+--- Show LSP document symbols in the location list.
+function M.open()
+	local client = vim.lsp.get_clients({
+		bufnr = 0,
+		method = "textDocument/documentSymbol",
+	})[1]
 
-	vim.fn.setloclist(opts.winid, {}, " ", opts)
-	vim.cmd.lopen()
+	if not client then
+		vim.notify(
+			"outline: failed to get LSP client that supports"
+				.. " textDocument/documentSymbol.",
+			vim.log.levels.ERROR
+		)
+		return
+	end
+
+	-- Capture the window before the request: focus may change while the request
+	-- is in flight.
+	local winid = vim.api.nvim_get_current_win()
+
+	client:request(
+		"textDocument/documentSymbol",
+		{ textDocument = vim.lsp.util.make_text_document_params() },
+		function(err, res, ctx)
+			if err then
+				vim.notify(
+					"outline: failed to get document symbols -- " .. err.message,
+					vim.log.levels.ERROR
+				)
+				return
+			end
+
+			if not res or vim.tbl_isempty(res) then
+				vim.notify("outline: no symbols found", vim.log.levels.INFO)
+				return
+			end
+
+			local qfwhat = {
+				title = "Document outline",
+				items = symbols.to_entries(
+					res,
+					ctx.bufnr,
+					client.offset_encoding
+				),
+				quickfixtextfunc = quickfixtextfunc,
+			}
+
+			vim.fn.setloclist(winid, {}, " ", qfwhat)
+			vim.api.nvim_win_call(winid, vim.cmd.lopen)
+		end
+	)
 end
 
 return M
