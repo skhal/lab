@@ -14,6 +14,7 @@ local symbols = require("outline.symbols")
 ---@class outline.symbols_test.TestCase
 ---@field name string case name.
 ---@field symbols table[] LSP document symbols, see symbol().
+---@field opts? outline.Opts options to pass to to_entries().
 ---@field want string[] list of expected entry texts.
 
 --- Create a document symbol at the start of the first line.
@@ -63,7 +64,7 @@ function suite.test_to_entries_text(t)
 				symbol("Function", "New"),
 				symbol("Constant", "limit"),
 			},
-			want = { "F New", "d limit" },
+			want = { "F New", "D limit" },
 		},
 		{
 			name = "struct with fields",
@@ -73,7 +74,7 @@ function suite.test_to_entries_text(t)
 					symbol("Field", "Size"),
 				}),
 			},
-			want = { "S Foo", "  f name", "  F Size" },
+			want = { "S Foo", "  F name", "  F Size" },
 		},
 		{
 			name = "nested fields",
@@ -84,7 +85,7 @@ function suite.test_to_entries_text(t)
 					}),
 				}),
 			},
-			want = { "S Foo", "  f inner", "    f x" },
+			want = { "S Foo", "  F inner", "    F x" },
 		},
 		{
 			name = "interface methods",
@@ -96,19 +97,55 @@ function suite.test_to_entries_text(t)
 			want = { "I Reader", "  M Read" },
 		},
 		{
-			name = "methods without receiver",
-			symbols = {
-				symbol("Method", "(Foo).String"),
-				symbol("Method", "(*Foo).set"),
-			},
-			want = { "M String", "m set" },
-		},
-		{
 			name = "kind without letter",
 			symbols = {
 				symbol("Package", "main"),
 			},
-			want = { "package main" },
+			want = { "Package main" },
+		},
+		{
+			name = "opts exported",
+			symbols = {
+				symbol("Function", "public"),
+				symbol("Function", "_private"),
+			},
+			opts = {
+				exported = function(name)
+					return not vim.startswith(name, "_")
+				end,
+			},
+			want = { "F public", "f _private" },
+		},
+		{
+			name = "opts strip with kind",
+			symbols = {
+				symbol("Function", "x.foo"),
+				symbol("Method", "x.bar"),
+			},
+			opts = {
+				strip = function(name, kind)
+					if kind == "Method" then
+						return (name:gsub("^x%.", ""))
+					end
+					return name
+				end,
+			},
+			want = { "F x.foo", "M bar" },
+		},
+		{
+			name = "opts exported after strip",
+			symbols = {
+				symbol("Method", "Foo.bar"),
+			},
+			opts = {
+				exported = function(name)
+					return name:match("^%u") ~= nil
+				end,
+				strip = function(name)
+					return (name:gsub("^Foo%.", ""))
+				end,
+			},
+			want = { "m bar" },
 		},
 		{
 			name = "symbol information",
@@ -133,7 +170,7 @@ function suite.test_to_entries_text(t)
 			t:log(("test case: %s"):format(vim.inspect(tc)))
 			local bufnr = new_buffer(t, { "package foo" })
 
-			local got = symbols.to_entries(tc.symbols, bufnr, "utf-16")
+			local got = symbols.to_entries(tc.symbols, bufnr, "utf-16", tc.opts)
 
 			local texts = vim.tbl_map(function(o)
 				return o.text
@@ -162,7 +199,7 @@ function suite.test_to_entries_position(t)
 
 	local want = {
 		filename = vim.api.nvim_buf_get_name(bufnr),
-		text = "f main",
+		text = "F main",
 		lnum = 3,
 		end_lnum = 3,
 		col = 6,

@@ -5,6 +5,12 @@
 
 --- Internal implementation of the outline module.
 
+---@class outline.Opts
+---@field exported? fun(name: string): boolean return true if the name is
+---  exported.
+---@field strip? fun(name: string, kind: string): string clean the name;
+---  kind is the SymbolKind name, such as "Method".
+
 ---@class (private) outline.symbols.Item
 ---@field bufnr integer buffer number.
 ---@field name string document symbol name.
@@ -15,12 +21,37 @@
 ---@class (private) outline.symbols.Label
 ---@field item outline.symbols.Item
 ---@field letter string kind letter, lowercase for unexported names.
----@field name string name without the receiver, such as "Bar".
+---@field name string name after opts.strip.
 ---@field prefix string indentation, empty for top-level items.
 
 ---@class (private) outline.symbols.Line
 ---@field text string formatted label.
 ---@field item outline.symbols.Item
+
+local config = {
+	indentation = "  ",
+	letter = {
+		-- keep-sorted start
+		Class = "T",
+		Constant = "D",
+		Field = "F",
+		Function = "F",
+		Interface = "I",
+		Method = "M",
+		Struct = "S",
+		Variable = "V",
+		-- keep-sorted end
+	},
+}
+
+local default_opts = {
+	exported = function()
+		return true
+	end,
+	strip = function(name)
+		return name
+	end,
+}
 
 --- Convert a document symbol to an item.
 ---
@@ -62,52 +93,17 @@ local function flatten(symbols, bufnr, encoding, depth)
 	return items
 end
 
-local config = {
-	indentation = "  ",
-	letter = {
-		-- keep-sorted start
-		Class = "T",
-		Constant = "D",
-		Field = "F",
-		Function = "F",
-		Interface = "I",
-		Method = "M",
-		Struct = "S",
-		Variable = "V",
-		-- keep-sorted end
-	},
-}
-
---- Remove the receiver from the method name.
----
----@param name string method name.
----@return string name method name without the receiver.
-local function strip_receiver(name)
-	return (name:gsub("^%(%*?(%w+)%)%.", ""))
-end
-
---- Return true if the name is exported, else false. A name is exported in Go
---- if it starts with a capital letter.
----
----@param name string
----@return boolean
-local function is_exported(name)
-	return name:match("^%u") ~= nil
-end
-
---- Label an item: take the kind letter, lowercase for unexported names, strip
---- the receiver from method names, and indent by depth.
+--- Label an item: take the kind letter, lowercase if opts.exported returns
+--- false, clean the name with opts.strip, and indent by depth.
 ---
 ---@param item outline.symbols.Item
+---@param opts outline.Opts
 ---@return outline.symbols.Label label display parts of the item.
-local function to_label(item)
+local function to_label(item, opts)
 	local kind = vim.lsp.protocol.SymbolKind[item.kind] or "?"
-	local name = item.name
-	if kind == "Method" then
-		name = strip_receiver(name)
-	end
+	local name = opts.strip(item.name, kind)
 	local letter = config.letter[kind] or kind
-	if not is_exported(name) then
+	if not opts.exported(name) then
 		letter = letter:lower()
 	end
 	return {
@@ -158,10 +154,15 @@ local M = {}
 ---@param symbols lsp.DocumentSymbol[]|lsp.SymbolInformation[]
 ---@param bufnr integer buffer number.
 ---@param encoding 'utf-8'|'utf-16'|'utf-32'
+---@param opts? outline.Opts
 ---@return vim.quickfix.entry[]
-function M.to_entries(symbols, bufnr, encoding)
+function M.to_entries(symbols, bufnr, encoding, opts)
+	opts = vim.tbl_extend("keep", opts or {}, default_opts)
 	local items = flatten(symbols, bufnr, encoding, 0)
-	return vim.iter(items):map(to_label):map(format):map(render):totable()
+	local function label(item)
+		return to_label(item, opts)
+	end
+	return vim.iter(items):map(label):map(format):map(render):totable()
 end
 
 return M

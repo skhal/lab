@@ -53,7 +53,9 @@ end
 local M = {}
 
 --- Show LSP document symbols in the location list.
-function M.open()
+---
+---@param opts? outline.Opts
+function M.open(opts)
 	local client = vim.lsp.get_clients({
 		bufnr = 0,
 		method = "textDocument/documentSymbol",
@@ -94,7 +96,8 @@ function M.open()
 				items = symbols.to_entries(
 					res,
 					ctx.bufnr,
-					client.offset_encoding
+					client.offset_encoding,
+					opts
 				),
 				quickfixtextfunc = quickfixtextfunc,
 			}
