@@ -1,5 +1,12 @@
 {
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+  "runtime.path": [
+    "?.lua",
+    "?/init.lua",
+    "home/nvim/lua/?.lua",
+    "home/nvim/lua/?/init.lua"
+  ],
+  "runtime.pathStrict": true,
   "runtime.version": "LuaJIT",
   "diagnostics.neededFileStatus": {
     "incomplete-signature-doc": "Any"
