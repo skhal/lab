@@ -202,6 +202,62 @@ function suite.test_to_entries_text(t)
 			want = { "m bar" },
 		},
 		{
+			name = "opts descend by kind",
+			symbols = {
+				symbol("Function", "New", {
+					symbol("Constant", "size"),
+				}),
+				symbol("Struct", "Foo", {
+					symbol("Field", "name"),
+				}),
+			},
+			opts = {
+				descend = function(_, kind)
+					return kind ~= "Function"
+				end,
+				letter = letter,
+			},
+			want = { "F New", "S Foo", "  F name" },
+		},
+		{
+			name = "opts descend skips nested children",
+			symbols = {
+				symbol("Struct", "Foo", {
+					symbol("Function", "inner", {
+						symbol("Field", "x"),
+					}),
+				}),
+			},
+			opts = {
+				descend = function(_, kind)
+					return kind ~= "Function"
+				end,
+				letter = letter,
+			},
+			want = { "S Foo", "  F inner" },
+		},
+		{
+			name = "opts descend after strip",
+			symbols = {
+				symbol("Struct", "x.Foo", {
+					symbol("Field", "name"),
+				}),
+				symbol("Struct", "x.Bar", {
+					symbol("Field", "size"),
+				}),
+			},
+			opts = {
+				descend = function(name)
+					return name ~= "Foo"
+				end,
+				letter = letter,
+				strip = function(name)
+					return (name:gsub("^x%.", ""))
+				end,
+			},
+			want = { "S Foo", "S Bar", "  F size" },
+		},
+		{
 			name = "symbol information",
 			symbols = {
 				{

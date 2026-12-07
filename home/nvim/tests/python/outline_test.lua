@@ -35,6 +35,26 @@ function suite.test_exported(t)
 	end
 end
 
+function suite.test_descend(t)
+	local tests = {
+		{ name = "class", kind = "Class", want = true },
+		{ name = "function", kind = "Function", want = false },
+		{ name = "method", kind = "Method", want = false },
+		{ name = "module", kind = "Module", want = true },
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			t:log(("test case: %s"):format(vim.inspect(tc)))
+
+			local got = outline.descend("foo", tc.kind)
+
+			if got ~= tc.want then
+				t:error(("got %s, want %s"):format(got, tc.want))
+			end
+		end)
+	end
+end
+
 function suite.test_letter(t)
 	local tests = {
 		{ name = "class", kind = "Class", want = "T" },

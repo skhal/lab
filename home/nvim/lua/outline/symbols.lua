@@ -5,7 +5,9 @@
 
 --- Internal implementation of the outline module.
 
----@class outline.Opts
+---@class (exact) outline.Opts
+---@field descend? fun(name: string, kind: string): boolean return true to
+---  include children of the symbol in the outline.
 ---@field exported? fun(name: string): boolean return true if the name is
 ---  exported.
 ---@field letter? fun(kind: string): string? return the letter for the
@@ -34,6 +36,9 @@
 local indentation = "  "
 
 local default_opts = {
+	descend = function()
+		return true
+	end,
 	exported = function()
 		return true
 	end,
@@ -80,8 +85,9 @@ end
 local function flatten(symbols, bufnr, encoding, depth, opts)
 	local items = {}
 	for _, symbol in ipairs(symbols) do
-		table.insert(items, new_item(symbol, bufnr, encoding, depth, opts))
-		if symbol.children then
+		local item = new_item(symbol, bufnr, encoding, depth, opts)
+		table.insert(items, item)
+		if symbol.children and opts.descend(item.name, item.kind) then
 			vim.list_extend(
 				items,
 				flatten(symbol.children, bufnr, encoding, depth + 1, opts)

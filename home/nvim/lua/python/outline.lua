@@ -21,6 +21,13 @@ local letter_by_kind = {
 	-- keep-sorted end
 }
 
+local skip_descend = {
+	-- keep-sorted start
+	Function = true,
+	Method = true,
+	-- keep-sorted end
+}
+
 local M = {}
 
 --- Return true if the name is public: a special method, such as __init__, or
@@ -32,6 +39,16 @@ function M.exported(name)
 	return name:match("^__.+__$") ~= nil or not vim.startswith(name, "_")
 end
 
+--- Return false for functions and methods to skip their children, such as local
+--- variables and nested functions, else true.
+---
+---@param _ string stripped symbol name.
+---@param kind string symbol kind name, such as "Method".
+---@return boolean
+function M.descend(_, kind)
+	return not skip_descend[kind]
+end
+
 --- Return the letter for a symbol kind, or nil if there is none.
 ---
 ---@param kind string SymbolKind name, such as "Method".
@@ -41,9 +58,16 @@ function M.letter(kind)
 end
 
 --- Show LSP document symbols in the location list, with Python rules for
---- public names and kind letters.
+--- public names and kind letters. Skip function and method children, such as
+--- local variables, nested functions, etc.
 function M.open()
-	outline.open({ exported = M.exported, letter = M.letter })
+	outline.open({
+		-- keep-sorted start
+		descend = M.descend,
+		exported = M.exported,
+		letter = M.letter,
+		-- keep-sorted end
+	})
 end
 
 return M
