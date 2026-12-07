@@ -7,6 +7,19 @@
 
 local outline = require("outline")
 
+local letter_by_kind = {
+	-- keep-sorted start
+	Class = "T",
+	Constant = "D",
+	Field = "F",
+	Function = "F",
+	Interface = "I",
+	Method = "M",
+	Struct = "S",
+	Variable = "V",
+	-- keep-sorted end
+}
+
 local M = {}
 
 --- Return true if the name is exported, i.e. it starts with a capital letter,
@@ -16,6 +29,14 @@ local M = {}
 ---@return boolean
 function M.exported(name)
 	return name:match("^%u") ~= nil
+end
+
+--- Return the letter for a symbol kind, or nil if there is none.
+---
+---@param kind string SymbolKind name, such as "Method".
+---@return string?
+function M.letter(kind)
+	return letter_by_kind[kind]
 end
 
 --- Strip the receiver from the method name, such as "(*Foo).Bar" to "Bar".
@@ -34,7 +55,11 @@ end
 --- Show LSP document symbols in the location list, with Go rules for
 --- exported names and method receivers.
 function M.open()
-	outline.open({ exported = M.exported, strip = M.strip_receiver })
+	outline.open({
+		exported = M.exported,
+		letter = M.letter,
+		strip = M.strip_receiver,
+	})
 end
 
 return M

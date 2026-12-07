@@ -8,6 +8,8 @@
 ---@class outline.Opts
 ---@field exported? fun(name: string): boolean return true if the name is
 ---  exported.
+---@field letter? fun(kind: string): string? return the letter for the
+---  SymbolKind name, such as "Method", or nil to use "?Method?".
 ---@field strip? fun(name: string, kind: string): string clean the name;
 ---  kind is the SymbolKind name, such as "Method".
 
@@ -28,25 +30,14 @@
 ---@field text string formatted label.
 ---@field item outline.symbols.Item
 
-local config = {
-	indentation = "  ",
-	letter = {
-		-- keep-sorted start
-		Class = "T",
-		Constant = "D",
-		Field = "F",
-		Function = "F",
-		Interface = "I",
-		Method = "M",
-		Struct = "S",
-		Variable = "V",
-		-- keep-sorted end
-	},
-}
+local indentation = "  "
 
 local default_opts = {
 	exported = function()
 		return true
+	end,
+	letter = function(kind)
+		return ("?%s?"):format(kind)
 	end,
 	strip = function(name)
 		return name
@@ -102,7 +93,7 @@ end
 local function to_label(item, opts)
 	local kind = vim.lsp.protocol.SymbolKind[item.kind] or "?"
 	local name = opts.strip(item.name, kind)
-	local letter = config.letter[kind] or kind
+	local letter = opts.letter(kind) or default_opts.letter(kind)
 	if not opts.exported(name) then
 		letter = letter:lower()
 	end
@@ -111,7 +102,7 @@ local function to_label(item, opts)
 		item = item,
 		letter = letter,
 		name = name,
-		prefix = config.indentation:rep(item.depth),
+		prefix = indentation:rep(item.depth),
 		-- keep-sorted end
 	}
 end

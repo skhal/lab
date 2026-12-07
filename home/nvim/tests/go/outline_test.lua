@@ -30,6 +30,26 @@ function suite.test_exported(t)
 	end
 end
 
+function suite.test_letter(t)
+	local tests = {
+		{ name = "function", kind = "Function", want = "F" },
+		{ name = "method", kind = "Method", want = "M" },
+		{ name = "struct", kind = "Struct", want = "S" },
+		{ name = "kind without letter", kind = "Package", want = nil },
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			t:log(("test case: %s"):format(vim.inspect(tc)))
+
+			local got = outline.letter(tc.kind)
+
+			if got ~= tc.want then
+				t:error(("got %s, want %s"):format(got, tc.want))
+			end
+		end)
+	end
+end
+
 function suite.test_strip_receiver(t)
 	local tests = {
 		{

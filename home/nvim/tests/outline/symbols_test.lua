@@ -17,6 +17,26 @@ local symbols = require("outline.symbols")
 ---@field opts? outline.Opts options to pass to to_entries().
 ---@field want string[] list of expected entry texts.
 
+--- Letters for the symbol kinds in the tests.
+local letter_by_kind = {
+	-- keep-sorted start
+	Constant = "D",
+	Field = "F",
+	Function = "F",
+	Interface = "I",
+	Method = "M",
+	Struct = "S",
+	-- keep-sorted end
+}
+
+--- Convert symbol kind to a letter.
+---
+---@param kind string SymbolKind name, such as "Method".
+---@return string? letter letter of the kind, or nil if there is none.
+local function letter(kind)
+	return letter_by_kind[kind]
+end
+
 --- Create a document symbol at the start of the first line.
 ---
 ---@param kind string symbol kind name, such as "Function".
@@ -64,6 +84,7 @@ function suite.test_to_entries_text(t)
 				symbol("Function", "New"),
 				symbol("Constant", "limit"),
 			},
+			opts = { letter = letter },
 			want = { "F New", "D limit" },
 		},
 		{
@@ -74,6 +95,7 @@ function suite.test_to_entries_text(t)
 					symbol("Field", "Size"),
 				}),
 			},
+			opts = { letter = letter },
 			want = { "S Foo", "  F name", "  F Size" },
 		},
 		{
@@ -85,6 +107,7 @@ function suite.test_to_entries_text(t)
 					}),
 				}),
 			},
+			opts = { letter = letter },
 			want = { "S Foo", "  F inner", "    F x" },
 		},
 		{
@@ -94,6 +117,7 @@ function suite.test_to_entries_text(t)
 					symbol("Method", "Read"),
 				}),
 			},
+			opts = { letter = letter },
 			want = { "I Reader", "  M Read" },
 		},
 		{
@@ -101,7 +125,28 @@ function suite.test_to_entries_text(t)
 			symbols = {
 				symbol("Package", "main"),
 			},
-			want = { "Package main" },
+			opts = { letter = letter },
+			want = { "?Package? main" },
+		},
+		{
+			name = "kind without letter unexported",
+			symbols = {
+				symbol("Package", "main"),
+			},
+			opts = {
+				exported = function()
+					return false
+				end,
+				letter = letter,
+			},
+			want = { "?package? main" },
+		},
+		{
+			name = "default letter",
+			symbols = {
+				symbol("Function", "New"),
+			},
+			want = { "?Function? New" },
 		},
 		{
 			name = "opts exported",
@@ -113,6 +158,7 @@ function suite.test_to_entries_text(t)
 				exported = function(name)
 					return not vim.startswith(name, "_")
 				end,
+				letter = letter,
 			},
 			want = { "F public", "f _private" },
 		},
@@ -123,6 +169,7 @@ function suite.test_to_entries_text(t)
 				symbol("Method", "x.bar"),
 			},
 			opts = {
+				letter = letter,
 				strip = function(name, kind)
 					if kind == "Method" then
 						return (name:gsub("^x%.", ""))
@@ -141,6 +188,7 @@ function suite.test_to_entries_text(t)
 				exported = function(name)
 					return name:match("^%u") ~= nil
 				end,
+				letter = letter,
 				strip = function(name)
 					return (name:gsub("^Foo%.", ""))
 				end,
@@ -162,6 +210,7 @@ function suite.test_to_entries_text(t)
 					},
 				},
 			},
+			opts = { letter = letter },
 			want = { "F New" },
 		},
 	}
@@ -195,7 +244,8 @@ function suite.test_to_entries_position(t)
 		["end"] = { line = 2, character = 9 },
 	}
 
-	local got = symbols.to_entries({ main }, bufnr, "utf-16")[1]
+	local got =
+		symbols.to_entries({ main }, bufnr, "utf-16", { letter = letter })[1]
 
 	local want = {
 		filename = vim.api.nvim_buf_get_name(bufnr),

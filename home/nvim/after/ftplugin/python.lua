@@ -4,6 +4,7 @@
 -- license that can be found in the LICENSE file.
 
 local related_file = require("python.related_file")
+local outline = require("python.outline")
 
 local function open_source()
 	local file = related_file.source_of(vim.api.nvim_buf_get_name(0))
@@ -25,4 +26,5 @@ end
 -- keep-sorted start
 vim.keymap.set("n", "<localleader>rs", open_source, { buffer = true })
 vim.keymap.set("n", "<localleader>rt", open_test, { buffer = true })
+vim.keymap.set("n", "gO", outline.open, { buffer = true })
 -- keep-sorted end
