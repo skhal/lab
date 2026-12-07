@@ -15,15 +15,16 @@
 
 ---@class (private) outline.symbols.Item
 ---@field bufnr integer buffer number.
----@field name string document symbol name.
----@field kind integer document symbol kind.
+---@field name string document symbol name after opts.strip.
+---@field kind string SymbolKind name, such as "Method", or "?" if unknown.
 ---@field range vim.Range document symbol selection range.
 ---@field depth integer depth of the symbol, top-level is 0.
+---@field exported boolean true if opts.exported returns true for the name.
 
 ---@class (private) outline.symbols.Label
 ---@field item outline.symbols.Item
 ---@field letter string kind letter, lowercase for unexported names.
----@field name string name after opts.strip.
+---@field name string item name.
 ---@field prefix string indentation, empty for top-level items.
 
 ---@class (private) outline.symbols.Line
@@ -44,22 +45,27 @@ local default_opts = {
 	end,
 }
 
---- Convert a document symbol to an item.
+--- Convert a document symbol to an item: clean the name with opts.strip, and
+--- check whether the clean name is exported with opts.exported.
 ---
 ---@param symbol lsp.DocumentSymbol|lsp.SymbolInformation
 ---@param bufnr integer
 ---@param encoding string
 ---@param depth integer
+---@param opts outline.Opts
 ---@return outline.symbols.Item
-local function new_item(symbol, bufnr, encoding, depth)
+local function new_item(symbol, bufnr, encoding, depth, opts)
 	local sym_range = symbol.selectionRange or symbol.location.range
 	local range = vim.range.lsp(bufnr, sym_range, encoding)
+	local kind = vim.lsp.protocol.SymbolKind[symbol.kind] or "?"
+	local name = opts.strip(symbol.name, kind)
 	return {
 		bufnr = bufnr,
-		name = symbol.name,
-		kind = symbol.kind,
+		name = name,
+		kind = kind,
 		range = range,
 		depth = depth,
+		exported = opts.exported(name),
 	}
 end
 
@@ -69,39 +75,38 @@ end
 ---@param bufnr integer
 ---@param encoding string
 ---@param depth integer
+---@param opts outline.Opts
 ---@return outline.symbols.Item[]
-local function flatten(symbols, bufnr, encoding, depth)
+local function flatten(symbols, bufnr, encoding, depth, opts)
 	local items = {}
 	for _, symbol in ipairs(symbols) do
-		table.insert(items, new_item(symbol, bufnr, encoding, depth))
+		table.insert(items, new_item(symbol, bufnr, encoding, depth, opts))
 		if symbol.children then
 			vim.list_extend(
 				items,
-				flatten(symbol.children, bufnr, encoding, depth + 1)
+				flatten(symbol.children, bufnr, encoding, depth + 1, opts)
 			)
 		end
 	end
 	return items
 end
 
---- Label an item: take the kind letter, lowercase if opts.exported returns
---- false, clean the name with opts.strip, and indent by depth.
+--- Label an item: take the kind letter, lowercase for unexported items, and
+--- indent by depth.
 ---
 ---@param item outline.symbols.Item
 ---@param opts outline.Opts
 ---@return outline.symbols.Label label display parts of the item.
 local function to_label(item, opts)
-	local kind = vim.lsp.protocol.SymbolKind[item.kind] or "?"
-	local name = opts.strip(item.name, kind)
-	local letter = opts.letter(kind) or default_opts.letter(kind)
-	if not opts.exported(name) then
+	local letter = opts.letter(item.kind) or default_opts.letter(item.kind)
+	if not item.exported then
 		letter = letter:lower()
 	end
 	return {
 		-- keep-sorted start
 		item = item,
 		letter = letter,
-		name = name,
+		name = item.name,
 		prefix = indentation:rep(item.depth),
 		-- keep-sorted end
 	}
@@ -133,6 +138,10 @@ local function render(line)
 		end_lnum = line.item.range.end_row + 1,
 		col = line.item.range.start_col + 1,
 		end_col = line.item.range.end_col + 1,
+
+		user_data = {
+			exported = line.item.exported,
+		},
 	}
 	return entry
 end
@@ -149,7 +158,7 @@ local M = {}
 ---@return vim.quickfix.entry[]
 function M.to_entries(symbols, bufnr, encoding, opts)
 	opts = vim.tbl_extend("keep", opts or {}, default_opts)
-	local items = flatten(symbols, bufnr, encoding, 0)
+	local items = flatten(symbols, bufnr, encoding, 0, opts)
 	local function label(item)
 		return to_label(item, opts)
 	end

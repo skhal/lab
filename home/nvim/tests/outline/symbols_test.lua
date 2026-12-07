@@ -17,6 +17,14 @@ local symbols = require("outline.symbols")
 ---@field opts? outline.Opts options to pass to to_entries().
 ---@field want string[] list of expected entry texts.
 
+--- Test case for the exported flag in the entry user data.
+---
+---@class outline.symbols_test.ExportedTestCase
+---@field name string case name.
+---@field symbols table[] LSP document symbols, see symbol().
+---@field opts? outline.Opts options to pass to to_entries().
+---@field want boolean[] list of expected exported flags.
+
 --- Letters for the symbol kinds in the tests.
 local letter_by_kind = {
 	-- keep-sorted start
@@ -252,9 +260,88 @@ function suite.test_to_entries_position(t)
 		end_lnum = 3,
 		col = 6,
 		end_col = 10,
+		user_data = { exported = true },
 	}
 	if not vim.deep_equal(got, want) then
 		t:error(("got %s, want %s"):format(vim.inspect(got), vim.inspect(want)))
+	end
+end
+
+function suite.test_to_entries_exported(t)
+	---@type outline.symbols_test.ExportedTestCase[]
+	local tests = {
+		{
+			name = "default opts",
+			symbols = {
+				symbol("Function", "New"),
+				symbol("Function", "_new"),
+			},
+			want = { true, true },
+		},
+		{
+			name = "opts exported",
+			symbols = {
+				symbol("Function", "public"),
+				symbol("Function", "_private"),
+			},
+			opts = {
+				exported = function(name)
+					return not vim.startswith(name, "_")
+				end,
+			},
+			want = { true, false },
+		},
+		{
+			name = "nested items",
+			symbols = {
+				symbol("Struct", "Foo", {
+					symbol("Field", "Size"),
+					symbol("Field", "name"),
+				}),
+			},
+			opts = {
+				exported = function(name)
+					return name:match("^%u") ~= nil
+				end,
+			},
+			want = { true, true, false },
+		},
+		{
+			name = "opts exported after strip",
+			symbols = {
+				symbol("Method", "(*Foo).Bar"),
+				symbol("Method", "(*Foo).bar"),
+			},
+			opts = {
+				exported = function(name)
+					return name:match("^%u") ~= nil
+				end,
+				strip = function(name)
+					return (name:gsub("^%(%*?%w+%)%.", ""))
+				end,
+			},
+			want = { true, false },
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			t:log(("test case: %s"):format(vim.inspect(tc)))
+			local bufnr = new_buffer(t, { "package foo" })
+
+			local got = symbols.to_entries(tc.symbols, bufnr, "utf-16", tc.opts)
+
+			local exported = vim.tbl_map(function(o)
+				return o.user_data.exported
+			end, got)
+			if not vim.deep_equal(exported, tc.want) then
+				t:error(
+					("got %s, want %s"):format(
+						vim.inspect(exported),
+						vim.inspect(tc.want)
+					)
+				)
+			end
+		end)
 	end
 end
 

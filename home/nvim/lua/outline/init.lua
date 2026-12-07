@@ -5,30 +5,46 @@
 
 local symbols = require("outline.symbols")
 
---- Highlight exported and unexported names in the location list buffer.
+local nsid = vim.api.nvim_create_namespace("outline")
+vim.api.nvim_set_hl(nsid, "Exported", { link = "Normal" })
+vim.api.nvim_set_hl(nsid, "NotExported", { link = "NonText" })
+
+---@class (private) outline.HighlightOpts
+---@field winid integer window identifier.
+---@field qfbufnr integer quickfix buffer identifier.
+---@field lines outline.HighlightLine[]
+
+---@class (private) outline.HighlightLine
+---@field row integer 0-based buffer row.
+---@field exported boolean true if the symbol is exported.
+
+--- Highlight quickfixtextfunc lines.
 ---
----@param bufnr integer location list buffer.
-local function highlight(bufnr)
-	vim.api.nvim_buf_call(bufnr, function()
-		vim.cmd([[
-			syn clear
-
-			syn match		qfTop			/^\w \l\w*$/
-			syn match		qfTopExp	/^\w \u\w*$/
-
-			syn match		qfSub			/^\s\+\w \l\w*$/
-			syn match		qfSubExp	/^\s\+\w \u\w*$/
-
-			hi def link qfUnexported NonText
-			hi def link qfExported Normal
-
-			hi def link qfTop	qfUnexported
-			hi def link qfSub	qfUnexported
-
-			hi def link qfTopExp qfExported
-			hi def link qfSubExp qfExported
-		]])
-	end)
+---@param opts outline.HighlightOpts
+local function highlight(opts)
+	if #opts.lines == 0 then
+		return
+	end
+	if
+		opts.qfbufnr == 0
+		or not vim.api.nvim_buf_is_valid(opts.qfbufnr)
+		or not vim.api.nvim_win_is_valid(opts.winid)
+	then
+		return
+	end
+	vim.api.nvim_buf_clear_namespace(
+		opts.qfbufnr,
+		nsid,
+		opts.lines[1].row,
+		opts.lines[#opts.lines].row + 1
+	)
+	vim.api.nvim_win_set_hl_ns(opts.winid, nsid)
+	for _, line in ipairs(opts.lines) do
+		local hl_group = line.exported and "Exported" or "NotExported"
+		vim.api.nvim_buf_set_extmark(opts.qfbufnr, nsid, line.row, 0, {
+			line_hl_group = hl_group,
+		})
+	end
 end
 
 --- Show only the item text in the location list window, see
@@ -39,13 +55,19 @@ end
 local function quickfixtextfunc(opts)
 	local loclist =
 		vim.fn.getloclist(opts.winid, { id = opts.id, items = 0, qfbufnr = 1 })
+	local lines = {}
 	local formatted = {}
 	for i = opts.start_idx, opts.end_idx do
 		local item = loclist.items[i]
+		table.insert(lines, { row = i - 1, exported = item.user_data.exported })
 		table.insert(formatted, item.text)
 	end
 	vim.schedule(function()
-		highlight(loclist.qfbufnr)
+		highlight({
+			winid = opts.winid,
+			qfbufnr = loclist.qfbufnr,
+			lines = lines,
+		})
 	end)
 	return formatted
 end
