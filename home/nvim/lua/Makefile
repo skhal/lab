@@ -5,7 +5,7 @@
 
 # Flavor: FreeBSD
 
-INSTALL_PATHS = config file go netrw outline python
+INSTALL_PATHS = config file go lua netrw outline python
 
 install: ${INSTALL_PATHS} .PHONY
 
