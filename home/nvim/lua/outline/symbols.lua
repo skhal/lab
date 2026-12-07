@@ -119,14 +119,14 @@ local function format(label)
 	}
 end
 
---- Render a line to a quickfix entry.
+--- Render a line to a quickfix entry. See [setqflist-what] for the structure of
+--- the entry.
 ---
 ---@param line outline.symbols.Line
 ---@return vim.quickfix.entry
 local function render(line)
-	local filename = vim.api.nvim_buf_get_name(line.item.bufnr)
 	local entry = {
-		filename = filename,
+		bufnr = line.item.bufnr,
 		text = line.text,
 
 		lnum = line.item.range.start_row + 1,

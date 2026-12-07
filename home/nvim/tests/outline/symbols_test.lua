@@ -57,8 +57,7 @@ local function symbol(kind, name, children)
 	}
 end
 
---- Create a scratch buffer with lines and a name, and delete it at the end of
---- the test.
+--- Create a scratch buffer with lines, and delete it at the end of the test.
 ---
 ---@param t testing.T test to clean up after.
 ---@param lines string[] buffer lines.
@@ -66,7 +65,6 @@ end
 local function new_buffer(t, lines)
 	local bufnr = vim.api.nvim_create_buf(false, true)
 	vim.api.nvim_buf_set_lines(bufnr, 0, -1, false, lines)
-	vim.api.nvim_buf_set_name(bufnr, vim.fs.joinpath(t:tmpdir(), "foo.go"))
 	t:cleanup(function()
 		vim.api.nvim_buf_delete(bufnr, { force = true })
 	end)
@@ -248,7 +246,7 @@ function suite.test_to_entries_position(t)
 		symbols.to_entries({ main }, bufnr, "utf-16", { letter = letter })[1]
 
 	local want = {
-		filename = vim.api.nvim_buf_get_name(bufnr),
+		bufnr = bufnr,
 		text = "F main",
 		lnum = 3,
 		end_lnum = 3,
