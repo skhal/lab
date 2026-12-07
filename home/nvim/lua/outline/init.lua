@@ -5,9 +5,11 @@
 
 local symbols = require("outline.symbols")
 
-local nsid = vim.api.nvim_create_namespace("outline")
-vim.api.nvim_set_hl(nsid, "Exported", { link = "Normal" })
-vim.api.nvim_set_hl(nsid, "NotExported", { link = "NonText" })
+local namespace = {
+	outline = vim.api.nvim_create_namespace("outline"),
+}
+vim.api.nvim_set_hl(namespace.outline, "Exported", { link = "Normal" })
+vim.api.nvim_set_hl(namespace.outline, "NotExported", { link = "NonText" })
 
 ---@class (private) outline.HighlightOpts
 ---@field winid integer window identifier.
@@ -34,16 +36,22 @@ local function highlight(opts)
 	end
 	vim.api.nvim_buf_clear_namespace(
 		opts.qfbufnr,
-		nsid,
+		namespace.outline,
 		opts.lines[1].row,
 		opts.lines[#opts.lines].row + 1
 	)
-	vim.api.nvim_win_set_hl_ns(opts.winid, nsid)
+	vim.api.nvim_win_set_hl_ns(opts.winid, namespace.outline)
 	for _, line in ipairs(opts.lines) do
 		local hl_group = line.exported and "Exported" or "NotExported"
-		vim.api.nvim_buf_set_extmark(opts.qfbufnr, nsid, line.row, 0, {
-			line_hl_group = hl_group,
-		})
+		vim.api.nvim_buf_set_extmark(
+			opts.qfbufnr,
+			namespace.outline,
+			line.row,
+			0,
+			{
+				line_hl_group = hl_group,
+			}
+		)
 	end
 end
 
