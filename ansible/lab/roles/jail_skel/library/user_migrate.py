@@ -276,8 +276,8 @@ class PW:
         """Lists selected pw(8) flags used in groupadd and groupmod."""
 
         # keep-sorted start by_regex="(-\w)"
-        NEW_MEMBERS = "-M"
         GROUP_ID = "-g"
+        ADD_MEMBERS = "-m"
         NAME = "-n"
         # keep-sorted end
 
@@ -521,13 +521,13 @@ class PW:
             [
                 PW.Command.GROUP_MODIFY,
                 # keep-sorted start group_start_regex=['^\s+PW\.GroupFlag\.']
+                # want to preserve existing group members
+                PW.GroupFlag.ADD_MEMBERS,
+                ",".join(group.users),
                 PW.GroupFlag.GROUP_ID,
                 str(group.gid),
                 PW.GroupFlag.NAME,
                 group.name,
-                # want to preserve existing group members
-                PW.GroupFlag.NEW_MEMBERS,
-                ",".join(group.users),
                 # keep-sorted end
             ]
         )

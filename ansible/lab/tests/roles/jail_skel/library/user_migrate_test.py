@@ -112,6 +112,24 @@ def test_pw_useradd_error_reports_groups(user_migrate, groups, want_msg):
     assert not pw.changed
 
 
+def test_pw_groupmod_adds_members(user_migrate):
+    commands: list[Sequence[str]] = []
+
+    def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
+        commands.append(cmd)
+        return os.EX_OK, "", ""
+
+    module = FakeRunner(run_command=run_command, check_mode=False)
+    pw = user_migrate.PW(module)
+    group = user_migrate.Group(name="wheel", gid=0, users=frozenset(["foo"]))
+
+    pw.groupmod(group)
+
+    cmd = commands[0]
+    assert "-M" not in cmd
+    assert cmd[cmd.index("-m") + 1] == "foo"
+
+
 def test_user_from_passwd(user_migrate):
     want = user_migrate.User(
         name="root",
