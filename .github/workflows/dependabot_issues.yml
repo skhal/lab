@@ -6,7 +6,9 @@
 name: Dependabot Issues
 
 # Dependabot alerts do not create issues. This workflow polls open alerts and
-# files an issue for each alert that does not have one yet.
+# files one issue per package for the alerts that are not in an issue yet. A
+# package can get many alerts at once, e.g. a batch of advisories for one
+# release. If the package has an open issue, the new alerts go into a comment.
 
 on:
   schedule:
@@ -34,6 +36,9 @@ jobs:
         GH_REPO: ${{ github.repository }}
       run: |
         tab="$(printf '\t')"
+        alerts="${RUNNER_TEMP}/alerts.tsv"
+        new="${RUNNER_TEMP}/new.tsv"
+
         gh api --paginate "repos/${GH_REPO}/dependabot/alerts?state=open" \
           --jq '.[] | [
             .number,
@@ -42,21 +47,42 @@ jobs:
             .security_advisory.severity,
             .dependency.package.name,
             .security_advisory.summary
-          ] | @tsv' |
-        while IFS="${tab}" read -r number url ghsa severity package summary; do
-          # Look at closed issues too, so a closed one is not filed again.
+          ] | @tsv' >"${alerts}"
+
+        # Collect the alerts without an issue. Look at closed issues and
+        # comments too, so an alert is not filed again.
+        : >"${new}"
+        while IFS= read -r line; do
+          number="$(printf '%s\n' "${line}" | cut -f1)"
+          url="$(printf '%s\n' "${line}" | cut -f2)"
           existing="$(gh issue list --state all --json number --jq length \
-            --search "\"${url}\" in:body")"
+            --search "\"${url}\" in:body,comments")"
           if [ "${existing}" != "0" ]; then
             echo "alert ${number}: issue exists"
             continue
           fi
-          intro="Dependabot found a ${severity} vulnerability"
-          gh issue create \
-            --title "github: address dependabot alert ${number} in ${package}" \
-            --body "${intro} in ${package} (${ghsa}):
-        ${url}
+          printf '%s\n' "${line}" >>"${new}"
+        done <"${alerts}"
 
-        > ${summary}"
-          echo "alert ${number}: issue created"
+        cut -f5 "${new}" | sort -u | while IFS= read -r package; do
+          list="$(awk -F "${tab}" -v package="${package}" '$5 == package {
+            printf "- %s alert %s (%s): %s\n  %s\n", $4, $1, $3, $6, $2
+          }' "${new}")"
+          title="github: address dependabot alerts in ${package}"
+          issue="$(TITLE="${title}" gh issue list --state open \
+            --json number,title --search "\"${title}\" in:title" \
+            --jq 'map(select(.title == $ENV.TITLE)) | first | .number // empty')"
+          if [ -n "${issue}" ]; then
+            gh issue comment "${issue}" \
+              --body "Dependabot found more alerts in ${package}:
+
+        ${list}"
+            echo "${package}: commented on issue ${issue}"
+            continue
+          fi
+          gh issue create --title "${title}" \
+            --body "Dependabot found vulnerabilities in ${package}:
+
+        ${list}"
+          echo "${package}: issue created"
         done
