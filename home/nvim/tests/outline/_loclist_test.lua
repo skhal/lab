@@ -313,4 +313,162 @@ function suite.test_quickfixtextfunc_diagnostic(t)
 	end
 end
 
+---@class outline._loclist_test.WatchTestCase
+---@field name string test case name.
+---
+--- Change the diagnostics or the location list after the outline opens.
+---@field change fun(win: integer, src: integer)
+---
+--- Highlight group by 1-based line, or nil to skip the check when the window
+--- is gone.
+---@field want? table<integer, string>
+---@field want_autocmds integer number of DiagnosticChanged autocmds left.
+
+--- Test that the location list window follows diagnostic changes, and that
+--- the autocmd goes away with the location list.
+---
+---@param t testing.T
+function suite.test_watch_diagnostics(t)
+	local severity = vim.diagnostic.severity
+
+	--- Set one diagnostic in the source buffer and wait for the update.
+	---
+	---@param src integer source buffer.
+	---@param level vim.diagnostic.Severity diagnostic severity.
+	local function set(src, level)
+		vim.diagnostic.set(nsid_test, src, {
+			{ lnum = 1, col = 0, severity = level, message = "m" },
+		})
+		drain()
+	end
+
+	--- Remove the diagnostics of the source buffer and wait for the update.
+	---
+	---@param src integer source buffer.
+	local function reset(src)
+		vim.diagnostic.reset(nsid_test, src)
+		drain()
+	end
+
+	---@type outline._loclist_test.WatchTestCase[]
+	local tests = {
+		{
+			name = "set",
+			change = function(_, src)
+				set(src, severity.ERROR)
+			end,
+			want = { [1] = "DiagnosticError" },
+			want_autocmds = 1,
+		},
+		{
+			name = "change severity",
+			change = function(_, src)
+				set(src, severity.ERROR)
+				set(src, severity.WARN)
+			end,
+			want = { [1] = "DiagnosticWarn" },
+			want_autocmds = 1,
+		},
+		{
+			name = "reset",
+			change = function(_, src)
+				set(src, severity.ERROR)
+				reset(src)
+			end,
+			want = {},
+			want_autocmds = 1,
+		},
+		{
+			name = "reset after reopen",
+			change = function(win, src)
+				vim.api.nvim_win_call(win, vim.cmd.lclose)
+				set(src, severity.ERROR)
+				vim.api.nvim_win_call(win, vim.cmd.lopen)
+				drain()
+				reset(src)
+			end,
+			want = {},
+			want_autocmds = 1,
+		},
+		{
+			name = "newer list",
+			change = function(win, src)
+				vim.fn.setloclist(win, {}, " ", {
+					items = items({ "a" }, { true }),
+				})
+				set(src, severity.ERROR)
+			end,
+			want = {},
+			want_autocmds = 1,
+		},
+		{
+			name = "owner window closed",
+			change = function(win, src)
+				vim.api.nvim_win_close(win, true)
+				set(src, severity.ERROR)
+			end,
+			want_autocmds = 0,
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			t:log(("test case: %s"):format(vim.inspect(tc)))
+			local src = vim.api.nvim_create_buf(false, true)
+			vim.api.nvim_buf_set_lines(src, 0, -1, false, { "a", "b", "c" })
+			t:cleanup(function()
+				vim.api.nvim_buf_delete(src, { force = true })
+			end)
+			local win = setup(t, {
+				{
+					bufnr = src,
+					lnum = 1,
+					text = "F a",
+					user_data = {
+						body = { start_row = 0, end_row = 2 },
+						exported = true,
+					},
+				},
+			})
+			loclist.watch_diagnostics(
+				win,
+				src,
+				vim.fn.getloclist(win, { id = 0 }).id
+			)
+			vim.cmd.lopen()
+			drain()
+
+			tc.change(win, src)
+
+			if vim.v.errmsg ~= "" then
+				t:error(("got error %q, want none"):format(vim.v.errmsg))
+			end
+			local autocmds = #vim.api.nvim_get_autocmds({
+				event = "DiagnosticChanged",
+				buffer = src,
+			})
+			if autocmds ~= tc.want_autocmds then
+				t:error(
+					("got %d autocmds, want %d"):format(
+						autocmds,
+						tc.want_autocmds
+					)
+				)
+			end
+			if tc.want == nil then
+				return
+			end
+			local buf = vim.fn.getloclist(win, { qfbufnr = 0 }).qfbufnr
+			local got = line_highlights(buf, nsid_diag)
+			if not vim.deep_equal(got, tc.want) then
+				t:error(
+					("got %s, want %s"):format(
+						vim.inspect(got),
+						vim.inspect(tc.want)
+					)
+				)
+			end
+		end)
+	end
+end
+
 testing.main(suite)

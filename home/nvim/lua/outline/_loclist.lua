@@ -234,4 +234,32 @@ function M.quickfixtextfunc(opts)
 	return formatted
 end
 
+--- Watch diagnostic changes and update the location list window.
+---
+---@param win integer window that owns the location list.
+---@param buf integer buffer the outline symbols come from.
+---@param id integer location list identifier.
+function M.watch_diagnostics(win, buf, id)
+	local augroup = vim.api.nvim_create_augroup(
+		("outline.augroup.diagnostics.%s"):format(win),
+		{ clear = true }
+	)
+	local callback = function()
+		if
+			not vim.api.nvim_win_is_valid(win)
+			or vim.fn.getloclist(win, { id = id }).id == 0
+		then
+			-- The location list is gone. Delete the autocmd.
+			return true
+		end
+		diagnostic(win, id)
+	end
+	vim.api.nvim_create_autocmd("DiagnosticChanged", {
+		group = augroup,
+		buffer = buf,
+		callback = callback,
+		desc = "Outline diagnostic changed",
+	})
+end
+
 return M

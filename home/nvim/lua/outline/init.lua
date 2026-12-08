@@ -77,6 +77,12 @@ function M.open(opts)
 			}
 
 			vim.fn.setloclist(winid, {}, " ", qfwhat)
+			loclist.watch_diagnostics(
+				winid,
+				ctx.bufnr,
+				vim.fn.getloclist(winid, { id = 0 }).id
+			)
+
 			vim.api.nvim_win_call(winid, vim.cmd.lopen)
 		end
 	)
