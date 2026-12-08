@@ -8,13 +8,9 @@ local symbols = require("outline.symbols")
 local namespace = {
 	outline = vim.api.nvim_create_namespace("outline"),
 }
+
 vim.api.nvim_set_hl(namespace.outline, "Exported", { link = "Normal" })
 vim.api.nvim_set_hl(namespace.outline, "NotExported", { link = "NonText" })
-
----@class (private) outline.HighlightOpts
----@field winid integer window identifier.
----@field qfbufnr integer quickfix buffer identifier.
----@field lines outline.HighlightLine[]
 
 ---@class (private) outline.HighlightLine
 ---@field row integer 0-based buffer row.
@@ -22,36 +18,32 @@ vim.api.nvim_set_hl(namespace.outline, "NotExported", { link = "NonText" })
 
 --- Highlight quickfixtextfunc lines.
 ---
----@param opts outline.HighlightOpts
-local function highlight(opts)
-	if #opts.lines == 0 then
+---@param winid integer window identifier.
+---@param qfbufnr integer quickfix buffer identifier.
+---@param lines outline.HighlightLine[]
+local function highlight(winid, qfbufnr, lines)
+	if #lines == 0 then
 		return
 	end
 	if
-		opts.qfbufnr == 0
-		or not vim.api.nvim_buf_is_valid(opts.qfbufnr)
-		or not vim.api.nvim_win_is_valid(opts.winid)
+		qfbufnr == 0
+		or not vim.api.nvim_buf_is_valid(qfbufnr)
+		or not vim.api.nvim_win_is_valid(winid)
 	then
 		return
 	end
 	vim.api.nvim_buf_clear_namespace(
-		opts.qfbufnr,
+		qfbufnr,
 		namespace.outline,
-		opts.lines[1].row,
-		opts.lines[#opts.lines].row + 1
+		lines[1].row,
+		lines[#lines].row + 1
 	)
-	vim.api.nvim_win_set_hl_ns(opts.winid, namespace.outline)
-	for _, line in ipairs(opts.lines) do
+	vim.api.nvim_win_set_hl_ns(winid, namespace.outline)
+	for _, line in ipairs(lines) do
 		local hl_group = line.exported and "Exported" or "NotExported"
-		vim.api.nvim_buf_set_extmark(
-			opts.qfbufnr,
-			namespace.outline,
-			line.row,
-			0,
-			{
-				line_hl_group = hl_group,
-			}
-		)
+		vim.api.nvim_buf_set_extmark(qfbufnr, namespace.outline, line.row, 0, {
+			line_hl_group = hl_group,
+		})
 	end
 end
 
@@ -71,11 +63,7 @@ local function quickfixtextfunc(opts)
 		table.insert(formatted, item.text)
 	end
 	vim.schedule(function()
-		highlight({
-			winid = opts.winid,
-			qfbufnr = loclist.qfbufnr,
-			lines = lines,
-		})
+		highlight(opts.winid, loclist.qfbufnr, lines)
 	end)
 	return formatted
 end
@@ -121,6 +109,7 @@ function M.open(opts)
 				return
 			end
 
+			---@type vim.fn.setqflist.what
 			local qfwhat = {
 				title = "Document outline",
 				items = symbols.to_entries(
