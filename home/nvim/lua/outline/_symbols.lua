@@ -5,7 +5,7 @@
 
 --- Internal implementation of the outline module.
 
----@class (private) outline.symbols.Item
+---@class (private) outline._symbols.Item
 ---@field bufnr integer buffer number.
 ---@field name string document symbol name after opts.strip.
 ---@field kind string SymbolKind name, such as "Method", or "?" if unknown.
@@ -13,15 +13,15 @@
 ---@field depth integer depth of the symbol, top-level is 0.
 ---@field exported boolean true if opts.exported returns true for the name.
 
----@class (private) outline.symbols.Label
----@field item outline.symbols.Item
+---@class (private) outline._symbols.Label
+---@field item outline._symbols.Item
 ---@field letter string kind letter, lowercase for unexported names.
 ---@field name string item name.
 ---@field prefix string indentation, empty for top-level items.
 
----@class (private) outline.symbols.Line
+---@class (private) outline._symbols.Line
 ---@field text string formatted label.
----@field item outline.symbols.Item
+---@field item outline._symbols.Item
 
 local indentation = "  "
 
@@ -48,7 +48,7 @@ local default_opts = {
 ---@param encoding string
 ---@param depth integer
 ---@param opts outline.Opts
----@return outline.symbols.Item
+---@return outline._symbols.Item
 local function new_item(symbol, bufnr, encoding, depth, opts)
 	local sym_range = symbol.selectionRange or symbol.location.range
 	local range = vim.range.lsp(bufnr, sym_range, encoding)
@@ -71,7 +71,7 @@ end
 ---@param encoding string
 ---@param depth integer
 ---@param opts outline.Opts
----@return outline.symbols.Item[]
+---@return outline._symbols.Item[]
 local function flatten(symbols, bufnr, encoding, depth, opts)
 	local items = {}
 	for _, symbol in ipairs(symbols) do
@@ -90,9 +90,9 @@ end
 --- Label an item: take the kind letter, lowercase for unexported items, and
 --- indent by depth.
 ---
----@param item outline.symbols.Item
+---@param item outline._symbols.Item
 ---@param opts outline.Opts
----@return outline.symbols.Label label display parts of the item.
+---@return outline._symbols.Label label display parts of the item.
 local function to_label(item, opts)
 	local letter = opts.letter(item.kind) or default_opts.letter(item.kind)
 	if not item.exported then
@@ -110,8 +110,8 @@ end
 
 --- Format a label into the "<prefix><letter> <name>" line.
 ---
----@param label outline.symbols.Label display parts of the item.
----@return outline.symbols.Line
+---@param label outline._symbols.Label display parts of the item.
+---@return outline._symbols.Line
 local function format(label)
 	local text = ("%s%s %s"):format(label.prefix, label.letter, label.name)
 	return {
@@ -123,7 +123,7 @@ end
 --- Render a line to a quickfix entry. See [setqflist-what] for the structure of
 --- the entry.
 ---
----@param line outline.symbols.Line
+---@param line outline._symbols.Line
 ---@return vim.quickfix.entry
 local function render(line)
 	local entry = {

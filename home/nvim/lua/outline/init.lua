@@ -3,7 +3,7 @@
 -- Use of this source code is governed by a BSD-style
 -- license that can be found in the LICENSE file.
 
-local symbols = require("outline.symbols")
+local symbols = require("outline._symbols")
 
 ---@class (exact) outline.Opts
 ---@field descend? fun(name: string, kind: string): boolean return true to

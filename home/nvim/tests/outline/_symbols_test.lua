@@ -7,11 +7,11 @@
 ---@diagnostic disable: redefined-local
 
 local testing = require("testing")
-local symbols = require("outline.symbols")
+local symbols = require("outline._symbols")
 
 --- Test case.
 ---
----@class outline.symbols_test.TestCase
+---@class outline._symbols_test.TestCase
 ---@field name string case name.
 ---@field symbols table[] LSP document symbols, see symbol().
 ---@field opts? outline.Opts options to pass to to_entries().
@@ -19,7 +19,7 @@ local symbols = require("outline.symbols")
 
 --- Test case for the exported flag in the entry user data.
 ---
----@class outline.symbols_test.ExportedTestCase
+---@class outline._symbols_test.ExportedTestCase
 ---@field name string case name.
 ---@field symbols table[] LSP document symbols, see symbol().
 ---@field opts? outline.Opts options to pass to to_entries().
@@ -82,7 +82,7 @@ end
 local suite = {}
 
 function suite.test_to_entries_text(t)
-	---@type outline.symbols_test.TestCase[]
+	---@type outline._symbols_test.TestCase[]
 	local tests = {
 		{
 			name = "top-level items",
@@ -324,7 +324,7 @@ function suite.test_to_entries_position(t)
 end
 
 function suite.test_to_entries_exported(t)
-	---@type outline.symbols_test.ExportedTestCase[]
+	---@type outline._symbols_test.ExportedTestCase[]
 	local tests = {
 		{
 			name = "default opts",
