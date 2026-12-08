@@ -17,6 +17,7 @@ brew "fswatch"
 brew "git"
 brew "go"
 brew "isort"
+brew "jq" # for pre-commit check/claude-grammar
 brew "llvm@21"
 brew "lua-language-server"
 brew "neovim"

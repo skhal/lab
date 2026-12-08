@@ -22,6 +22,7 @@ pkg_install:
   - fswatch-mon # run commands on file changes
   - git
   - go126
+  - jq # for pre-commit check/claude-grammar
   - llvm21
   - lua-language-server
   - npm
