@@ -64,22 +64,254 @@ class FakeRunner:
     check_mode: bool
 
 
-def test_pw_rootdir_defaults_to_none(user_migrate):
-    commands: list[Sequence[str]] = []
+class FakeCommand:
+    """Records pw(8) commands and answers each with the same result."""
 
-    def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
-        commands.append(cmd)
-        return os.EX_OK, "", ""
+    def __init__(
+        self,
+        rc: int = os.EX_OK,
+        stdout: str = "",
+        stderr: str = "",
+        check_mode: bool = False,
+    ) -> None:
+        self.rc = rc
+        self.stdout = stdout
+        self.stderr = stderr
+        self.check_mode = check_mode
+        self.commands: list[list[str]] = []
 
-    module = FakeRunner(run_command=run_command, check_mode=False)
-    pw = user_migrate.PW(module)
-    user = user_migrate.User(
-        name="foo", uid=1001, gid=1001, gecos="", home="/home/foo", shell="sh"
+    def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
+        self.commands.append(list(cmd))
+        return self.rc, self.stdout, self.stderr
+
+
+def _user(um):
+    return um.User(
+        name="foo",
+        uid=1001,
+        gid=1001,
+        gecos="Foo",
+        home="/home/foo",
+        shell="/bin/sh",
     )
 
-    pw.useradd(user, set())
 
-    assert user_migrate.PW.Flag.ROOTDIR not in commands[0]
+def _group(um):
+    return um.Group(name="wheel", gid=0, users=frozenset(["foo"]))
+
+
+_USER_ARGS = [
+    "-c", "Foo",
+    "-m",
+    "-g", "1001",
+    "-d", "/home/foo",
+    "-n", "foo",
+    "-s", "/bin/sh",
+    "-u", "1001",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    "rootdir, want_prefix",
+    [
+        pytest.param(None, ["/usr/sbin/pw"], id="no rootdir"),
+        pytest.param("/jail", ["/usr/sbin/pw", "-R", "/jail"], id="rootdir"),
+    ],
+)
+@pytest.mark.parametrize(
+    "call, want_args",
+    [
+        pytest.param(
+            lambda um, pw: pw.useradd(_user(um), set()),
+            ["useradd", *_USER_ARGS],
+            id="useradd",
+        ),
+        pytest.param(
+            lambda um, pw: pw.useradd(_user(um), {0}),
+            ["useradd", *_USER_ARGS, "-G", "0"],
+            id="useradd supplemental groups",
+        ),
+        pytest.param(
+            lambda um, pw: pw.usermod(_user(um)),
+            ["usermod", *_USER_ARGS],
+            id="usermod",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupadd(_group(um)),
+            ["groupadd", "-g", "0", "-n", "wheel"],
+            id="groupadd",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupmod(_group(um)),
+            ["groupmod", "-m", "foo", "-g", "0", "-n", "wheel"],
+            id="groupmod",
+        ),
+    ],
+)
+def test_pw_write(user_migrate, rootdir, want_prefix, call, want_args):
+    fake = FakeCommand()
+    pw = user_migrate.PW(fake, rootdir=rootdir)
+
+    call(user_migrate, pw)
+
+    assert fake.commands == [want_prefix + want_args]
+    assert pw.changed
+
+
+@pytest.mark.parametrize(
+    "call, want",
+    [
+        pytest.param(
+            lambda um, pw: pw.useradd(_user(um), set()),
+            {
+                "before_header": "user: foo",
+                "before": {"state": "absent"},
+                "after_header": "user: foo",
+                "after": {"state": "present"},
+            },
+            id="useradd",
+        ),
+        pytest.param(
+            lambda um, pw: pw.usermod(_user(um)),
+            {
+                "before_header": "user: foo",
+                "before": {"state": "present"},
+                "after_header": "user: foo",
+                "after": {"state": "updated"},
+            },
+            id="usermod",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupadd(_group(um)),
+            {
+                "before_header": "group: wheel",
+                "before": {"state": "absent"},
+                "after_header": "group: wheel",
+                "after": {"state": "present"},
+            },
+            id="groupadd",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupmod(_group(um)),
+            {
+                "before_header": "group: wheel",
+                "before": {"state": "present"},
+                "after_header": "group: wheel",
+                "after": {"state": "updated"},
+            },
+            id="groupmod",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "check_mode",
+    [
+        pytest.param(False, id="apply"),
+        pytest.param(True, id="check mode"),
+    ],
+)
+def test_pw_write_diff(user_migrate, call, want, check_mode):
+    fake = FakeCommand(check_mode=check_mode)
+    pw = user_migrate.PW(fake)
+
+    call(user_migrate, pw)
+
+    assert pw.diff == [want]
+    assert pw.changed
+    assert bool(fake.commands) != check_mode
+
+
+@pytest.mark.parametrize(
+    "call, error, want_msg",
+    [
+        pytest.param(
+            lambda um, pw: pw.usermod(_user(um)),
+            "UserModError",
+            "failed to modify user foo\nboom",
+            id="usermod",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupadd(_group(um)),
+            "GroupAddError",
+            "failed to add group wheel\nboom",
+            id="groupadd",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupmod(_group(um)),
+            "GroupModError",
+            "failed to modify group wheel\nboom",
+            id="groupmod",
+        ),
+        pytest.param(
+            lambda um, pw: pw.usershow_all(),
+            "UserShowError",
+            "failed to show user\nboom",
+            id="usershow",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupshow_all(),
+            "GroupShowError",
+            "failed to show group\nboom",
+            id="groupshow",
+        ),
+    ],
+)
+def test_pw_error(user_migrate, call, error, want_msg):
+    fake = FakeCommand(rc=1, stderr="boom\n")
+    pw = user_migrate.PW(fake)
+
+    with pytest.raises(getattr(user_migrate, error)) as ex:
+        call(user_migrate, pw)
+
+    assert str(ex.value) == want_msg
+    assert not pw.changed
+    assert not pw.diff
+
+
+@pytest.mark.parametrize(
+    "rootdir, want_prefix",
+    [
+        pytest.param(None, ["/usr/sbin/pw"], id="no rootdir"),
+        pytest.param("/jail", ["/usr/sbin/pw", "-R", "/jail"], id="rootdir"),
+    ],
+)
+@pytest.mark.parametrize(
+    "call, stdout, want_args, want",
+    [
+        pytest.param(
+            lambda pw: pw.usershow_all(),
+            "foo:*:1001:1001::0:0:Foo:/home/foo:/bin/sh\n",
+            ["usershow", "-a"],
+            lambda um: [_user(um)],
+            id="usershow",
+        ),
+        pytest.param(
+            lambda pw: pw.groupshow_all(),
+            "wheel:*:0:foo\n",
+            ["groupshow", "-a"],
+            lambda um: [_group(um)],
+            id="groupshow",
+        ),
+        pytest.param(
+            lambda pw: pw.usershow_all(),
+            "",
+            ["usershow", "-a"],
+            lambda um: [],
+            id="usershow empty",
+        ),
+    ],
+)
+def test_pw_show_all(
+    user_migrate, rootdir, want_prefix, call, stdout, want_args, want
+):
+    fake = FakeCommand(stdout=stdout)
+    pw = user_migrate.PW(fake, rootdir=rootdir)
+
+    got = call(pw)
+
+    assert got == want(user_migrate)
+    assert fake.commands == [want_prefix + want_args]
+    assert not pw.changed
 
 
 @pytest.mark.parametrize(
