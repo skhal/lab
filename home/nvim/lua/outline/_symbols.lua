@@ -27,8 +27,14 @@ local default_opts = {
 ---@field name string document symbol name after opts.strip.
 ---@field kind string SymbolKind name, such as "Method", or "?" if unknown.
 ---@field range vim.Range document symbol selection range.
+---@field body vim.Range document symbol range, including its body.
 ---@field depth integer depth of the symbol, top-level is 0.
 ---@field exported boolean true if opts.exported returns true for the name.
+
+--- Rows of the symbol range in the entry user data.
+---@class (exact, private) outline._symbols.Body
+---@field start_row integer 0-based first row of the symbol range.
+---@field end_row integer 0-based last row of the symbol range.
 
 --- Convert a document symbol to an item: clean the name with opts.strip, and
 --- check whether the clean name is exported with opts.exported.
@@ -40,8 +46,13 @@ local default_opts = {
 ---@param opts outline.Opts
 ---@return outline._symbols.Item
 local function new_item(symbol, bufnr, encoding, depth, opts)
-	local sym_range = symbol.selectionRange or symbol.location.range
-	local range = vim.range.lsp(bufnr, sym_range, encoding)
+	local range = vim.range.lsp(
+		bufnr,
+		symbol.selectionRange or symbol.location.range,
+		encoding
+	)
+	local body =
+		vim.range.lsp(bufnr, symbol.range or symbol.location.range, encoding)
 	local kind = vim.lsp.protocol.SymbolKind[symbol.kind] or "?"
 	local name = opts.strip(symbol.name, kind)
 	return {
@@ -49,6 +60,7 @@ local function new_item(symbol, bufnr, encoding, depth, opts)
 		name = name,
 		kind = kind,
 		range = range,
+		body = body,
 		depth = depth,
 		exported = opts.exported(name),
 	}
@@ -126,6 +138,13 @@ end
 ---@param line outline._symbols.Line
 ---@return vim.quickfix.entry
 local function render(line)
+	-- vim.Range loses its fields in the getloclist() round trip, so store
+	-- plain rows.
+	---@type outline._symbols.Body
+	local body = {
+		start_row = line.item.body.start_row,
+		end_row = line.item.body.end_row,
+	}
 	local entry = {
 		bufnr = line.item.bufnr,
 		text = line.text,
@@ -137,6 +156,7 @@ local function render(line)
 
 		user_data = {
 			exported = line.item.exported,
+			body = body,
 		},
 	}
 	return entry

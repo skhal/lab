@@ -25,6 +25,15 @@ local symbols = require("outline._symbols")
 ---@field opts? outline.Opts options to pass to to_entries().
 ---@field want boolean[] list of expected exported flags.
 
+--- Test case for the symbol range in the entry user data.
+---
+---@class outline._symbols_test.BodyTestCase
+---@field name string case name.
+---@field symbol lsp.DocumentSymbol|lsp.SymbolInformation LSP symbol.
+---
+--- Expected rows after a round trip through a location list.
+---@field want outline._symbols.Body
+
 --- Letters for the symbol kinds in the tests.
 local letter_by_kind = {
 	-- keep-sorted start
@@ -301,6 +310,10 @@ end
 function suite.test_to_entries_position(t)
 	local bufnr = new_buffer(t, { "package foo", "", "func main() {}" })
 	local main = symbol("Function", "main")
+	main.range = {
+		start = { line = 2, character = 0 },
+		["end"] = { line = 2, character = 14 },
+	}
 	main.selectionRange = {
 		start = { line = 2, character = 5 },
 		["end"] = { line = 2, character = 9 },
@@ -316,10 +329,73 @@ function suite.test_to_entries_position(t)
 		end_lnum = 3,
 		col = 6,
 		end_col = 10,
-		user_data = { exported = true },
+		user_data = {
+			exported = true,
+			body = { start_row = 2, end_row = 2 },
+		},
 	}
 	if not vim.deep_equal(got, want) then
 		t:error(("got %s, want %s"):format(vim.inspect(got), vim.inspect(want)))
+	end
+end
+
+function suite.test_to_entries_body(t)
+	---@type outline._symbols_test.BodyTestCase[]
+	local tests = {
+		{
+			name = "document symbol",
+			symbol = {
+				kind = vim.lsp.protocol.SymbolKind.Function,
+				name = "main",
+				range = {
+					start = { line = 0, character = 0 },
+					["end"] = { line = 2, character = 1 },
+				},
+				selectionRange = {
+					start = { line = 0, character = 5 },
+					["end"] = { line = 0, character = 9 },
+				},
+			},
+			want = { start_row = 0, end_row = 2 },
+		},
+		{
+			name = "symbol information",
+			symbol = {
+				kind = vim.lsp.protocol.SymbolKind.Function,
+				name = "main",
+				location = {
+					uri = "file:///main.go",
+					range = {
+						start = { line = 1, character = 0 },
+						["end"] = { line = 3, character = 1 },
+					},
+				},
+			},
+			want = { start_row = 1, end_row = 3 },
+		},
+	}
+	for _, tc in ipairs(tests) do
+		t:run(tc.name, function(t)
+			t:log(("test case: %s"):format(vim.inspect(tc)))
+			local bufnr = new_buffer(t, { "func main() {", "", "}", "" })
+			t:cleanup(function()
+				vim.fn.setloclist(0, {}, "f")
+			end)
+
+			local entries = symbols.to_entries({ tc.symbol }, bufnr, "utf-16")
+			vim.fn.setloclist(0, {}, " ", { items = entries })
+
+			local got =
+				vim.fn.getloclist(0, { items = 0 }).items[1].user_data.body
+			if not vim.deep_equal(got, tc.want) then
+				t:error(
+					("got %s, want %s"):format(
+						vim.inspect(got),
+						vim.inspect(tc.want)
+					)
+				)
+			end
+		end)
 	end
 end
 
