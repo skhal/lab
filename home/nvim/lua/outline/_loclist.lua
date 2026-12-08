@@ -102,18 +102,25 @@ end
 
 local M = {}
 
+--- Info that Vim passes to the quickfixtextfunc, see
+--- [quickfix-window-function].
 ---@class (exact, private) outline._loclist.QuickfixTextFuncInfo
----  see [quickfix-window-function].
----@field quickfix integer set to 1 when called for a quickfix list and 0 when
----  called for a location list.
----@field winid integer for a location list, set to the id of the window with
----  the location list. For a quickfix list, set to 0. Can be used in
----  getloclist() to get the location list entry.
+---
+--- Set to 1 when called for a quickfix list and 0 when called for a location
+--- list.
+---@field quickfix integer
+---
+--- For a location list, set to the id of the window with the location list.
+--- For a quickfix list, set to 0. Can be used in getloclist() to get the
+--- location list entry.
+---@field winid integer
 ---@field id integer quickfix or location list identifier.
----@field start_idx integer index of the first entry for which text should be
----  returned.
----@field end_idx integer index of the last entry for which text should be
----  returned.
+---
+--- Index of the first entry for which text should be returned.
+---@field start_idx integer
+---
+--- Index of the last entry for which text should be returned.
+---@field end_idx integer
 
 --- Show only the item text in the location list window, see
 --- [quickfix-window-function].

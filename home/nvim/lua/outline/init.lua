@@ -9,14 +9,19 @@ local symbols = require("outline._symbols")
 -- keep-sorted end
 
 ---@class (exact) outline.Opts
----@field descend? fun(name: string, kind: string): boolean return true to
----  include children of the symbol in the outline.
----@field exported? fun(name: string): boolean return true if the name is
----  exported.
----@field letter? fun(kind: string): string? return the letter for the
----  SymbolKind name, such as "Method", or nil to use "?Method?".
----@field strip? fun(name: string, kind: string): string clean the name;
----  kind is the SymbolKind name, such as "Method".
+---
+--- Return true to include children of the symbol in the outline.
+---@field descend? fun(name: string, kind: string): boolean
+---
+--- Return true if the name is exported.
+---@field exported? fun(name: string): boolean
+---
+--- Return the letter for the SymbolKind name, such as "Method", or nil to use
+--- "?Method?".
+---@field letter? fun(kind: string): string?
+---
+--- Clean the name; kind is the SymbolKind name, such as "Method".
+---@field strip? fun(name: string, kind: string): string
 
 local M = {}
 

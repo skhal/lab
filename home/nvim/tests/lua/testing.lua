@@ -38,8 +38,9 @@
 ---@class testing.T
 ---@field name string test name, with non-word characters replaced by _.
 ---@field failed boolean true if the test or one of its sub-tests failed.
----@field private _output string[] log and error messages to print if the test
----  fails.
+---
+--- Log and error messages to print if the test fails.
+---@field private _output string[]
 ---@field private _tmpdir string? temporary folder, nil until requested.
 ---@field package _cleanups fun()[] cleanup functions in scheduling order.
 local T = {}

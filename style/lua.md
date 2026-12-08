@@ -200,7 +200,12 @@ completion.
 - Start descriptions without "The" or "A" unless needed: "path to search",
   not "the path to search".
 - Document a class table with `---@class Name` and its public fields with
-  `---@field name type description`.
+  `---@field name type description`. If the description does not fit on
+  the line, write it as `---` lines right above the field, after a blank
+  `---` line, the way the Neovim runtime does, e.g. `vim.lsp.ClientConfig`
+  in `vim/lsp/client.lua`. Do not wrap it onto indented lines after the
+  field: LuaLS drops them from the field description. The example below
+  has both forms.
 - Mark deprecated functions with `---@deprecated`.
 - `check/lua-doc` reports a public function without a `---` docstring right
   above it, and a class table without `---@class`. It checks modules, files
@@ -221,6 +226,10 @@ repository uses the imperative mood in every language instead.
 ---@class Point
 ---@field x number horizontal position.
 ---@field y number vertical position.
+---
+--- Name to show next to the point on a plot, or nil to show the
+--- coordinates instead.
+---@field label? string
 local Point = {}
 
 --- Get a git config value.

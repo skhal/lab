@@ -102,8 +102,10 @@ end
 
 ---@class outline._loclist_test.HighlightTestCase
 ---@field name string test case name.
----@field change? fun(t: testing.T, win: integer, buf: integer) change the
----  location list state after it renders and before the highlight runs.
+---
+--- Change the location list state after it renders and before the highlight
+--- runs.
+---@field change? fun(t: testing.T, win: integer, buf: integer)
 ---@field want table<integer, string> highlight group by 1-based line.
 
 --- Test that the location list window highlights lines by the exported flag,
