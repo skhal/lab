@@ -23,11 +23,11 @@ package-mode = false  # use poetry only for dependency management
 
 [tool.poetry.dependencies]
 # keep-sorted start
-ansible-core = ">=2.20"
+ansible-core = ">=2.22.1"
 ansible-lint = "^26.11.1"
 # keep-sorted end
-libvirt-python = { version = "^12.9.0", markers = "sys_platform == 'darwin'" }
-lxml = { version = "^6.2.0", markers = "sys_platform == 'darwin'" }
+libvirt-python = { version = "^12.10.0", markers = "sys_platform == 'darwin'" }
+lxml = { version = "^6.2.1", markers = "sys_platform == 'darwin'" }
 pyfakefs = ">=6.3.2"
 pytest = ">=9.2.0"
 pytest-cov = "^7.1.0"
