@@ -92,6 +92,31 @@ return M
   `after/`, and `plugin/` files, do not return a table. Write their helpers
   as `local function`.
 
+## File layout
+
+Order a file the way the Neovim runtime does:
+
+1. the license header,
+2. a `---` docstring that describes the module, if needed,
+3. `require()` calls and local aliases, e.g. `local api = vim.api`,
+4. classes of the data that flows through the whole module, e.g.
+   `vim.Diagnostic` in `vim/diagnostic.lua`,
+5. module-level locals and constants,
+6. private functions,
+7. `local M = {}`, the public functions, and `return M`.
+
+Place a class that only one function uses, such as the function's `opts`,
+right above that function, e.g. `vim.fs.find.Opts` above `M.find()` in
+`vim/fs.lua`. Place a class that documents a table right above the table,
+so LuaLS links the two, see *Classes*.
+
+LuaLS class names are global to the workspace, so the order does not
+affect type checking. It helps readers: the dependencies come first, then
+the data, then the code.
+
+Scripts, such as `ftplugin/` files, follow the same order without the
+module table.
+
 ## Privacy
 
 Lua has no access control. Keep private what callers do not need:
