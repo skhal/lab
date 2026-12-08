@@ -17,10 +17,11 @@
 # The pre-commit commit-msg stage passes the commit message file.
 # claude-grammar sends the message and the staged diff to `claude -p` in one
 # call, with the skill as the system prompt and no tools, so the model only
-# reads the input. It does not block work it cannot review: it exits 0 if
-# nothing is staged, and prints a note and exits 0 if claude is not
-# installed or fails, or the diff is larger than GRAMMAR_MAX_LINES lines
-# (2000 by default).
+# reads the input. The model returns the review as JSON structured output
+# that matches a schema, and claude-grammar reads it with jq(1). It does not
+# block work it cannot review: it exits 0 if nothing is staged, and prints a
+# note and exits 0 if claude or jq is not installed, claude fails, or the
+# diff is larger than GRAMMAR_MAX_LINES lines (2000 by default).
 #
 # Claude also returns the commit message with its findings fixed. If the
 # commit runs in a terminal, claude-grammar shows the diff of the message on
@@ -45,6 +46,10 @@ if ! command -v claude >/dev/null 2>&1; then
   echo "claude-grammar: [not available] claude is not installed, skip"
   exit 0
 fi
+if ! command -v jq >/dev/null 2>&1; then
+  echo "claude-grammar: [not available] jq is not installed, skip"
+  exit 0
+fi
 
 diff_=$(git diff --cached -U3 -- . \
   ':(exclude)*.diff' ':(exclude)*.diff.j2' ':(exclude)*.patch')
@@ -66,15 +71,6 @@ trim() {
     NF { for (; n > 0; n--) print ""; started = 1; print; next }
     started { n++ }
   '
-}
-
-# section prints the lines of the review section after the "=== name ==="
-# marker line, up to the next marker.
-section() {
-  awk -v marker="=== $1 ===" '
-    /^=== [A-Z ]+ ===$/ { on = ($0 == marker); next }
-    on
-  ' "${tmp_}/review"
 }
 
 # fix applies a diff finding to its file in the work tree. The finding is
@@ -131,21 +127,33 @@ sed '/^# -* >8 -*$/,$d' "${msg_}" | grep -v '^#' | trim >"${tmp_}/message" \
 prompt_=$(
   cat <<'EOF'
 Review the commit message and the staged diff on stdin as the instructions
-say. Use this output format instead of the one in the instructions: three
-sections, each after its marker line, with no other text. Print all three
-markers even if there are no findings, instead of "No grammar issues found."
+say. Return the review as structured output instead of the output format in
+the instructions:
 
-=== MESSAGE FINDINGS ===
-Findings in the commit message, one per line, as
-commit message:line: "quoted text" -> "fixed text" (short reason).
-Leave the section empty if there are none.
-=== FIXED MESSAGE ===
-The whole commit message with the message findings fixed. Change only the
-fixed text and copy every other line exactly, including trailers such as
-Issue and Co-Authored-By.
-=== DIFF FINDINGS ===
-Findings in the staged diff, one per line, in the format of the
-instructions. Leave the section empty if there are none.
+- message_findings: findings in the commit message, one per item, as
+  commit message:line: "quoted text" -> "fixed text" (short reason).
+  Empty if there are none.
+- fixed_message: the whole commit message with the message findings fixed.
+  Change only the fixed text and copy every other line exactly, including
+  trailers such as Issue and Co-Authored-By.
+- diff_findings: findings in the staged diff, one per item, in the format
+  of the instructions. Empty if there are none.
+EOF
+)
+
+# schema_ is the JSON schema of the structured output.
+schema_=$(
+  cat <<'EOF'
+{
+  "type": "object",
+  "properties": {
+    "message_findings": { "type": "array", "items": { "type": "string" } },
+    "fixed_message": { "type": "string" },
+    "diff_findings": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["message_findings", "fixed_message", "diff_findings"],
+  "additionalProperties": false
+}
 EOF
 )
 
@@ -158,6 +166,8 @@ EOF
   --no-session-persistence \
   --tools "" \
   --system-prompt "${skill_}" \
+  --output-format json \
+  --json-schema "${schema_}" \
   "${prompt_}" \
   >"${tmp_}/review" 2>"${tmp_}/stderr" || {
   echo "claude-grammar: [not available] claude failed, skip"
@@ -165,27 +175,29 @@ EOF
   exit 0
 }
 
-# The skill says "No grammar issues found." if there are no findings. Accept
-# it, although the prompt asks for the three sections.
-if [ "$(trim <"${tmp_}/review")" = "No grammar issues found." ]; then
-  echo "No grammar issues found."
-  exit 0
-fi
-
-# Fail with the raw review if it does not follow the format.
-if [ "$(grep -c '^=== [A-Z ]* ===$' "${tmp_}/review")" -ne 3 ]; then
-  cat "${tmp_}/review"
+# Fail with the raw review if it has no structured output that matches the
+# schema.
+if ! jq -e '.structured_output
+  | (.message_findings | type) == "array"
+    and (.fixed_message | type) == "string"
+    and (.diff_findings | type) == "array"' \
+  "${tmp_}/review" >/dev/null 2>&1; then
+  jq -r '.result // .' "${tmp_}/review" 2>/dev/null || cat "${tmp_}/review"
   echo "claude-grammar: fix the findings above or skip with SKIP=claude-grammar"
   exit 1
 fi
 
-message_findings_=$(
-  section "MESSAGE FINDINGS" | grep -v '^[[:space:]]*$' || true
-)
-diff_findings_=$(
-  section "DIFF FINDINGS" | grep -v '^[[:space:]]*$' || true
-)
-section "FIXED MESSAGE" | trim >"${tmp_}/fixed"
+# findings prints the findings of the structured output field, one per line.
+findings() {
+  jq -r --arg field "$1" '
+    .structured_output[$field][] | gsub("\n"; " ") | select(test("\\S"))
+  ' "${tmp_}/review"
+}
+
+message_findings_=$(findings message_findings)
+diff_findings_=$(findings diff_findings)
+jq -r '.structured_output.fixed_message' "${tmp_}/review" \
+  | trim >"${tmp_}/fixed"
 
 status_=0
 
