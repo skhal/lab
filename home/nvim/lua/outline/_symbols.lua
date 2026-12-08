@@ -5,24 +5,6 @@
 
 --- Internal implementation of the outline module.
 
----@class (private) outline._symbols.Item
----@field bufnr integer buffer number.
----@field name string document symbol name after opts.strip.
----@field kind string SymbolKind name, such as "Method", or "?" if unknown.
----@field range vim.Range document symbol selection range.
----@field depth integer depth of the symbol, top-level is 0.
----@field exported boolean true if opts.exported returns true for the name.
-
----@class (private) outline._symbols.Label
----@field item outline._symbols.Item
----@field letter string kind letter, lowercase for unexported names.
----@field name string item name.
----@field prefix string indentation, empty for top-level items.
-
----@class (private) outline._symbols.Line
----@field text string formatted label.
----@field item outline._symbols.Item
-
 local indentation = "  "
 
 local default_opts = {
@@ -39,6 +21,14 @@ local default_opts = {
 		return name
 	end,
 }
+
+---@class (private) outline._symbols.Item
+---@field bufnr integer buffer number.
+---@field name string document symbol name after opts.strip.
+---@field kind string SymbolKind name, such as "Method", or "?" if unknown.
+---@field range vim.Range document symbol selection range.
+---@field depth integer depth of the symbol, top-level is 0.
+---@field exported boolean true if opts.exported returns true for the name.
 
 --- Convert a document symbol to an item: clean the name with opts.strip, and
 --- check whether the clean name is exported with opts.exported.
@@ -87,6 +77,12 @@ local function flatten(symbols, bufnr, encoding, depth, opts)
 	return items
 end
 
+---@class (private) outline._symbols.Label
+---@field item outline._symbols.Item
+---@field letter string kind letter, lowercase for unexported names.
+---@field name string item name.
+---@field prefix string indentation, empty for top-level items.
+
 --- Label an item: take the kind letter, lowercase for unexported items, and
 --- indent by depth.
 ---
@@ -107,6 +103,10 @@ local function to_label(item, opts)
 		-- keep-sorted end
 	}
 end
+
+---@class (private) outline._symbols.Line
+---@field text string formatted label.
+---@field item outline._symbols.Item
 
 --- Format a label into the "<prefix><letter> <name>" line.
 ---
