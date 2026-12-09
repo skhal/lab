@@ -39,13 +39,13 @@ DOCUMENTATION:
 
 EXAMPLES: |
   - name: Migrate user op
-    user_migrate:
+    lab.jail.user_migrate:
       name: op
       dest: /usr/jail/example
 
   # user root uses non-default shell, e.g. /bin/tcsh
   - name: Migrate users root and op
-    user_migrate:
+    lab.jail.user_migrate:
       name: [root, op]
       dest: /usr/jail/example
 

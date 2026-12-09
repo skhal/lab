@@ -31,7 +31,7 @@
 
     - name: Migrate users
       become: true
-      user_migrate:
+      lab.jail.user_migrate:
         name: >
           {{
             jail_skel_migrate_users_default

@@ -5,43 +5,11 @@
 
 from __future__ import annotations
 
-import dataclasses
-import importlib.util
 import os
-import pathlib
-import sys
-import types
-from typing import Callable, Sequence
-from unittest import mock
+from typing import Sequence
 
 import pytest
-
-_MODULE_PATH = (
-    pathlib.Path(__file__).parents[4]
-    / "roles/jail_skel/library/user_migrate.py"
-)
-
-
-@pytest.fixture
-def user_migrate():
-    """Loads user_migrate.py with a fake ansible.module_utils.basic.
-
-    See zfs_create_test.py for why the fake is needed.
-    """
-    fake_basic = types.SimpleNamespace(AnsibleModule=object)
-    with mock.patch.dict(
-        sys.modules, {"ansible.module_utils.basic": fake_basic}
-    ):
-        spec = importlib.util.spec_from_file_location(
-            "user_migrate", _MODULE_PATH
-        )
-        assert spec is not None
-        assert spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        # dataclasses look the module up by name while it executes.
-        sys.modules["user_migrate"] = mod
-        spec.loader.exec_module(mod)
-        yield mod
+from ansible_collections.lab.jail.plugins.modules import user_migrate
 
 
 @pytest.mark.parametrize(
@@ -51,17 +19,11 @@ def user_migrate():
         pytest.param(["foo", "bar"], "users 'foo,bar' not found", id="many"),
     ],
 )
-def test_user_not_found_error(user_migrate, users, want):
+def test_user_not_found_error(users, want):
     err = user_migrate.UserNotFoundError(*users)
 
     assert str(err) == want
     assert err.users == users
-
-
-@dataclasses.dataclass(frozen=True)
-class FakeRunner:
-    run_command: Callable[[Sequence[str]], tuple[int, str, str]]
-    check_mode: bool
 
 
 class FakeCommand:
@@ -150,7 +112,7 @@ _USER_ARGS = [
         ),
     ],
 )
-def test_pw_write(user_migrate, rootdir, want_prefix, call, want_args):
+def test_pw_write(rootdir, want_prefix, call, want_args):
     fake = FakeCommand()
     pw = user_migrate.PW(fake, rootdir=rootdir)
 
@@ -212,7 +174,7 @@ def test_pw_write(user_migrate, rootdir, want_prefix, call, want_args):
         pytest.param(True, id="check mode"),
     ],
 )
-def test_pw_write_diff(user_migrate, call, want, check_mode):
+def test_pw_write_diff(call, want, check_mode):
     fake = FakeCommand(check_mode=check_mode)
     pw = user_migrate.PW(fake)
 
@@ -264,7 +226,7 @@ def test_pw_write_diff(user_migrate, call, want, check_mode):
         ),
     ],
 )
-def test_pw_error(user_migrate, call, error, want_msg):
+def test_pw_error(call, error, want_msg):
     fake = FakeCommand(rc=1, stderr="boom\n")
     pw = user_migrate.PW(fake)
 
@@ -309,9 +271,7 @@ def test_pw_error(user_migrate, call, error, want_msg):
         ),
     ],
 )
-def test_pw_show_all(
-    user_migrate, rootdir, want_prefix, call, stdout, want_args, want
-):
+def test_pw_show_all(rootdir, want_prefix, call, stdout, want_args, want):
     fake = FakeCommand(stdout=stdout)
     pw = user_migrate.PW(fake, rootdir=rootdir)
 
@@ -322,25 +282,19 @@ def test_pw_show_all(
     assert not pw.changed
 
 
-def test_pw_groupmod_adds_members(user_migrate):
-    commands: list[Sequence[str]] = []
-
-    def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
-        commands.append(cmd)
-        return os.EX_OK, "", ""
-
-    module = FakeRunner(run_command=run_command, check_mode=False)
-    pw = user_migrate.PW(module)
+def test_pw_groupmod_adds_members():
+    fake = FakeCommand()
+    pw = user_migrate.PW(fake)
     group = user_migrate.Group(name="wheel", id=0, users=frozenset(["foo"]))
 
     pw.groupmod(group)
 
-    cmd = commands[0]
+    cmd = fake.commands[0]
     assert "-M" not in cmd
     assert cmd[cmd.index("-m") + 1] == "foo"
 
 
-def test_user_from_passwd(user_migrate):
+def test_user_from_passwd():
     want = user_migrate.User(
         name="root",
         id=1,
@@ -374,7 +328,7 @@ def test_user_from_passwd(user_migrate):
         ),
     ],
 )
-def test_user_from_passwd_error(user_migrate, record):
+def test_user_from_passwd_error(record):
     with pytest.raises(user_migrate.PasswdRecordError) as ex:
         user_migrate.User.from_passwd(record)
 
@@ -388,7 +342,7 @@ def test_user_from_passwd_error(user_migrate, record):
         pytest.param("group:*:1:a,b", frozenset(["a", "b"]), id="users"),
     ],
 )
-def test_group_from_group(user_migrate, record, users):
+def test_group_from_group(record, users):
     want = user_migrate.Group(name="group", id=1, users=users)
 
     got = user_migrate.Group.from_group(record)
@@ -409,7 +363,7 @@ def test_group_from_group(user_migrate, record, users):
         ),
     ],
 )
-def test_group_from_group_error(user_migrate, record):
+def test_group_from_group_error(record):
     with pytest.raises(user_migrate.GroupRecordError) as ex:
         user_migrate.Group.from_group(record)
 
@@ -463,7 +417,7 @@ class FakePW:
         return os.EX_OK, "", ""
 
 
-def test_migrate_no_users(user_migrate):
+def test_migrate_no_users():
     fake = FakePW({})
     um = user_migrate.UserMigrator(fake)
 
@@ -485,7 +439,7 @@ def test_migrate_no_users(user_migrate):
         ),
     ],
 )
-def test_migrate_user_not_found(user_migrate, src, users, want):
+def test_migrate_user_not_found(src, users, want):
     fake = FakePW({None: src})
     um = user_migrate.UserMigrator(fake)
 
@@ -537,7 +491,7 @@ def test_migrate_user_not_found(user_migrate, src, users, want):
         ),
     ],
 )
-def test_migrate_add(user_migrate, tmp_path, users, want):
+def test_migrate_add(tmp_path, users, want):
     dest = str(tmp_path / "jail")
     fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP)})
     um = user_migrate.UserMigrator(fake)
@@ -580,7 +534,7 @@ def test_migrate_add(user_migrate, tmp_path, users, want):
         ),
     ],
 )
-def test_migrate_modify(user_migrate, tmp_path, users, dst, want):
+def test_migrate_modify(tmp_path, users, dst, want):
     dest = str(tmp_path)
     fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP), dest: dst})
     um = user_migrate.UserMigrator(fake)
@@ -601,7 +555,7 @@ def test_migrate_modify(user_migrate, tmp_path, users, dst, want):
         ),
     ],
 )
-def test_migrate_up_to_date(user_migrate, tmp_path, dst_group):
+def test_migrate_up_to_date(tmp_path, dst_group):
     dest = str(tmp_path)
     fake = FakePW(
         {None: (_SRC_PASSWD, _SRC_GROUP), dest: (_SRC_PASSWD, dst_group)}
@@ -645,7 +599,7 @@ def test_migrate_up_to_date(user_migrate, tmp_path, dst_group):
         ),
     ],
 )
-def test_migrate_conflict(user_migrate, tmp_path, dst, error):
+def test_migrate_conflict(tmp_path, dst, error):
     dest = str(tmp_path)
     fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP), dest: dst})
     um = user_migrate.UserMigrator(fake)
@@ -657,7 +611,7 @@ def test_migrate_conflict(user_migrate, tmp_path, dst, error):
     assert not um.changed
 
 
-def test_migrate_check_mode(user_migrate, tmp_path):
+def test_migrate_check_mode(tmp_path):
     dest = str(tmp_path / "jail")
     fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP)}, check_mode=True)
     um = user_migrate.UserMigrator(fake)
