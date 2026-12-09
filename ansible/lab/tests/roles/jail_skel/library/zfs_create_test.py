@@ -11,7 +11,7 @@ import os
 import pathlib
 import sys
 import types
-from typing import Sequence
+from typing import Any, Sequence
 from unittest import mock
 
 import pytest
@@ -54,7 +54,8 @@ class FakeRunner:
 
     mountpoints maps a dataset name to its mountpoint. get_errors maps a
     dataset name to the stderr of a failed `zfs get`. created records the
-    datasets passed to `zfs create`.
+    datasets passed to `zfs create`. A created dataset gets a mountpoint under
+    its parent's mountpoint.
     """
 
     check_mode: bool
@@ -72,8 +73,33 @@ class FakeRunner:
                 return 1, "", f"cannot open '{name}': dataset does not exist"
             return os.EX_OK, mountpoint + "\n", ""
         if "create" in cmd:
-            self.created.append(cmd[-1])
+            name = cmd[-1]
+            self.created.append(name)
+            parent, base = os.path.split(name)
+            if parent in self.mountpoints:
+                self.mountpoints[name] = os.path.join(
+                    self.mountpoints[parent], base
+                )
         return os.EX_OK, "", ""
+
+
+@dataclasses.dataclass(frozen=True)
+class FakeAnsibleModule(FakeRunner):
+    """Fakes AnsibleModule for main().
+
+    params holds the module parameters. exited and failed record the keyword
+    arguments of exit_json and fail_json calls.
+    """
+
+    params: dict[str, Any] = dataclasses.field(default_factory=dict)
+    exited: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    failed: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+
+    def exit_json(self, **kwargs: Any) -> None:
+        self.exited.append(kwargs)
+
+    def fail_json(self, **kwargs: Any) -> None:
+        self.failed.append(kwargs)
 
 
 @pytest.mark.parametrize(
@@ -154,3 +180,80 @@ def test_run_get_error_propagates(zfs_create):
         zfs_create.run(module, params)
 
     assert module.created == []
+
+
+def test_run_new_dataset(zfs_create):
+    module = FakeRunner(
+        mountpoints={"zroot/foo": "/example/foo"}, check_mode=False
+    )
+    params = dict(name="zroot/foo/bar", props={}, parent_props={})
+
+    got = zfs_create.run(module, params)
+
+    assert module.created == ["zroot/foo/bar"]
+    assert got["mountpoint"] == "/example/foo/bar"
+    assert got["changed"]
+
+
+def test_main_creates_dataset(zfs_create, monkeypatch):
+    module = FakeAnsibleModule(
+        mountpoints={"zroot/foo": "/example/foo"},
+        check_mode=False,
+        params=dict(
+            name="zroot/foo/bar",
+            props={"canmount": None, "readonly": "on"},
+            parent_props={},
+        ),
+    )
+    monkeypatch.setattr(
+        zfs_create.basic, "AnsibleModule", lambda **_: module, raising=False
+    )
+
+    zfs_create.main()
+
+    assert module.created == ["zroot/foo/bar"]
+    assert module.failed == []
+    (got,) = module.exited
+    assert got["name"] == "zroot/foo/bar"
+    assert got["mountpoint"] == "/example/foo/bar"
+    assert got["changed"]
+
+
+def test_main_lab_error(zfs_create, monkeypatch):
+    module = FakeAnsibleModule(
+        mountpoints={},
+        get_errors={"zroot/foo": "permission denied"},
+        check_mode=False,
+        params=dict(name="zroot/foo", props={}, parent_props={}),
+    )
+    monkeypatch.setattr(
+        zfs_create.basic, "AnsibleModule", lambda **_: module, raising=False
+    )
+
+    zfs_create.main()
+
+    assert module.exited == []
+    (got,) = module.failed
+    assert "permission denied" in got["msg"]
+
+
+def test_main_unexpected_error(zfs_create, monkeypatch):
+    module = FakeAnsibleModule(
+        mountpoints={},
+        check_mode=False,
+        params=dict(name="zroot/foo", props={}, parent_props={}),
+    )
+    monkeypatch.setattr(
+        zfs_create.basic, "AnsibleModule", lambda **_: module, raising=False
+    )
+
+    def run(*_):
+        raise RuntimeError("test error")
+
+    monkeypatch.setattr(zfs_create, "run", run)
+
+    zfs_create.main()
+
+    assert module.exited == []
+    (got,) = module.failed
+    assert "RuntimeError: test error" in got["msg"]
