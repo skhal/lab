@@ -636,3 +636,61 @@ class TestZFSList:
 
         assert module.cmd == [want.cmd]
         assert out == want.out
+
+
+class TestZFSParseCreateProperties:
+    @dataclasses.dataclass(frozen=True)
+    class Want:
+        __test__ = False
+
+        _: dataclasses.KW_ONLY
+        expect: contextlib.AbstractContextManager[Any] = dataclasses.field(
+            default_factory=contextlib.nullcontext
+        )
+        props: dict[zfs.ZFS.Property, str] = dataclasses.field(
+            default_factory=dict
+        )
+
+    _PARAMS = (
+        pytest.param(
+            {},
+            Want(),
+            id="empty",
+        ),
+        pytest.param(
+            {"canmount": "noauto", "readonly": "on"},
+            Want(
+                props={
+                    zfs.ZFS.Property.CAN_MOUNT: "noauto",
+                    zfs.ZFS.Property.READ_ONLY: "on",
+                },
+            ),
+            id="all set",
+        ),
+        pytest.param(
+            {"canmount": None, "readonly": "on"},
+            Want(
+                props={zfs.ZFS.Property.READ_ONLY: "on"},
+            ),
+            id="skip none",
+        ),
+        pytest.param(
+            {"canmount": None, "readonly": None},
+            Want(),
+            id="all none",
+        ),
+        pytest.param(
+            {"mountpoint": "/mnt"},
+            Want(expect=pytest.raises(zfs.PropertyNotAllowedError)),
+            id="not allowed",
+        ),
+    )
+
+    @pytest.mark.parametrize("props,want", _PARAMS)
+    @staticmethod
+    def test(props: dict[str, str | None], want: Want) -> None:
+        got = {}
+        with want.expect:
+            got = zfs.ZFS.parse_create_properties(props)
+
+        assert got == want.props

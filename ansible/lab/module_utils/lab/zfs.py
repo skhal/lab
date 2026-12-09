@@ -337,6 +337,8 @@ class ZFS:
 
         parsed_props = {}
         for name, val in props.items():
+            if val is None:
+                continue
             prop = prop_by_name.get(name)
             if prop is None:
                 raise PropertyNotAllowedError(name)

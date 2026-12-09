@@ -42,16 +42,16 @@ EXAMPLES: |
     zfs_create:
       name: zpool/example/dot/com
       props:
-          readonly: "no"
+        readonly: "off"
 
   # Create a leaf dataset and parent datasets with different properties
   - name: Create a dataset and parents
     zfs_create:
       name: zpool/example/dot/com
       props:
-          readonly: "no"
+        readonly: "off"
       parent_props:
-          readonly: "yes"
+        readonly: "on"
 
 RETURN:
   name:
