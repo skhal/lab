@@ -622,7 +622,7 @@ class UserMigrator:
 
         dstdb = self._getent(dest)
 
-        adddb, moddb = self._difference(srcdb, dstdb)
+        adddb, moddb = self._diff_db(srcdb, dstdb)
 
         self._migrate(adddb, moddb, dest)
 
@@ -669,76 +669,66 @@ class UserMigrator:
 
         requested_users = set(users)
 
-        filtered_users = list(u for u in db.users if u.name in requested_users)
+        filtered_users = [u for u in db.users if u.name in requested_users]
 
-        filtered_user_gids = set(u.gid for u in filtered_users)
+        filtered_user_gids = {u.gid for u in filtered_users}
 
         def requested_group(g: Group) -> bool:
             return g.gid in filtered_user_gids or bool(
                 g.users & requested_users
             )
 
-        filtered_groups = list(g for g in db.groups if requested_group(g))
+        filtered_groups = [g for g in db.groups if requested_group(g)]
 
-        missing_users = requested_users - set(u.name for u in filtered_users)
+        missing_users = requested_users - {u.name for u in filtered_users}
 
         return AdminDB(filtered_users, filtered_groups), sorted(missing_users)
 
-    def _difference(self, x: AdminDB, y: AdminDB) -> tuple[AdminDB, AdminDB]:
-        """Find the users and groups that y needs to match x.
-
-        Entries in x that y has with the same fields need no change and are
-        skipped. Of the rest, an entry whose name y does not have goes to
-        the add database, and an entry whose name y has goes to the modify
-        database.
+    def _diff_db(self, src: AdminDB, dst: AdminDB) -> tuple[AdminDB, AdminDB]:
+        """Find the users and groups to add to or modify in dst to match src.
 
         Args:
-            x: source database.
-            y: destination database.
+            src: source database.
+            dst: destination database.
 
         Returns:
-            A database of entries to add to y and a database of entries to
-            modify in y.
+            A database of entries to add to dst and a database of entries to
+            modify in dst, see _split_diff().
         """
-        add_users, mod_users = self._gen_diff(x.users, y.users)
-        add_groups, mod_groups = self._gen_diff(x.groups, y.groups)
+        add_users, mod_users = self._split_diff(src.users, dst.users)
+        add_groups, mod_groups = self._split_diff(src.groups, dst.groups)
 
         add_db = AdminDB(add_users, add_groups)
         mod_db = AdminDB(mod_users, mod_groups)
 
         return add_db, mod_db
 
-    def _gen_diff[T: User | Group](
-        self, x: list[T], y: list[T]
+    def _split_diff[T: User | Group](
+        self, src: list[T], dst: list[T]
     ) -> tuple[list[T], list[T]]:
-        """Split the entries of x that y lacks into new and changed ones.
+        """Split the entries of src missing from dst into add and modify.
 
-        Entries in x that y has with the same fields are skipped. Of the
-        rest, an entry whose name y does not have is new, and an entry
-        whose name y has is changed.
+        An entry is missing from dst if dst has no entry with the same
+        fields. A missing entry is to add if dst has no entry with its name,
+        and to modify otherwise.
 
         Args:
-            x: source entries.
-            y: destination entries.
+            src: source entries.
+            dst: destination entries.
 
         Returns:
-            A list of new entries and a list of changed entries, both
-            taken from x.
+            A list of entries to add and a list of entries to modify, both
+            in src order.
         """
-        x_set = set(x)
-        y_set = set(y)
+        dst_set = set(dst)
+        dst_names = {v.name for v in dst}
 
-        common = x_set & y_set
+        missing = [v for v in src if v not in dst_set]
 
-        x_set -= common
-        y_set -= common
+        add = [v for v in missing if v.name not in dst_names]
+        mod = [v for v in missing if v.name in dst_names]
 
-        y_names_set = set(v.name for v in y_set)
-
-        add_from_x = list(v for v in x_set if v.name not in y_names_set)
-        mod_from_x = list(v for v in x_set if v.name in y_names_set)
-
-        return add_from_x, mod_from_x
+        return add, mod
 
     def _migrate(self, add_db: AdminDB, mod_db: AdminDB, rootdir: str) -> None:
         """Add and modify users and groups at rootdir.
