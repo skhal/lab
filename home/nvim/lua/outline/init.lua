@@ -83,7 +83,12 @@ function M.open(opts)
 				vim.fn.getloclist(winid, { id = 0 }).id
 			)
 
-			vim.api.nvim_win_call(winid, vim.cmd.lopen)
+			vim.api.nvim_win_call(winid, function()
+				vim.cmd.lopen({
+					count = 25,
+					mods = { split = "topleft", vertical = true },
+				})
+			end)
 		end
 	)
 end
