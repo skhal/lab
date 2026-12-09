@@ -80,6 +80,8 @@ Follow the Google docstring convention (`pydocstyle` with
   `DOC` rules).
 - List in `Raises:` every exception a caller may see, including exceptions
   propagated from callees.
+- Order the sections as the Google guide lists them: `Args:`, `Returns:` or
+  `Yields:`, then `Raises:`. No tool checks the order.
 
 Tests do not need docstrings.
 
