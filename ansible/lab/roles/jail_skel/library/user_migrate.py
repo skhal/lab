@@ -685,6 +685,21 @@ class UserMigrator:
         return AdminDB(filtered_users, filtered_groups), sorted(missing_users)
 
     def _difference(self, x: AdminDB, y: AdminDB) -> tuple[AdminDB, AdminDB]:
+        """Find the users and groups that y needs to match x.
+
+        Entries in x that y has with the same fields need no change and are
+        skipped. Of the rest, an entry whose name y does not have goes to
+        the add database, and an entry whose name y has goes to the modify
+        database.
+
+        Args:
+            x: source database.
+            y: destination database.
+
+        Returns:
+            A database of entries to add to y and a database of entries to
+            modify in y.
+        """
         add_users, mod_users = self._gen_diff(x.users, y.users)
         add_groups, mod_groups = self._gen_diff(x.groups, y.groups)
 
@@ -696,6 +711,20 @@ class UserMigrator:
     def _gen_diff[T: User | Group](
         self, x: list[T], y: list[T]
     ) -> tuple[list[T], list[T]]:
+        """Split the entries of x that y lacks into new and changed ones.
+
+        Entries in x that y has with the same fields are skipped. Of the
+        rest, an entry whose name y does not have is new, and an entry
+        whose name y has is changed.
+
+        Args:
+            x: source entries.
+            y: destination entries.
+
+        Returns:
+            A list of new entries and a list of changed entries, both
+            taken from x.
+        """
         x_set = set(x)
         y_set = set(y)
 
