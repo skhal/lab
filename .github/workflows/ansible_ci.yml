@@ -39,6 +39,7 @@ jobs:
         package:
         # keep-sorted start
         - ./ansible/collections/ansible_collections/lab/general
+        - ./ansible/collections/ansible_collections/lab/jail
         - ./ansible/lab
         # keep-sorted end
     uses: ./.github/workflows/_ci_python.yml
