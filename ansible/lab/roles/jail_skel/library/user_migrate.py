@@ -620,9 +620,7 @@ class UserMigrator:
         if missing_users:
             raise UserNotFoundError(*missing_users)
 
-        dstdb = AdminDB([], [])
-        if os.path.exists(dest):
-            dstdb = self._getent(dest)
+        dstdb = self._getent(dest)
 
         adddb, moddb = self._difference(srcdb, dstdb)
 
@@ -637,6 +635,9 @@ class UserMigrator:
         Returns:
             AdminDB with loaded users and groups.
         """
+        if rootdir is not None and not os.path.exists(rootdir):
+            return AdminDB([], [])
+
         pw = PW(self._runner, rootdir=rootdir)
 
         users = pw.usershow_all()
