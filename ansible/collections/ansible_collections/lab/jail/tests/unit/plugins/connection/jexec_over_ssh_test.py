@@ -39,7 +39,7 @@ class FakeSsh:
         sudoable: bool = True,
     ) -> tuple[int, bytes, bytes]:
         self.commands.append(cmd)
-        if cmd.startswith("jls "):
+        if cmd.startswith("/usr/sbin/jls "):
             return self.jls_rc, self.jls_out.encode(), b""
         return 0, b"", b""
 
@@ -147,12 +147,12 @@ def test_to_jail_path(
         pytest.param(jexec_over_ssh.Escalator(), ["ls", "-l"], id="none"),
         pytest.param(
             jexec_over_ssh.DoasEscalator(),
-            ["doas", "-n", "ls", "-l"],
+            ["/usr/local/bin/doas", "-n", "ls", "-l"],
             id="doas",
         ),
         pytest.param(
             jexec_over_ssh.SudoEscalator(),
-            ["sudo", "-n", "ls", "-l"],
+            ["/usr/local/bin/sudo", "-n", "ls", "-l"],
             id="sudo",
         ),
     ],
@@ -193,25 +193,26 @@ def test_escalator_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("options", "want"),
     [
-        pytest.param({}, "jexec -l foo /bin/sh -c ls", id="default"),
+        pytest.param({}, "/usr/sbin/jexec -l foo /bin/sh -c ls", id="default"),
         pytest.param(
             {"jail_user": "root"},
-            "jexec -l foo /bin/sh -c ls",
+            "/usr/sbin/jexec -l foo /bin/sh -c ls",
             id="root user",
         ),
         pytest.param(
             {"jail_user": "operator"},
-            "jexec -l -U operator foo /bin/sh -c ls",
+            "/usr/sbin/jexec -l -U operator foo /bin/sh -c ls",
             id="jail user",
         ),
         pytest.param(
             {"escalator": "doas"},
-            "doas -n jexec -l foo /bin/sh -c ls",
+            "/usr/local/bin/doas -n /usr/sbin/jexec -l foo /bin/sh -c ls",
             id="doas",
         ),
         pytest.param(
             {"escalator": "sudo", "jail_user": "operator"},
-            "sudo -n jexec -l -U operator foo /bin/sh -c ls",
+            "/usr/local/bin/sudo -n "
+            "/usr/sbin/jexec -l -U operator foo /bin/sh -c ls",
             id="sudo and jail user",
         ),
     ],
@@ -234,12 +235,13 @@ def test_exec_command(
     [
         pytest.param(
             "echo a; echo b",
-            "jexec -l foo /bin/sh -c 'echo a; echo b'",
+            "/usr/sbin/jexec -l foo /bin/sh -c 'echo a; echo b'",
             id="shell operator",
         ),
         pytest.param(
             "/bin/sh -c 'echo ~'",
-            "jexec -l foo /bin/sh -c '/bin/sh -c '\"'\"'echo ~'\"'\"''",
+            "/usr/sbin/jexec -l foo "
+            "/bin/sh -c '/bin/sh -c '\"'\"'echo ~'\"'\"''",
             id="quoted command",
         ),
     ],
@@ -262,7 +264,10 @@ def test_exec_command_shell_executable(
 
     conn.exec_command("ls")
 
-    assert fake_ssh.commands[-1] == "jexec -l foo /usr/local/bin/bash -c ls"
+    assert (
+        fake_ssh.commands[-1]
+        == "/usr/sbin/jexec -l foo /usr/local/bin/bash -c ls"
+    )
 
 
 @pytest.mark.parametrize(
