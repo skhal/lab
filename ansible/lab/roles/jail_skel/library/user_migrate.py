@@ -745,6 +745,18 @@ class UserMigrator:
         self._modify(mod_db, rootdir)
 
     def _add(self, db: AdminDB, rootdir: str) -> None:
+        """Add users and groups from db at rootdir.
+
+        Add the groups first, so that the users can join them, and record
+        the changes.
+
+        Args:
+            db: users and groups to add.
+            rootdir: target root dir.
+
+        Raises:
+            UserAddError, GroupAddError: failed to add a user or a group.
+        """
         if db.empty():
             return
 
@@ -757,9 +769,20 @@ class UserMigrator:
         self._diff.extend(pw.diff)
 
     def _add_groups(self, pw: PW, groups: list[Group]) -> dict[str, set[int]]:
-        user_groups = {}
+        """Add groups with pw and map their members to the group IDs.
 
-        user_groups = {}
+        Args:
+            pw: pw command at the target root dir.
+            groups: groups to add.
+
+        Returns:
+            A map from a user name to the IDs of the added groups that list
+            the user as a member, including the user's primary group.
+
+        Raises:
+            GroupAddError: failed to add a group.
+        """
+        user_groups = {}  # includes primary groups
         for g in groups:
             for u in g.users:
                 user_groups.setdefault(u, set()).add(g.gid)
@@ -772,6 +795,19 @@ class UserMigrator:
     def _add_users(
         self, pw: PW, users: list[User], user_groups: dict[str, set[int]]
     ) -> None:
+        """Add users with pw and their supplemental groups.
+
+        A user joins every group from user_groups, except the primary
+        group.
+
+        Args:
+            pw: pw command at the target root dir.
+            users: users to add.
+            user_groups: map from a user name to group IDs to join.
+
+        Raises:
+            UserAddError: failed to add a user.
+        """
         for u in users:
             supplemental_groups = user_groups.get(u.name, set())
             if u.gid in supplemental_groups:
@@ -782,6 +818,17 @@ class UserMigrator:
         self._migrated_users.extend(u.name for u in users)
 
     def _modify(self, db: AdminDB, rootdir: str) -> None:
+        """Modify users and groups from db at rootdir.
+
+        Modify the groups first, then the users, and record the changes.
+
+        Args:
+            db: users and groups to modify.
+            rootdir: target root dir.
+
+        Raises:
+            UserModError, GroupModError: failed to modify a user or a group.
+        """
         if db.empty():
             return
 
@@ -794,12 +841,30 @@ class UserMigrator:
         self._diff.extend(pw.diff)
 
     def _modify_groups(self, pw: PW, groups: list[Group]) -> None:
+        """Modify groups with pw.
+
+        Args:
+            pw: pw command at the target root dir.
+            groups: groups to modify.
+
+        Raises:
+            GroupModError: failed to modify a group.
+        """
         for g in groups:
             pw.groupmod(g)
 
         self._migrated_groups.extend(g.name for g in groups)
 
     def _modify_users(self, pw: PW, users: list[User]) -> None:
+        """Modify users with pw.
+
+        Args:
+            pw: pw command at the target root dir.
+            users: users to modify.
+
+        Raises:
+            UserModError: failed to modify a user.
+        """
         for u in users:
             pw.usermod(u)
 
