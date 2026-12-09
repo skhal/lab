@@ -139,7 +139,7 @@ class PKG:
         return files
 
     def install(self, packages: list[str], *, rootdir: str) -> None:
-        """Installs packages.
+        """Install packages.
 
         Raises:
             InstallError: pkg query or pkg install fails.

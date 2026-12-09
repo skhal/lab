@@ -85,7 +85,7 @@ class Cloner:
     def clone(
         self, origin: str, name: str, props: dict[zfs.ZFS.Property, str]
     ) -> Dataset:
-        """Clones a snapshot into a dataset with optional properties.
+        """Clone a snapshot into a dataset with optional properties.
 
         Args:
             origin: the snapshot to clone.
@@ -123,7 +123,7 @@ class Cloner:
         return self._get_dset_origin(name)
 
     def _predict_dset(self, name: str, origin: str) -> Dataset:
-        """Predicts a clone: it inherits the mountpoint from its parent."""
+        """Predict a clone: it inherits the mountpoint from its parent."""
         parent, _, base = name.rpartition("/")
         mountpoint = f"/{name}"
         if parent:

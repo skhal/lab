@@ -181,7 +181,7 @@ class ZFS:
     def clone(
         self, snapshot: str, dset: str, props: dict[Property, str]
     ) -> None:
-        """Clones a snapshot into a dataset with optional properties.
+        """Clone a snapshot into a dataset with optional properties.
 
         Args:
             snapshot: the snapshot to clone.
