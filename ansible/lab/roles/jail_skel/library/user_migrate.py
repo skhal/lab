@@ -495,7 +495,9 @@ class PW:
             raise GroupAddError(group, stderr.strip())
 
     def groupmod(self, group: Group) -> None:
-        """Modify a group.
+        """Modify a group and add its members, keeping the existing ones.
+
+        A group without members keeps its member list unchanged.
 
         Args:
             group: a group to modify.
@@ -523,15 +525,20 @@ class PW:
             *self._command,
             PW.Command.GROUP_MODIFY,
             # keep-sorted start group_start_regex=['^\s+PW\.GroupFlag\.']
-            # want to preserve existing group members
-            PW.GroupFlag.ADD_MEMBERS,
-            ",".join(group.users),
             PW.GroupFlag.GROUP_ID,
             str(group.id),
             PW.GroupFlag.NAME,
             group.name,
             # keep-sorted end
         ]
+        # -m adds members and keeps the existing ones, unlike -M. Omit it for
+        # a group without members instead of passing an empty list.
+        if group.users:
+            cmd = [
+                *cmd,
+                PW.GroupFlag.ADD_MEMBERS,
+                ",".join(group.users),
+            ]
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:

@@ -138,8 +138,15 @@ _USER_ARGS = [
         ),
         pytest.param(
             lambda um, pw: pw.groupmod(_group(um)),
-            ["groupmod", "-m", "foo", "-g", "0", "-n", "wheel"],
+            ["groupmod", "-g", "0", "-n", "wheel", "-m", "foo"],
             id="groupmod",
+        ),
+        pytest.param(
+            lambda um, pw: pw.groupmod(
+                um.Group(name="wheel", id=0, users=frozenset())
+            ),
+            ["groupmod", "-g", "0", "-n", "wheel"],
+            id="groupmod no members",
         ),
     ],
 )
