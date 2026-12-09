@@ -116,7 +116,8 @@ Google naming rules apply. In addition:
 - Use `pyfakefs` to fake the file system.
 - Report coverage with `pytest-cov` in the pytest config of each package:
   `--cov` for each source folder and `--cov-report=term-missing`. The goal
-  is 80% per package, like Go.
+  is 80% per package, like Go. Once a package reaches it, add
+  `--cov-fail-under=80` so that pre-commit and CI fail when coverage drops.
 
 ## Projects
 
