@@ -629,6 +629,14 @@ class UserMigrator:
         self._migrate(adddb, moddb, dest)
 
     def _getent(self, rootdir: str | None = None) -> AdminDB:
+        """Load all users and groups from optional rootdir.
+
+        Args:
+            rootdir: target root dir.
+
+        Returns:
+            AdminDB with loaded users and groups.
+        """
         pw = PW(self._runner, rootdir=rootdir)
 
         users = pw.usershow_all()
@@ -639,37 +647,39 @@ class UserMigrator:
     def _filter(
         self, db: AdminDB, users: list[str]
     ) -> tuple[AdminDB, list[str]]:
-        """Filter out users and groups from db that are not related to users.
+        """Select the requested users and their groups from db.
 
-        Db entries are related to the users if:
+        The result keeps:
 
-        - a user is listed in the users.
-        - a group has a member from the users list.
+        - users whose name is in users.
+        - groups that are the primary group of a kept user.
+        - groups that list one of the users as a member.
 
         Args:
-            db: user database.
-            users: requested users.
+            db: user database to select from.
+            users: names of the requested users.
 
         Returns:
-            A filtered user database and a list of missing users.
+            A database with the selected users and groups, and a sorted list
+            of the requested users that db does not have.
         """
         if db.empty():
-            return db, users
+            return db, sorted(users)
 
         requested_users = set(users)
 
         filtered_users = list(u for u in db.users if u.name in requested_users)
-        filtered_user_groups = set(u.gid for u in filtered_users)
+
+        filtered_user_gids = set(u.gid for u in filtered_users)
+
+        def requested_group(g: Group) -> bool:
+            return g.gid in filtered_user_gids or bool(
+                g.users & requested_users
+            )
+
+        filtered_groups = list(g for g in db.groups if requested_group(g))
 
         missing_users = requested_users - set(u.name for u in filtered_users)
-
-        def is_keep_group(g: Group) -> bool:
-            if g.users & requested_users:
-                return True
-
-            return g.gid in filtered_user_groups
-
-        filtered_groups = list(g for g in db.groups if is_keep_group(g))
 
         return AdminDB(filtered_users, filtered_groups), sorted(missing_users)
 
