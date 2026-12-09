@@ -4,6 +4,7 @@
 # license that can be found in the LICENSE file.
 
 import json
+import pathlib
 
 import pytest
 from ansible.playbook import play_context
@@ -29,8 +30,12 @@ class FakeSsh:
 
     def __init__(self, jls_rc: int = 0, jls_out: str = _JLS_OUTPUT) -> None:
         self.commands: list[str] = []
+        self.in_data: list[bytes | None] = []
         self.jls_rc = jls_rc
         self.jls_out = jls_out
+        self.rc = 0
+        self.out = b""
+        self.err = b""
 
     def exec_command(
         self,
@@ -38,10 +43,11 @@ class FakeSsh:
         in_data: bytes | None = None,
         sudoable: bool = True,
     ) -> tuple[int, bytes, bytes]:
-        self.commands.append(cmd)
         if cmd.startswith("/usr/sbin/jls "):
             return self.jls_rc, self.jls_out.encode(), b""
-        return 0, b"", b""
+        self.commands.append(cmd)
+        self.in_data.append(in_data)
+        return self.rc, self.out, self.err
 
 
 @pytest.fixture
@@ -121,24 +127,6 @@ def test_jail_jls_fails(
 
     with pytest.raises(jexec_over_ssh.JailNotFoundError):
         conn.jail  # noqa: B018
-
-
-@pytest.mark.parametrize(
-    ("path", "want"),
-    [
-        pytest.param("/etc/rc.conf", "/jail/foo/etc/rc.conf", id="absolute"),
-        pytest.param("etc/rc.conf", "/jail/foo/etc/rc.conf", id="relative"),
-        pytest.param("/", "/jail/foo/", id="root"),
-    ],
-)
-def test_to_jail_path(
-    monkeypatch: pytest.MonkeyPatch, fake_ssh: FakeSsh, path: str, want: str
-) -> None:
-    conn = new_connection(monkeypatch)
-
-    got = conn._to_jail_path(path)
-
-    assert got == want
 
 
 @pytest.mark.parametrize(
@@ -287,3 +275,100 @@ def test_shell_executable_not_set(
         errors.AnsibleError, match="ansible_shell_executable is not set"
     ):
         conn.shell_executable  # noqa: B018
+
+
+@pytest.mark.parametrize(
+    ("data", "want_cmd", "want_in_data"),
+    [
+        pytest.param(
+            b"hello",
+            "/usr/sbin/jexec -l foo "
+            "/bin/sh -c '/bin/cat > '\"'\"'/tmp/a b'\"'\"''",
+            b"hello",
+            id="content",
+        ),
+        pytest.param(
+            b"",
+            "/usr/sbin/jexec -l foo /bin/sh -c ': > '\"'\"'/tmp/a b'\"'\"''",
+            None,
+            id="empty",
+        ),
+    ],
+)
+def test_put_file(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_ssh: FakeSsh,
+    tmp_path: pathlib.Path,
+    data: bytes,
+    want_cmd: str,
+    want_in_data: bytes | None,
+) -> None:
+    src = tmp_path / "src"
+    src.write_bytes(data)
+    conn = new_connection(monkeypatch)
+
+    conn.put_file(str(src), "/tmp/a b")
+
+    assert fake_ssh.commands == [want_cmd]
+    assert fake_ssh.in_data == [want_in_data]
+
+
+def test_put_file_not_found(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_ssh: FakeSsh,
+    tmp_path: pathlib.Path,
+) -> None:
+    conn = new_connection(monkeypatch)
+
+    with pytest.raises(errors.AnsibleFileNotFound):
+        conn.put_file(str(tmp_path / "missing"), "/tmp/a")
+
+    assert fake_ssh.commands == []
+
+
+def test_put_file_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_ssh: FakeSsh,
+    tmp_path: pathlib.Path,
+) -> None:
+    src = tmp_path / "src"
+    src.write_bytes(b"hello")
+    fake_ssh.rc = 1
+    fake_ssh.err = b"permission denied"
+    conn = new_connection(monkeypatch)
+
+    with pytest.raises(errors.AnsibleError, match="permission denied"):
+        conn.put_file(str(src), "/tmp/a")
+
+
+def test_fetch_file(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_ssh: FakeSsh,
+    tmp_path: pathlib.Path,
+) -> None:
+    dst = tmp_path / "dst"
+    fake_ssh.out = b"hello"
+    conn = new_connection(monkeypatch)
+
+    conn.fetch_file("/tmp/a b", str(dst))
+
+    assert fake_ssh.commands == [
+        "/usr/sbin/jexec -l foo /bin/sh -c '/bin/cat '\"'\"'/tmp/a b'\"'\"''"
+    ]
+    assert dst.read_bytes() == b"hello"
+
+
+def test_fetch_file_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    fake_ssh: FakeSsh,
+    tmp_path: pathlib.Path,
+) -> None:
+    dst = tmp_path / "dst"
+    fake_ssh.rc = 1
+    fake_ssh.err = b"no such file"
+    conn = new_connection(monkeypatch)
+
+    with pytest.raises(errors.AnsibleError, match="no such file"):
+        conn.fetch_file("/tmp/a", str(dst))
+
+    assert not dst.exists()

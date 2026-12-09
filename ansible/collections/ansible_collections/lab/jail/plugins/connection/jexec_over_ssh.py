@@ -9,13 +9,11 @@ jexec_over_ssh connection plugin uses ssh(1) to connect to a remote host and
 then runs jexec(8) to run commands in the jail.
 """
 
-import contextlib
 import dataclasses
 import functools
 import json
 import os
 import shlex
-from collections.abc import Generator
 from typing import override
 
 from ansible.module_utils.common.text import converters
@@ -24,12 +22,10 @@ from ansible.plugins.connection import ssh
 from ansible import errors
 
 # keep-sorted start
-_CP_CMD = "/bin/cp"
+_CAT_CMD = "/bin/cat"
 _DOAS_CMD = "/usr/local/bin/doas"
 _JEXEC_CMD = "/usr/sbin/jexec"
 _JLS_CMD = "/usr/sbin/jls"
-_MKTEMP_CMD = "/usr/bin/mktemp"
-_RM_CMD = "/bin/rm"
 _SUDO_CMD = "/usr/local/bin/sudo"
 # keep-sorted end
 
@@ -270,74 +266,79 @@ class Connection(ssh.Connection):
 
     @override
     def put_file(self, in_path: str, out_path: str) -> tuple[int, bytes, bytes]:
-        """Transfer a local in_path file to the remote out_path file."""
+        """Transfer a local in_path file to the out_path file in the jail.
+
+        The file content goes through the standard input of a shell in the
+        jail, so that the host never touches the jail file system and
+        symlinks in the jail can't point it at host files.
+
+        Args:
+            in_path: local file to transfer.
+            out_path: file in the jail to write.
+
+        Returns:
+            a tuple of the return code, stdout, and stderr of the write.
+
+        Raises:
+            AnsibleFileNotFound: in_path does not exist.
+            AnsibleError: failed to write out_path in the jail.
+        """
         self._display.vvv(
             f"{self.transport}: put {in_path} to {out_path}",
             host=f"{self.remote_host} {self.jail.name}",
         )
-        with self._remote_mktemp() as tmp_file:
-            rc, out, err = super().put_file(in_path, tmp_file)
-            if rc != os.EX_OK:
-                return rc, out, err
-            dst = self._to_jail_path(out_path)
-            return self._remote_copy(tmp_file, dst)
-
-    def _to_jail_path(self, path: str) -> str:
-        # os.path.join() drops arguments before out_path if the latter one
-        # is an absolute path. Strip of leading slash from out_path to join
-        # it to the jail path.
-        if os.path.isabs(path):
-            path = os.path.splitroot(path)[2]
-        return os.path.join(self.jail.path, path)
+        try:
+            with open(in_path, "rb") as f:
+                data = f.read()
+        except FileNotFoundError as e:
+            raise errors.AnsibleFileNotFound(
+                f"{self.transport}: file not found: {in_path}"
+            ) from e
+        dst = shlex.quote(out_path)
+        # An empty in_data may leave stdin open, and cat(1) would wait on it.
+        if data:
+            rc, out, err = self.exec_command(
+                f"{_CAT_CMD} > {dst}", in_data=data, sudoable=False
+            )
+        else:
+            rc, out, err = self.exec_command(f": > {dst}", sudoable=False)
+        if rc != os.EX_OK:
+            raise errors.AnsibleError(
+                f"{self.transport}: failed to put {in_path} to {out_path}: "
+                f"{converters.to_text(err)}"
+            )
+        return rc, out, err
 
     @override
     def fetch_file(
         self, in_path: str, out_path: str
     ) -> tuple[int, bytes, bytes]:
-        """Fetch a remote in_path file to the local out_path file."""
+        """Fetch the in_path file in the jail to the local out_path file.
+
+        The file content comes from the standard output of a shell in the
+        jail, see put_file().
+
+        Args:
+            in_path: file in the jail to fetch.
+            out_path: local file to write.
+
+        Returns:
+            a tuple of the return code, stdout, and stderr of the read.
+
+        Raises:
+            AnsibleError: failed to read in_path in the jail.
+        """
         self._display.vvv(
             f"{self.transport}: fetch {in_path} to {out_path}",
             host=f"{self.remote_host} {self.jail.name}",
         )
-        with self._remote_mktemp() as tmp_file:
-            src = self._to_jail_path(in_path)
-            rc, out, err = self._remote_copy(src, tmp_file)
-            if rc != os.EX_OK:
-                return rc, out, err
-            return super().fetch_file(tmp_file, out_path)
-
-    def _remote_copy(self, src: str, dst: str) -> tuple[int, bytes, bytes]:
-        """Copy src file to dst file on the remote host."""
-        cp_cmd = [
-            _CP_CMD,
-            "-f",
-            src,
-            dst,
-        ]
-        return self._exec_command(cp_cmd)
-
-    @contextlib.contextmanager
-    def _remote_mktemp(self) -> Generator[str]:
-        """Create a temporary file on the remote host.
-
-        The file is removed upon exit from the context, even if the body
-        raises an exception.
-
-        Yields:
-            The path to the temporary file on the remote host.
-
-        Raises:
-            AnsibleError: mktemp(1) failed to create the file.
-        """
-        cmd = [_MKTEMP_CMD, "--quiet", "-t", f"ansible.{self.transport}"]
-        rc, out, _ = super().exec_command(" ".join(cmd))
+        src = shlex.quote(in_path)
+        rc, out, err = self.exec_command(f"{_CAT_CMD} {src}", sudoable=False)
         if rc != os.EX_OK:
             raise errors.AnsibleError(
-                f"failed to create temporary file on {self.remote_host}"
+                f"{self.transport}: failed to fetch {in_path} to {out_path}: "
+                f"{converters.to_text(err)}"
             )
-        tmp_file = converters.to_text(out.strip())
-        try:
-            yield tmp_file
-        finally:
-            cmd = [_RM_CMD, "-f", tmp_file]
-            super().exec_command(" ".join(cmd))
+        with open(out_path, "wb") as f:
+            f.write(out)
+        return rc, out, err
