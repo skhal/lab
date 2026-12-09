@@ -11,6 +11,7 @@ DOCUMENTATION:
     - Copy user configuration from the remote host into a non-running jail.
     - The module uses pw(8) to add groups and users.
     - It updates users and groups as needed including user supplemental groups.
+    - It fails before any change if a jail user or group conflicts with the source, e.g. the same name with a different ID.
   attributes:
     platform:
       platforms: FreeBSD
@@ -48,12 +49,4 @@ EXAMPLES: |
       name: [root, op]
       dest: /usr/jail/example
 
-RETURN:
-  users:
-    description: A list of migrated users
-    returned: always
-    type: list
-  groups:
-    description: A list of migrated groups
-    returned: always
-    type: list
+RETURN: {}

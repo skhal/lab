@@ -8,6 +8,9 @@
 user_migrate module migrates requested users from the source to the target root
 dir using pw(8), e.g. from the hosting system into a newly created jail. It also
 migrates supplemental groups as needed.
+
+The module expects a jail created from the FreeBSD base set and changed only by
+this module. It does not repair users or groups changed by other means.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import dataclasses
 import enum
 import os
 import traceback
+from functools import cached_property
 from typing import Any, cast
 
 from ansible.module_utils import basic
@@ -62,6 +66,34 @@ class GroupShowError(error.LabError):
         super().__init__(f"failed to show group\n{stderr}")
 
 
+class InvalidGroupError(error.LabError):
+    """Group failed validation."""
+
+    def __init__(self, g: Group, msg: str) -> None:
+        """Initialize an invalid group error.
+
+        Args:
+            g: invalid group.
+            msg: error message.
+        """
+        super().__init__(f"invalid group {g}: {msg}")
+        self.group = g
+
+
+class InvalidUserError(error.LabError):
+    """User failed validation."""
+
+    def __init__(self, u: User, msg: str) -> None:
+        """Initialize an invalid user error.
+
+        Args:
+            u: invalid user.
+            msg: error message.
+        """
+        super().__init__(f"invalid user {u}: {msg}")
+        self.user = u
+
+
 class UserNotFoundError(error.LabError):
     """Requested users are not found."""
 
@@ -78,23 +110,16 @@ class UserNotFoundError(error.LabError):
 class UserAddError(error.LabError):
     """Failed to add a user."""
 
-    def __init__(
-        self, user: User, supplemental_groups: list[int], stderr: str
-    ) -> None:
+    def __init__(self, user: User, stderr: str) -> None:
         """Initialize UserAddError.
 
         Args:
             user: failed user.
-            supplemental_groups: optional list of supplemental group ids.
             stderr: failed pw(8) standard error.
         """
         msg = f"failed to add user {user.name}"
-        if supplemental_groups:
-            groups = ",".join(str(gid) for gid in supplemental_groups)
-            msg += f" with supplemental groups {groups}"
         super().__init__(f"{msg}\n{stderr}")
         self.user = user
-        self.supplemental_groups = supplemental_groups
 
 
 class UserModError(error.LabError):
@@ -154,7 +179,7 @@ class User:
     """Describes a user from `getent passwd`."""
 
     name: str
-    uid: int
+    id: int
     gid: int
     gecos: str
     home: str
@@ -186,7 +211,7 @@ class User:
         try:
             return cls(
                 name=tokens[cls._PasswdIndex.NAME],
-                uid=int(tokens[cls._PasswdIndex.UID]),
+                id=int(tokens[cls._PasswdIndex.UID]),
                 gid=int(tokens[cls._PasswdIndex.GID]),
                 gecos=tokens[cls._PasswdIndex.GECOS],
                 home=tokens[cls._PasswdIndex.HOME],
@@ -201,7 +226,7 @@ class Group:
     """Represents a group from `getent group`."""
 
     name: str
-    gid: int
+    id: int
     users: frozenset[str]
 
     class _GroupIndex(enum.IntEnum):
@@ -227,7 +252,7 @@ class Group:
         try:
             return cls(
                 name=tokens[cls._GroupIndex.NAME],
-                gid=int(tokens[cls._GroupIndex.GID]),
+                id=int(tokens[cls._GroupIndex.GID]),
                 users=frozenset(
                     u for u in tokens[cls._GroupIndex.USERS].split(",") if u
                 ),
@@ -262,7 +287,6 @@ class PW:
         """Lists selected pw(8) flags used in useradd."""
 
         # keep-sorted start by_regex=(-\w)
-        GROUP_LIST = "-G"
         COMMENT = "-c"
         HOME_DIR = "-d"
         GROUP_ID = "-g"
@@ -314,19 +338,16 @@ class PW:
             cmd.extend([PW.Flag.ROOTDIR, self._rootdir])
         return cmd
 
-    def useradd(self, user: User, supplemental_groups: set[int]) -> None:
-        """Add a user along with supplemental groups to the system.
+    def useradd(self, user: User) -> None:
+        """Add a user to the system, without supplemental groups.
 
         Args:
             user: user to add.
-            supplemental_groups: a collection of groups to add user to. The
-                groups must exist and should not include the user's primary
-                group.
 
         Raises:
             UserAddError: when pw useradd fails.
         """
-        self._useradd(user, supplemental_groups)
+        self._useradd(user)
 
         self._changed = True
         self._diff.append(
@@ -338,7 +359,7 @@ class PW:
             }
         )
 
-    def _useradd(self, user: User, supplemental_groups: set[int]) -> None:
+    def _useradd(self, user: User) -> None:
         if self._runner.check_mode:
             return
 
@@ -358,22 +379,13 @@ class PW:
             PW.UserFlag.SHELL,
             user.shell,
             PW.UserFlag.USER_ID,
-            str(user.uid),
+            str(user.id),
             # keep-sorted end
         ]
-        if supplemental_groups:
-            cmd.extend(
-                [
-                    PW.UserFlag.GROUP_LIST,
-                    ",".join(str(gid) for gid in supplemental_groups),
-                ]
-            )
 
         rc, _, stderr = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            raise UserAddError(
-                user, sorted(supplemental_groups), stderr.strip()
-            )
+            raise UserAddError(user, stderr.strip())
 
     def usermod(self, user: User) -> None:
         """Modify a user.
@@ -416,7 +428,7 @@ class PW:
             PW.UserFlag.SHELL,
             user.shell,
             PW.UserFlag.USER_ID,
-            str(user.uid),
+            str(user.id),
             # keep-sorted end
         ]
 
@@ -472,7 +484,7 @@ class PW:
             PW.Command.GROUP_ADD,
             # keep-sorted start group_start_regex=['^\s+PW\.GroupFlag\.']
             PW.GroupFlag.GROUP_ID,
-            str(group.gid),
+            str(group.id),
             PW.GroupFlag.NAME,
             group.name,
             # keep-sorted end
@@ -515,7 +527,7 @@ class PW:
             PW.GroupFlag.ADD_MEMBERS,
             ",".join(group.users),
             PW.GroupFlag.GROUP_ID,
-            str(group.gid),
+            str(group.id),
             PW.GroupFlag.NAME,
             group.name,
             # keep-sorted end
@@ -555,6 +567,50 @@ class AdminDB:
         """Return whether the object is empty (a zero value)."""
         return not self.users and not self.groups
 
+    @cached_property
+    def groups_by_id(self) -> dict[int, Group]:
+        """Groups indexed by GID."""
+        return self._by_id(self.groups)
+
+    @cached_property
+    def groups_by_name(self) -> dict[str, Group]:
+        """Groups indexed by name."""
+        return self._by_name(self.groups)
+
+    @cached_property
+    def users_by_id(self) -> dict[int, User]:
+        """Users indexed by UID."""
+        return self._by_id(self.users)
+
+    @cached_property
+    def users_by_name(self) -> dict[str, User]:
+        """Users indexed by name."""
+        return self._by_name(self.users)
+
+    @staticmethod
+    def _by_name[T: User | Group](items: list[T] | list[T]) -> dict[str, T]:
+        """Index items by name.
+
+        Args:
+            items: users or groups to index.
+
+        Returns:
+            A map from a name to its item.
+        """
+        return {v.name: v for v in items}
+
+    @staticmethod
+    def _by_id[T: User | Group](items: list[T]) -> dict[int, T]:
+        """Index items by ID: UID for users, GID for groups.
+
+        Args:
+            items: users or groups to index.
+
+        Returns:
+            A map from an ID to its item.
+        """
+        return {v.id: v for v in items}
+
 
 class UserMigrator:
     """Migrates users to the target root dir.
@@ -563,10 +619,14 @@ class UserMigrator:
     the users from the source. The migration covers:
 
     - users and primary groups
-    - supplementary groups
+    - supplemental groups
 
-    It does not recursively migrate non-requested members of supplementary
-    groups.
+    It does not migrate non-requested members of supplemental groups.
+
+    The migration first validates the target against the source and fails
+    before any change if they conflict, see _validate(). Then it changes only
+    what is missing or different, so a target that is up to date stays
+    unchanged.
     """
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
@@ -577,20 +637,8 @@ class UserMigrator:
                 the check mode.
         """
         self._runner = cmd_runner
-        self._migrated_users = []
-        self._migrated_groups = []
         self._changed = False
         self._diff: list[dict[str, Any]] = []
-
-    @property
-    def migrated_users(self) -> list[str]:
-        """Returns a list of migrated users."""
-        return self._migrated_users
-
-    @property
-    def migrated_groups(self) -> list[str]:
-        """Returns a list of migrated groups."""
-        return self._migrated_groups
 
     @property
     def changed(self) -> bool:
@@ -605,26 +653,32 @@ class UserMigrator:
     def migrate(self, users: list[str], dest: str) -> None:
         """Migrate users to the target root dir.
 
+        Args:
+            users: names of the users to migrate.
+            dest: target root dir.
+
         Raises:
             UserNotFoundError: some of the users are missing at the source.
             UserShowError, GroupShowError: failed to list users or groups.
             PasswdRecordError: failed to parse a passwd record.
             GroupRecordError: failed to parse a group record.
+            InvalidGroupError, InvalidUserError: the target conflicts with
+                the source.
             UserAddError, GroupAddError: failed to add a user or a group.
             UserModError, GroupModError: failed to modify a user or a group.
         """
         if not users:
             return
 
-        srcdb, missing_users = self._filter(self._getent(), users)
-        if missing_users:
-            raise UserNotFoundError(*missing_users)
+        srcdb, missing = self._filter(self._getent(), users)
+        if missing:
+            raise UserNotFoundError(*missing)
 
         dstdb = self._getent(dest)
 
-        adddb, moddb = self._diff_db(srcdb, dstdb)
+        self._validate(srcdb, dstdb)
 
-        self._migrate(adddb, moddb, dest)
+        self._migrate(srcdb, dstdb, dest)
 
     def _getent(self, rootdir: str | None = None) -> AdminDB:
         """Load all users and groups from optional rootdir.
@@ -667,208 +721,196 @@ class UserMigrator:
         if db.empty():
             return db, sorted(users)
 
-        requested_users = set(users)
+        users_set = set(users)
 
-        filtered_users = [u for u in db.users if u.name in requested_users]
+        selected_users = [u for u in db.users if u.name in users_set]
 
-        filtered_user_gids = {u.gid for u in filtered_users}
+        primary_group_ids = {u.gid for u in selected_users}
 
-        def requested_group(g: Group) -> bool:
-            return g.gid in filtered_user_gids or bool(
-                g.users & requested_users
-            )
+        def is_primary_group(g: Group) -> bool:
+            return g.id in primary_group_ids
 
-        filtered_groups = [g for g in db.groups if requested_group(g)]
+        def is_supplemental_group(g: Group) -> bool:
+            return bool(g.users & users_set)
 
-        missing_users = requested_users - {u.name for u in filtered_users}
+        selected_groups = [
+            g
+            for g in db.groups
+            if is_primary_group(g) or is_supplemental_group(g)
+        ]
 
-        return AdminDB(filtered_users, filtered_groups), sorted(missing_users)
+        missing_users = users_set - {u.name for u in selected_users}
 
-    def _diff_db(self, src: AdminDB, dst: AdminDB) -> tuple[AdminDB, AdminDB]:
-        """Find the users and groups to add to or modify in dst to match src.
+        return AdminDB(selected_users, selected_groups), sorted(missing_users)
+
+    def _validate(self, srcdb: AdminDB, dstdb: AdminDB) -> None:
+        """Check that the target does not conflict with the source.
+
+        A target group conflicts with a source group if they have:
+
+        - the same name and a different GID, or
+        - the same GID and a different name.
+
+        A target user conflicts with a source user if they have:
+
+        - the same name and a different UID,
+        - the same UID and a different name, or
+        - the same name and a different primary GID.
+
+        The migration does not change IDs, names, or primary groups of the
+        existing entries, so it stops before any change instead.
 
         Args:
-            src: source database.
-            dst: destination database.
+            srcdb: selected source users and groups.
+            dstdb: all target users and groups.
 
-        Returns:
-            A database of entries to add to dst and a database of entries to
-            modify in dst, see _split_diff().
+        Raises:
+            InvalidGroupError: a target group conflicts with a source group.
+            InvalidUserError: a target user conflicts with a source user.
         """
-        add_users, mod_users = self._split_diff(src.users, dst.users)
-        add_groups, mod_groups = self._split_diff(src.groups, dst.groups)
+        for dst in dstdb.groups:
+            if (
+                src := srcdb.groups_by_name.get(dst.name, None)
+            ) is not None and dst.id != src.id:
+                raise InvalidGroupError(
+                    dst, f"does not match source group id {src.id}"
+                )
+            if (
+                src := srcdb.groups_by_id.get(dst.id, None)
+            ) is not None and dst.name != src.name:
+                raise InvalidGroupError(
+                    dst, f"does not match source group name {src.name}"
+                )
 
-        add_db = AdminDB(add_users, add_groups)
-        mod_db = AdminDB(mod_users, mod_groups)
+        for dst in dstdb.users:
+            if (src := srcdb.users_by_name.get(dst.name, None)) is not None:
+                if dst.id != src.id:
+                    raise InvalidUserError(
+                        dst, f"does not match source user id {src.id}"
+                    )
+                if dst.gid != src.gid:
+                    raise InvalidUserError(
+                        dst, f"does not match source user gid {src.gid}"
+                    )
+            if (
+                src := srcdb.users_by_id.get(dst.id, None)
+            ) is not None and dst.name != src.name:
+                raise InvalidUserError(
+                    dst, f"does not match source user name {src.name}"
+                )
 
-        return add_db, mod_db
+    def _migrate(self, src: AdminDB, dst: AdminDB, rootdir: str) -> None:
+        """Make users and groups at rootdir match the source.
 
-    def _split_diff[T: User | Group](
-        self, src: list[T], dst: list[T]
-    ) -> tuple[list[T], list[T]]:
-        """Split the entries of src missing from dst into add and modify.
-
-        An entry is missing from dst if dst has no entry with the same
-        fields. A missing entry is to add if dst has no entry with its name,
-        and to modify otherwise.
-
-        Args:
-            src: source entries.
-            dst: destination entries.
-
-        Returns:
-            A list of entries to add and a list of entries to modify, both
-            in src order.
-        """
-        dst_set = set(dst)
-        dst_names = {v.name for v in dst}
-
-        missing = [v for v in src if v not in dst_set]
-
-        add = [v for v in missing if v.name not in dst_names]
-        mod = [v for v in missing if v.name in dst_names]
-
-        return add, mod
-
-    def _migrate(self, add_db: AdminDB, mod_db: AdminDB, rootdir: str) -> None:
-        """Add and modify users and groups at rootdir.
-
-        Add users and groups from add_db at rootdir. Modify users and groups
-        from mod_db at rootdir.
+        Each step changes only what is missing or different in dst. The steps
+        run in order, so that the groups exist before the users, and the users
+        exist before they join the supplemental groups.
 
         Args:
-            add_db: users and groups to add.
-            mod_db: users and groups to modify.
-            rootdir: target root dir.
-        """
-        self._add(add_db, rootdir)
-        self._modify(mod_db, rootdir)
-
-    def _add(self, db: AdminDB, rootdir: str) -> None:
-        """Add users and groups from db at rootdir.
-
-        Add the groups first, so that the users can join them, and record
-        the changes.
-
-        Args:
-            db: users and groups to add.
+            src: selected source users and groups.
+            dst: all target users and groups, validated against src.
             rootdir: target root dir.
 
         Raises:
             UserAddError, GroupAddError: failed to add a user or a group.
+            UserModError, GroupModError: failed to modify a user or a group.
         """
-        if db.empty():
-            return
-
         pw = PW(self._runner, rootdir=rootdir)
 
-        user_groups = self._add_groups(pw, db.groups)
-        self._add_users(pw, db.users, user_groups)
+        self._add_missing_groups(pw, src, dst)
+        self._add_missing_users(pw, src, dst)
+        self._modify_existing_users(pw, src, dst)
+        self._join_supplemental_groups(pw, src, dst)
 
         self._changed |= pw.changed
         self._diff.extend(pw.diff)
 
-    def _add_groups(self, pw: PW, groups: list[Group]) -> dict[str, set[int]]:
-        """Add groups with pw and map their members to the group IDs.
+    def _add_missing_groups(self, pw: PW, src: AdminDB, dst: AdminDB) -> None:
+        """Add the source groups that dst does not have, without members.
 
         Args:
             pw: pw command at the target root dir.
-            groups: groups to add.
-
-        Returns:
-            A map from a user name to the IDs of the added groups that list
-            the user as a member, including the user's primary group.
+            src: selected source users and groups.
+            dst: all target users and groups.
 
         Raises:
             GroupAddError: failed to add a group.
         """
-        user_groups = {}  # includes primary groups
-        for g in groups:
-            for u in g.users:
-                user_groups.setdefault(u, set()).add(g.gid)
-            pw.groupadd(g)
+        for group in (g for g in src.groups if g.id not in dst.groups_by_id):
+            pw.groupadd(group)
 
-        self._migrated_groups.extend(g.name for g in groups)
-
-        return user_groups
-
-    def _add_users(
-        self, pw: PW, users: list[User], user_groups: dict[str, set[int]]
-    ) -> None:
-        """Add users with pw and their supplemental groups.
-
-        A user joins every group from user_groups, except the primary
-        group.
+    def _add_missing_users(self, pw: PW, src: AdminDB, dst: AdminDB) -> None:
+        """Add the source users that dst does not have.
 
         Args:
             pw: pw command at the target root dir.
-            users: users to add.
-            user_groups: map from a user name to group IDs to join.
+            src: selected source users and groups.
+            dst: all target users and groups.
 
         Raises:
             UserAddError: failed to add a user.
         """
-        for u in users:
-            supplemental_groups = user_groups.get(u.name, set())
-            if u.gid in supplemental_groups:
-                supplemental_groups.remove(u.gid)
+        for user in (u for u in src.users if u.id not in dst.users_by_id):
+            pw.useradd(user)
 
-            pw.useradd(u, supplemental_groups)
+    def _modify_existing_users(
+        self, pw: PW, src: AdminDB, dst: AdminDB
+    ) -> None:
+        """Modify the users in dst that differ from the source.
 
-        self._migrated_users.extend(u.name for u in users)
-
-    def _modify(self, db: AdminDB, rootdir: str) -> None:
-        """Modify users and groups from db at rootdir.
-
-        Modify the groups first, then the users, and record the changes.
-
-        Args:
-            db: users and groups to modify.
-            rootdir: target root dir.
-
-        Raises:
-            UserModError, GroupModError: failed to modify a user or a group.
-        """
-        if db.empty():
-            return
-
-        pw = PW(self._runner, rootdir=rootdir)
-
-        self._modify_groups(pw, db.groups)
-        self._modify_users(pw, db.users)
-
-        self._changed |= pw.changed
-        self._diff.extend(pw.diff)
-
-    def _modify_groups(self, pw: PW, groups: list[Group]) -> None:
-        """Modify groups with pw.
+        Validation guarantees the same name, UID, and primary GID, so a user
+        differs only in the comment, home, or shell.
 
         Args:
             pw: pw command at the target root dir.
-            groups: groups to modify.
-
-        Raises:
-            GroupModError: failed to modify a group.
-        """
-        for g in groups:
-            pw.groupmod(g)
-
-        self._migrated_groups.extend(g.name for g in groups)
-
-    def _modify_users(self, pw: PW, users: list[User]) -> None:
-        """Modify users with pw.
-
-        Args:
-            pw: pw command at the target root dir.
-            users: users to modify.
+            src: selected source users and groups.
+            dst: all target users and groups.
 
         Raises:
             UserModError: failed to modify a user.
         """
-        for u in users:
-            pw.usermod(u)
+        # A user missing from dst defaults to itself and compares equal, so
+        # only the existing users that differ are modified.
+        for user in (u for u in src.users if u != dst.users_by_id.get(u.id, u)):
+            pw.usermod(user)
 
-        self._migrated_users.extend(u.name for u in users)
+    def _join_supplemental_groups(
+        self, pw: PW, src: AdminDB, dst: AdminDB
+    ) -> None:
+        """Add the requested users to their supplemental groups in dst.
+
+        A group gets only the requested users it lists at the source, and
+        only if dst is missing some of them. A group added by this run is not in
+        dst, so it gets all of them.
+
+        Args:
+            pw: pw command at the target root dir.
+            src: selected source users and groups.
+            dst: all target users and groups, before this run.
+
+        Raises:
+            GroupModError: failed to modify a group.
+        """
+
+        def clean_users(g: Group) -> Group:
+            """Keep only the requested users among the group members."""
+            return Group(
+                g.name,
+                g.id,
+                frozenset(u for u in g.users if u in src.users_by_name),
+            )
+
+        for group in (
+            g for g in src.groups if g.users & src.users_by_name.keys()
+        ):
+            srcgrp = clean_users(group)
+            # Skip the group if dst already has all its requested users. The
+            # dst group may have more members, which the migration keeps.
+            if (dstgrp := dst.groups_by_id.get(group.id)) is not None and (
+                srcgrp.users <= dstgrp.users
+            ):
+                continue
+            pw.groupmod(srcgrp)
 
 
 def run(module: basic.AnsibleModule) -> dict:
@@ -887,8 +929,6 @@ def run(module: basic.AnsibleModule) -> dict:
     um.migrate(users, dest)
 
     return dict(
-        users=um.migrated_users,
-        groups=um.migrated_groups,
         changed=um.changed,
         diff=um.diff,
     )

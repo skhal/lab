@@ -88,7 +88,7 @@ class FakeCommand:
 def _user(um):
     return um.User(
         name="foo",
-        uid=1001,
+        id=1001,
         gid=1001,
         gecos="Foo",
         home="/home/foo",
@@ -97,7 +97,7 @@ def _user(um):
 
 
 def _group(um):
-    return um.Group(name="wheel", gid=0, users=frozenset(["foo"]))
+    return um.Group(name="wheel", id=0, users=frozenset(["foo"]))
 
 
 _USER_ARGS = [
@@ -122,14 +122,9 @@ _USER_ARGS = [
     "call, want_args",
     [
         pytest.param(
-            lambda um, pw: pw.useradd(_user(um), set()),
+            lambda um, pw: pw.useradd(_user(um)),
             ["useradd", *_USER_ARGS],
             id="useradd",
-        ),
-        pytest.param(
-            lambda um, pw: pw.useradd(_user(um), {0}),
-            ["useradd", *_USER_ARGS, "-G", "0"],
-            id="useradd supplemental groups",
         ),
         pytest.param(
             lambda um, pw: pw.usermod(_user(um)),
@@ -162,7 +157,7 @@ def test_pw_write(user_migrate, rootdir, want_prefix, call, want_args):
     "call, want",
     [
         pytest.param(
-            lambda um, pw: pw.useradd(_user(um), set()),
+            lambda um, pw: pw.useradd(_user(um)),
             {
                 "before_header": "user: foo",
                 "before": {"state": "absent"},
@@ -224,6 +219,12 @@ def test_pw_write_diff(user_migrate, call, want, check_mode):
 @pytest.mark.parametrize(
     "call, error, want_msg",
     [
+        pytest.param(
+            lambda um, pw: pw.useradd(_user(um)),
+            "UserAddError",
+            "failed to add user foo\nboom",
+            id="useradd",
+        ),
         pytest.param(
             lambda um, pw: pw.usermod(_user(um)),
             "UserModError",
@@ -314,36 +315,6 @@ def test_pw_show_all(
     assert not pw.changed
 
 
-@pytest.mark.parametrize(
-    "groups, want_msg",
-    [
-        pytest.param(set(), "failed to add user foo\nboom", id="no groups"),
-        pytest.param(
-            {20, 10},
-            "failed to add user foo with supplemental groups 10,20\nboom",
-            id="groups",
-        ),
-    ],
-)
-def test_pw_useradd_error_reports_groups(user_migrate, groups, want_msg):
-    def run_command(cmd: Sequence[str]) -> tuple[int, str, str]:
-        return 1, "", "boom"
-
-    module = FakeRunner(run_command=run_command, check_mode=False)
-    pw = user_migrate.PW(module)
-    user = user_migrate.User(
-        name="foo", uid=1001, gid=1001, gecos="", home="/home/foo", shell="sh"
-    )
-
-    with pytest.raises(user_migrate.UserAddError) as exc:
-        pw.useradd(user, groups)
-
-    assert str(exc.value) == want_msg
-    assert exc.value.user == user
-    assert exc.value.supplemental_groups == sorted(groups)
-    assert not pw.changed
-
-
 def test_pw_groupmod_adds_members(user_migrate):
     commands: list[Sequence[str]] = []
 
@@ -353,7 +324,7 @@ def test_pw_groupmod_adds_members(user_migrate):
 
     module = FakeRunner(run_command=run_command, check_mode=False)
     pw = user_migrate.PW(module)
-    group = user_migrate.Group(name="wheel", gid=0, users=frozenset(["foo"]))
+    group = user_migrate.Group(name="wheel", id=0, users=frozenset(["foo"]))
 
     pw.groupmod(group)
 
@@ -365,7 +336,7 @@ def test_pw_groupmod_adds_members(user_migrate):
 def test_user_from_passwd(user_migrate):
     want = user_migrate.User(
         name="root",
-        uid=1,
+        id=1,
         gid=2,
         gecos="Charlie &",
         home="/root",
@@ -411,7 +382,7 @@ def test_user_from_passwd_error(user_migrate, record):
     ],
 )
 def test_group_from_group(user_migrate, record, users):
-    want = user_migrate.Group(name="group", gid=1, users=users)
+    want = user_migrate.Group(name="group", id=1, users=users)
 
     got = user_migrate.Group.from_group(record)
 
@@ -455,7 +426,8 @@ staff:*:20:bar
 class FakePW:
     """Answers pw(8) list commands from a database per rootdir.
 
-    It records the write commands as (rootdir, command, name).
+    It records the write commands as (rootdir, command, name, members), where
+    members are the sorted users of groupmod -m, or empty for other commands.
     """
 
     def __init__(
@@ -463,8 +435,7 @@ class FakePW:
     ) -> None:
         self.dbs = dbs
         self.check_mode = check_mode
-        self.commands: list[list[str]] = []
-        self.writes: list[tuple[str | None, str, str]] = []
+        self.writes: list[tuple[str | None, str, str, tuple[str, ...]]] = []
 
     def run_command(self, cmd: Sequence[str]) -> tuple[int, str, str]:
         rootdir, args = None, list(cmd[1:])
@@ -476,8 +447,12 @@ class FakePW:
         if args == ["groupshow", "-a"]:
             return os.EX_OK, self.dbs[rootdir][1], ""
 
-        self.commands.append(list(cmd))
-        self.writes.append((rootdir, args[0], args[args.index("-n") + 1]))
+        members: tuple[str, ...] = ()
+        if args[0] == "groupmod":
+            members = tuple(sorted(args[args.index("-m") + 1].split(",")))
+        self.writes.append(
+            (rootdir, args[0], args[args.index("-n") + 1], members)
+        )
         return os.EX_OK, "", ""
 
 
@@ -487,18 +462,6 @@ def test_migrate_no_users(user_migrate):
 
     um.migrate([], "/jail")
 
-    assert not fake.writes
-    assert not um.changed
-
-
-def test_migrate_no_source_users(user_migrate):
-    fake = FakePW({None: ("", "")})
-    um = user_migrate.UserMigrator(fake)
-
-    with pytest.raises(user_migrate.UserNotFoundError) as ex:
-        um.migrate(["a"], "/jail")
-
-    assert ex.value.users == ["a"]
     assert not fake.writes
     assert not um.changed
 
@@ -524,81 +487,167 @@ def test_migrate_user_not_found(user_migrate, src, users, want):
 
     assert ex.value.users == want
     assert not fake.writes
+    assert not um.changed
 
 
-def test_migrate_add(user_migrate, tmp_path):
+@pytest.mark.parametrize(
+    "users, want",
+    [
+        pytest.param(
+            ["foo"],
+            [
+                ("groupadd", "wheel", ()),
+                ("groupadd", "foo", ()),
+                ("useradd", "foo", ()),
+                ("groupmod", "wheel", ("foo",)),
+            ],
+            id="skip non-requested members",
+        ),
+        pytest.param(
+            ["root", "foo"],
+            [
+                ("groupadd", "wheel", ()),
+                ("groupadd", "foo", ()),
+                ("useradd", "root", ()),
+                ("useradd", "foo", ()),
+                ("groupmod", "wheel", ("foo", "root")),
+            ],
+            id="share group",
+        ),
+        pytest.param(
+            ["foo", "bar"],
+            [
+                ("groupadd", "wheel", ()),
+                ("groupadd", "foo", ()),
+                ("groupadd", "bar", ()),
+                ("groupadd", "staff", ()),
+                ("useradd", "foo", ()),
+                ("useradd", "bar", ()),
+                ("groupmod", "wheel", ("foo",)),
+                ("groupmod", "staff", ("bar",)),
+            ],
+            id="many groups",
+        ),
+    ],
+)
+def test_migrate_add(user_migrate, tmp_path, users, want):
     dest = str(tmp_path / "jail")
     fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP)})
     um = user_migrate.UserMigrator(fake)
 
-    um.migrate(["foo"], dest)
+    um.migrate(users, dest)
 
-    assert sorted(fake.writes) == [
-        (dest, "groupadd", "foo"),
-        (dest, "groupadd", "wheel"),
-        (dest, "useradd", "foo"),
-    ]
-    assert fake.writes[-1] == (dest, "useradd", "foo")
-    assert sorted(um.migrated_groups) == ["foo", "wheel"]
-    assert um.migrated_users == ["foo"]
+    assert fake.writes == [(dest, *w) for w in want]
     assert um.changed
 
 
 @pytest.mark.parametrize(
-    "src_group",
+    "users, dst, want",
     [
-        pytest.param(_SRC_GROUP, id="supplemental"),
         pytest.param(
-            _SRC_GROUP.replace("foo:*:1001:", "foo:*:1001:foo"),
-            id="member of primary group",
+            ["foo"],
+            (
+                "foo:*:1001:1001::0:0:Foo:/home/foo:/bin/csh\n",
+                "wheel:*:0:root,foo\nfoo:*:1001:\n",
+            ),
+            [("usermod", "foo", ())],
+            id="user",
+        ),
+        pytest.param(
+            ["foo"],
+            (
+                "foo:*:1001:1001::0:0:Foo:/home/foo:/bin/sh\n",
+                "wheel:*:0:root\nfoo:*:1001:\n",
+            ),
+            [("groupmod", "wheel", ("foo",))],
+            id="join existing group",
+        ),
+        pytest.param(
+            ["bar"],
+            (
+                "bar:*:1002:1002::0:0:Bar:/home/bar:/bin/sh\n",
+                "bar:*:1002:\n",
+            ),
+            [("groupadd", "staff", ()), ("groupmod", "staff", ("bar",))],
+            id="join new group",
         ),
     ],
 )
-def test_migrate_add_supplemental_groups(user_migrate, tmp_path, src_group):
-    dest = str(tmp_path / "jail")
-    fake = FakePW({None: (_SRC_PASSWD, src_group)})
-    um = user_migrate.UserMigrator(fake)
-
-    um.migrate(["foo"], dest)
-
-    useradd = fake.commands[-1]
-    assert useradd[useradd.index("-G") + 1] == "0"
-
-
-def test_migrate_modify(user_migrate, tmp_path):
+def test_migrate_modify(user_migrate, tmp_path, users, dst, want):
     dest = str(tmp_path)
-    dst_passwd = "foo:*:1001:1001::0:0:Foo:/home/foo:/bin/csh\n"
-    dst_group = "wheel:*:0:root\nfoo:*:1001:\n"
-    fake = FakePW(
-        {None: (_SRC_PASSWD, _SRC_GROUP), dest: (dst_passwd, dst_group)}
-    )
+    fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP), dest: dst})
     um = user_migrate.UserMigrator(fake)
 
-    um.migrate(["foo"], dest)
+    um.migrate(users, dest)
 
-    assert fake.writes == [
-        (dest, "groupmod", "wheel"),
-        (dest, "usermod", "foo"),
-    ]
-    assert um.migrated_groups == ["wheel"]
-    assert um.migrated_users == ["foo"]
+    assert fake.writes == [(dest, *w) for w in want]
     assert um.changed
 
 
-def test_migrate_up_to_date(user_migrate, tmp_path):
+@pytest.mark.parametrize(
+    "dst_group",
+    [
+        pytest.param(_SRC_GROUP, id="same"),
+        pytest.param(
+            _SRC_GROUP.replace("wheel:*:0:root,foo", "wheel:*:0:root,foo,baz"),
+            id="more members",
+        ),
+    ],
+)
+def test_migrate_up_to_date(user_migrate, tmp_path, dst_group):
     dest = str(tmp_path)
     fake = FakePW(
-        {None: (_SRC_PASSWD, _SRC_GROUP), dest: (_SRC_PASSWD, _SRC_GROUP)}
+        {None: (_SRC_PASSWD, _SRC_GROUP), dest: (_SRC_PASSWD, dst_group)}
     )
     um = user_migrate.UserMigrator(fake)
 
-    um.migrate(["foo"], dest)
+    um.migrate(["root", "foo"], dest)
 
     assert not fake.writes
-    assert not um.migrated_groups
-    assert not um.migrated_users
     assert not um.changed
     assert not um.diff
+
+
+@pytest.mark.parametrize(
+    "dst, error",
+    [
+        pytest.param(
+            ("", "wheel:*:5:\n"),
+            "InvalidGroupError",
+            id="group name with another gid",
+        ),
+        pytest.param(
+            ("", "admin:*:0:\n"),
+            "InvalidGroupError",
+            id="group gid with another name",
+        ),
+        pytest.param(
+            ("foo:*:2001:1001::0:0:Foo:/home/foo:/bin/sh\n", ""),
+            "InvalidUserError",
+            id="user name with another uid",
+        ),
+        pytest.param(
+            ("baz:*:1001:1001::0:0:Baz:/home/baz:/bin/sh\n", ""),
+            "InvalidUserError",
+            id="user uid with another name",
+        ),
+        pytest.param(
+            ("foo:*:1001:20::0:0:Foo:/home/foo:/bin/sh\n", ""),
+            "InvalidUserError",
+            id="user with another primary gid",
+        ),
+    ],
+)
+def test_migrate_conflict(user_migrate, tmp_path, dst, error):
+    dest = str(tmp_path)
+    fake = FakePW({None: (_SRC_PASSWD, _SRC_GROUP), dest: dst})
+    um = user_migrate.UserMigrator(fake)
+
+    with pytest.raises(getattr(user_migrate, error)):
+        um.migrate(["foo"], dest)
+
+    assert not fake.writes
+    assert not um.changed
 
 
 def test_migrate_check_mode(user_migrate, tmp_path):
@@ -609,9 +658,10 @@ def test_migrate_check_mode(user_migrate, tmp_path):
     um.migrate(["foo"], dest)
 
     assert not fake.writes
-    assert sorted(d["after_header"] for d in um.diff) == [
-        "group: foo",
-        "group: wheel",
-        "user: foo",
+    assert [(d["after_header"], d["after"]["state"]) for d in um.diff] == [
+        ("group: wheel", "present"),
+        ("group: foo", "present"),
+        ("user: foo", "present"),
+        ("group: wheel", "updated"),
     ]
     assert um.changed
