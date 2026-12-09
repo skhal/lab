@@ -14,6 +14,7 @@ import dataclasses
 import functools
 import json
 import os
+import shlex
 from collections.abc import Generator
 from typing import override
 
@@ -210,6 +211,21 @@ class Connection(ssh.Connection):
             )
         return host
 
+    @property
+    def shell_executable(self) -> str:
+        """The shell that runs commands inside the jail.
+
+        Raises:
+            AnsibleError: the shell executable is not set.
+        """
+        cmd = self._play_context.executable
+        if not isinstance(cmd, str) or not cmd:
+            raise errors.AnsibleError(
+                f"{self.transport}: ansible_shell_executable is not set: "
+                f"{cmd!r}"
+            )
+        return cmd
+
     @override
     def exec_command(
         self, cmd: str, in_data: bytes | None = None, sudoable: bool = True
@@ -232,6 +248,8 @@ class Connection(ssh.Connection):
             _JEXEC_CMD,
             *self.jexec_args,
             self.jail.name,
+            self.shell_executable,
+            "-c",
             cmd,
         ]
         jexec_cmd = self.escalator.escalate(jexec_cmd)
@@ -243,7 +261,7 @@ class Connection(ssh.Connection):
         in_data: bytes | None = None,
         sudoable: bool = True,
     ) -> tuple[int, bytes, bytes]:
-        cmd = " ".join(command)
+        cmd = shlex.join(command)
         self._display.vvv(
             f"{self.transport}: command: {cmd}",
             host=f"{self.remote_host} {self.jail.name}",

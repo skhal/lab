@@ -193,19 +193,25 @@ def test_escalator_unsupported(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.mark.parametrize(
     ("options", "want"),
     [
-        pytest.param({}, "jexec -l foo ls", id="default"),
-        pytest.param({"jail_user": "root"}, "jexec -l foo ls", id="root user"),
+        pytest.param({}, "jexec -l foo /bin/sh -c ls", id="default"),
+        pytest.param(
+            {"jail_user": "root"},
+            "jexec -l foo /bin/sh -c ls",
+            id="root user",
+        ),
         pytest.param(
             {"jail_user": "operator"},
-            "jexec -l -U operator foo ls",
+            "jexec -l -U operator foo /bin/sh -c ls",
             id="jail user",
         ),
         pytest.param(
-            {"escalator": "doas"}, "doas -n jexec -l foo ls", id="doas"
+            {"escalator": "doas"},
+            "doas -n jexec -l foo /bin/sh -c ls",
+            id="doas",
         ),
         pytest.param(
             {"escalator": "sudo", "jail_user": "operator"},
-            "sudo -n jexec -l -U operator foo ls",
+            "sudo -n jexec -l -U operator foo /bin/sh -c ls",
             id="sudo and jail user",
         ),
     ],
@@ -221,3 +227,58 @@ def test_exec_command(
     conn.exec_command("ls")
 
     assert fake_ssh.commands[-1] == want
+
+
+@pytest.mark.parametrize(
+    ("cmd", "want"),
+    [
+        pytest.param(
+            "echo a; echo b",
+            "jexec -l foo /bin/sh -c 'echo a; echo b'",
+            id="shell operator",
+        ),
+        pytest.param(
+            "/bin/sh -c 'echo ~'",
+            "jexec -l foo /bin/sh -c '/bin/sh -c '\"'\"'echo ~'\"'\"''",
+            id="quoted command",
+        ),
+    ],
+)
+def test_exec_command_quotes(
+    monkeypatch: pytest.MonkeyPatch, fake_ssh: FakeSsh, cmd: str, want: str
+) -> None:
+    conn = new_connection(monkeypatch)
+
+    conn.exec_command(cmd)
+
+    assert fake_ssh.commands[-1] == want
+
+
+def test_exec_command_shell_executable(
+    monkeypatch: pytest.MonkeyPatch, fake_ssh: FakeSsh
+) -> None:
+    conn = new_connection(monkeypatch)
+    conn._play_context.executable = "/usr/local/bin/bash"
+
+    conn.exec_command("ls")
+
+    assert fake_ssh.commands[-1] == "jexec -l foo /usr/local/bin/bash -c ls"
+
+
+@pytest.mark.parametrize(
+    "executable",
+    [
+        pytest.param(None, id="none"),
+        pytest.param("", id="empty"),
+    ],
+)
+def test_shell_executable_not_set(
+    monkeypatch: pytest.MonkeyPatch, executable: str | None
+) -> None:
+    conn = new_connection(monkeypatch)
+    conn._play_context.executable = executable
+
+    with pytest.raises(
+        errors.AnsibleError, match="ansible_shell_executable is not set"
+    ):
+        conn.shell_executable  # noqa: B018
