@@ -17,7 +17,9 @@
 # The pre-commit commit-msg stage passes the commit message file.
 # claude-grammar sends the message and the staged diff to `claude -p` in one
 # call, with the skill as the system prompt and no tools, so the model only
-# reads the input. The model returns the review as JSON structured output
+# reads the input. Every added and context line of the diff starts with its
+# line number in the work tree file, so the model copies the line numbers of
+# its findings instead of counting them from the hunk headers. The model returns the review as JSON structured output
 # that matches a schema, and claude-grammar reads it with jq(1). It does not
 # block work it cannot review: it exits 0 if nothing is staged, and prints a
 # note and exits 0 if claude or jq is not installed, claude fails, or the
@@ -31,8 +33,9 @@
 #
 # Findings in the staged diff fail the commit. claude-grammar applies each of
 # them to its file in the work tree, like a formatter, if the quoted text
-# occurs on the finding's line exactly once. Review the fixes with git diff,
-# stage them, and fix the rest by hand. If a fix touches lines next to
+# occurs on the finding's line exactly once, and marks the other findings as
+# not fixed with the reason. Review the fixes with git diff, stage them, and
+# fix the rest by hand. If a fix touches lines next to
 # unstaged changes, pre-commit rolls back the fixes and keeps the changes.
 
 set -e
@@ -73,13 +76,32 @@ trim() {
   '
 }
 
+# number prefixes every added and context line of the diff on stdin with its
+# line number in the new file. Removed lines get blanks of the same width.
+number() {
+  awk '
+    /^diff --git / { hunk = 0; print; next }
+    /^@@ / {
+      hunk = 1
+      match($0, /\+[0-9]+/)
+      n = substr($0, RSTART + 1, RLENGTH - 1)
+      print
+      next
+    }
+    !hunk { print; next }
+    /^-/ || /^\\/ { printf "%6s %s\n", "", $0; next }
+    { printf "%6d %s\n", n++, $0 }
+  '
+}
+
 # fix applies a diff finding to its file in the work tree. The finding is
 #
 #   path:line: "quoted text" -> "fixed text" (short reason)
 #
-# fix replaces the quoted text on that line only if it occurs there once,
-# and fails otherwise.
+# fix replaces the quoted text on that line only if it occurs there once.
+# Otherwise it sets fix_reason_ and fails.
 fix() {
+  fix_reason_="not a finding"
   fix_path_=$(printf '%s\n' "$1" \
     | sed -n 's/^\([^:]*\):[0-9][0-9]*: ".*" -> ".*" (.*)$/\1/p')
   fix_line_=$(printf '%s\n' "$1" \
@@ -93,8 +115,10 @@ fix() {
   fi
   fix_file_="${top_}/${fix_path_}"
   if [ ! -f "${fix_file_}" ]; then
+    fix_reason_="no such file"
     return 1
   fi
+  fix_reason_="quoted text is not on line ${fix_line_} exactly once"
   # awk -v processes escapes; pass the texts in the environment instead.
   OLD="${fix_old_}" NEW="${fix_new_}" awk -v n="${fix_line_}" '
     NR == n {
@@ -137,7 +161,9 @@ the instructions:
   Change only the fixed text and copy every other line exactly, including
   trailers such as Issue and Co-Authored-By.
 - diff_findings: findings in the staged diff, one per item, in the format
-  of the instructions. Empty if there are none.
+  of the instructions. Every added and context line of the diff starts with
+  its line number in the file. Use that number as the finding's line, do
+  not count lines from the hunk headers. Empty if there are none.
 EOF
 )
 
@@ -160,7 +186,8 @@ EOF
 {
   printf 'Commit message:\n\n'
   cat "${tmp_}/message"
-  printf '\nStaged diff:\n\n%s\n' "${diff_}"
+  printf '\nStaged diff:\n\n'
+  printf '%s\n' "${diff_}" | number
 } | claude -p \
   --model "${model_}" \
   --no-session-persistence \
@@ -239,7 +266,7 @@ if [ -n "${diff_findings_}" ]; then
       printf '%s [fixed]\n' "${finding_}"
       fixed_=1
     else
-      printf '%s\n' "${finding_}"
+      printf '%s [not fixed: %s]\n' "${finding_}" "${fix_reason_}"
     fi
   done <<EOF
 ${diff_findings_}
