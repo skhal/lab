@@ -41,7 +41,7 @@ EXAMPLES: |
 
   # Install minimal jail set
   - name: Install packages
-    pkg_bootstrap:
+    lab.jail.pkg_bootstrap:
       path: /usr/jail/example
       packages:
           - FreeBSD-set-minimal-jail

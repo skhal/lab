@@ -6,44 +6,14 @@
 from __future__ import annotations
 
 import dataclasses
-import importlib.util
 import os
 import pathlib
-import sys
-import types
 from typing import Sequence
 from unittest import mock
 
 import pytest
 from ansible_collections.lab.general.plugins.module_utils import error
-
-_MODULE_PATH = (
-    pathlib.Path(__file__).parents[4]
-    / "roles/jail_skel/library/pkg_bootstrap.py"
-)
-
-
-@pytest.fixture
-def pkg_bootstrap():
-    """Loads pkg_bootstrap.py with a fake ansible.module_utils.basic.
-
-    The module is registered in sys.modules so that pyfakefs patches its os and
-    shutil references.
-    """
-    fake_basic = types.SimpleNamespace(AnsibleModule=object)
-    with mock.patch.dict(
-        sys.modules, {"ansible.module_utils.basic": fake_basic}
-    ):
-        spec = importlib.util.spec_from_file_location(
-            "pkg_bootstrap", _MODULE_PATH
-        )
-        assert spec is not None
-        assert spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules["pkg_bootstrap"] = mod
-        spec.loader.exec_module(mod)
-        yield mod
-
+from ansible_collections.lab.jail.plugins.modules import pkg_bootstrap
 
 _KEYS = "/usr/share/keys"
 _ROOT = "/jail"
@@ -71,17 +41,13 @@ class FakeRunner:
         return (os.EX_OK, "", "")
 
 
-def new_pkg(pkg_bootstrap, *, check_mode: bool):
+def new_pkg(*, check_mode: bool):
     return pkg_bootstrap.PKG(FakeRunner(check_mode=check_mode))
 
 
 @pytest.fixture
-def keys(pkg_bootstrap, fs):
-    """Creates source keys in the fake filesystem.
-
-    The pkg_bootstrap fixture must come first so that the module is loaded
-    from the real filesystem, before pyfakefs replaces it.
-    """
+def keys(fs):
+    """Create source keys in the fake filesystem."""
     fs.create_file(f"{_KEYS}/pkg/trusted/a", contents="A")
     fs.create_file(f"{_KEYS}/pkg/revoked/b", contents="B")
     fs.create_dir(_ROOT)
@@ -92,8 +58,8 @@ def dest(path: str) -> pathlib.Path:
     return pathlib.Path(_ROOT + _KEYS) / path
 
 
-def test_fresh_install(pkg_bootstrap, keys):
-    pkg = new_pkg(pkg_bootstrap, check_mode=False)
+def test_fresh_install(keys):
+    pkg = new_pkg(check_mode=False)
 
     pkg.bootstrap(_ROOT)
 
@@ -103,18 +69,18 @@ def test_fresh_install(pkg_bootstrap, keys):
     assert dest("pkg/revoked/b").read_text() == "B"
 
 
-def test_existing_dest_dir(pkg_bootstrap, keys, fs):
+def test_existing_dest_dir(keys, fs):
     fs.create_dir(_ROOT + _KEYS)
-    pkg = new_pkg(pkg_bootstrap, check_mode=False)
+    pkg = new_pkg(check_mode=False)
 
     pkg.bootstrap(_ROOT)
 
     assert dest("pkg/trusted/a").read_text() == "A"
 
 
-def test_idempotent(pkg_bootstrap, keys):
-    new_pkg(pkg_bootstrap, check_mode=False).bootstrap(_ROOT)
-    pkg = new_pkg(pkg_bootstrap, check_mode=False)
+def test_idempotent(keys):
+    new_pkg(check_mode=False).bootstrap(_ROOT)
+    pkg = new_pkg(check_mode=False)
 
     pkg.bootstrap(_ROOT)
 
@@ -122,9 +88,9 @@ def test_idempotent(pkg_bootstrap, keys):
     assert pkg.diff == []
 
 
-def test_outdated_file_is_replaced(pkg_bootstrap, keys, fs):
+def test_outdated_file_is_replaced(keys, fs):
     fs.create_file(str(dest("pkg/trusted/a")), contents="old")
-    pkg = new_pkg(pkg_bootstrap, check_mode=False)
+    pkg = new_pkg(check_mode=False)
 
     pkg.bootstrap(_ROOT)
 
@@ -132,8 +98,8 @@ def test_outdated_file_is_replaced(pkg_bootstrap, keys, fs):
     assert {d["before"]["state"] for d in pkg.diff} == {"outdated", "absent"}
 
 
-def test_check_mode(pkg_bootstrap, keys):
-    pkg = new_pkg(pkg_bootstrap, check_mode=True)
+def test_check_mode(keys):
+    pkg = new_pkg(check_mode=True)
 
     pkg.bootstrap(_ROOT)
 
@@ -142,8 +108,8 @@ def test_check_mode(pkg_bootstrap, keys):
     assert not pathlib.Path(_ROOT + _KEYS).exists()
 
 
-def test_error_propagates(pkg_bootstrap, keys):
-    pkg = new_pkg(pkg_bootstrap, check_mode=False)
+def test_error_propagates(keys):
+    pkg = new_pkg(check_mode=False)
 
     with (
         mock.patch.object(
@@ -158,9 +124,9 @@ def test_error_propagates(pkg_bootstrap, keys):
 
 
 @pytest.mark.parametrize("check_mode", [False, True])
-def test_missing_source_fails(pkg_bootstrap, fs, check_mode):
+def test_missing_source_fails(fs, check_mode):
     fs.create_dir(_ROOT)
-    pkg = new_pkg(pkg_bootstrap, check_mode=check_mode)
+    pkg = new_pkg(check_mode=check_mode)
 
     with pytest.raises(pkg_bootstrap.BootstrapError) as exc:
         pkg.bootstrap(_ROOT)
@@ -175,13 +141,13 @@ def _install_cmd(*packages: str) -> list[str]:
 
 
 @pytest.fixture
-def root(pkg_bootstrap, fs):
+def root(fs):
     """Creates the jail rootdir in the fake filesystem."""
     fs.create_dir(_ROOT)
     return _ROOT
 
 
-def test_install_missing_packages(pkg_bootstrap, root):
+def test_install_missing_packages(root):
     runner = FakeRunner(check_mode=False, query=(os.EX_OK, "vim\n", ""))
     pkg = pkg_bootstrap.PKG(runner)
 
@@ -193,7 +159,7 @@ def test_install_missing_packages(pkg_bootstrap, root):
     assert pkg.changed
 
 
-def test_install_missing_rootdir(pkg_bootstrap, fs):
+def test_install_missing_rootdir(fs):
     runner = FakeRunner(check_mode=False)
     pkg = pkg_bootstrap.PKG(runner)
 
@@ -204,7 +170,7 @@ def test_install_missing_rootdir(pkg_bootstrap, fs):
     assert pkg.changed
 
 
-def test_install_all_present(pkg_bootstrap, root):
+def test_install_all_present(root):
     runner = FakeRunner(check_mode=False, query=(os.EX_OK, "git\nvim\n", ""))
     pkg = pkg_bootstrap.PKG(runner)
 
@@ -216,7 +182,7 @@ def test_install_all_present(pkg_bootstrap, root):
     assert not pkg.changed
 
 
-def test_install_check_mode(pkg_bootstrap, root):
+def test_install_check_mode(root):
     runner = FakeRunner(check_mode=True, query=(os.EX_OK, "vim\n", ""))
     pkg = pkg_bootstrap.PKG(runner)
 
@@ -228,7 +194,7 @@ def test_install_check_mode(pkg_bootstrap, root):
     assert pkg.changed
 
 
-def test_install_query_fails(pkg_bootstrap, root):
+def test_install_query_fails(root):
     runner = FakeRunner(check_mode=False, query=(1, "", "boom"))
     pkg = pkg_bootstrap.PKG(runner)
 
@@ -239,7 +205,7 @@ def test_install_query_fails(pkg_bootstrap, root):
     assert not pkg.changed
 
 
-def test_install_fails(pkg_bootstrap, root):
+def test_install_fails(root):
     runner = FakeRunner(check_mode=False, install=(1, "", "boom"))
     pkg = pkg_bootstrap.PKG(runner)
 

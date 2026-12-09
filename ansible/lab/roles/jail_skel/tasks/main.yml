@@ -21,7 +21,7 @@
 
     - name: Bootstrap jail
       become: true
-      pkg_bootstrap:
+      lab.jail.pkg_bootstrap:
         path: "{{ jail_skel_zfs_dset_task.mountpoint }}"
         packages: >
           {{
