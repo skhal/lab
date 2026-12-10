@@ -45,6 +45,13 @@ belongs in a module or a task. Read the name as a statement about the host
 in `hosts`: a role that runs on a jail host and creates a jail says what
 the jail host has; it does not say that the host is a jail.
 
+A role covers a whole aspect, not one item of it. Keep the name singular,
+take the items in a `<role>_spec` map keyed by the item name, and loop over
+the map inside the role, e.g. `zfs_dataset` with `zfs_dataset_spec`. The
+play stays a list of roles, without `include_role` and `loop`, and the spec
+can live in the inventory or in the play. Pass a one-entry map to configure
+a single item.
+
 The name must be unique across all `lab.*` collections. Prefix it with its
 domain, even when the domain repeats the collection name:
 `lab.zfs.zfs_service`, not `lab.zfs.service`.
