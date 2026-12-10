@@ -19,13 +19,13 @@
         name: "{{ _dset }}"
         type: filesystem
         properties: "name,mountpoint"
-      register: zfs_mkhomedir_dset_info_task
+      register: zfs_homedir_dset_info_task
 
     - name: Fix homedir
       vars:
         _homedir: >-
           {{
-            zfs_mkhomedir_dset_info_task.ansible_facts.ansible_zfs_datasets
+            zfs_homedir_dset_info_task.ansible_facts.ansible_zfs_datasets
               | selectattr('name', 'equalto', _dset)
               | map(attribute='mountpoint')
               | first

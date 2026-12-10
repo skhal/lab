@@ -39,12 +39,12 @@
   block:
     - name: Create homefolder {{ _entry.homeDirectory }}
       vars:
-        zfs_mkhomedir_users:
+        zfs_homedir_spec:
           "{{ _entry.uid }}":
             uid: "{{ _entry.uidNumber }}"
             gid: "{{ _entry.gidNumber }}"
       ansible.builtin.include_role:
-        name: zfs_mkhomedir
+        name: zfs_homedir
       args:
         apply:
-          delegate_to: "{{ zfs_mkhomedir_host }}"
+          delegate_to: "{{ zfs_homedir_host }}"

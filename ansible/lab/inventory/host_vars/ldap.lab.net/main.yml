@@ -19,5 +19,5 @@ pki_certval_certificates:
     path: /usr/local/etc/openldap/ssl/ldap.crt
 ssh_listen_addresses:
   - 10.0.0.3
-zfs_mkhomedir_host: nuc.lab.net
+zfs_homedir_host: nuc.lab.net
 # keep-sorted end
