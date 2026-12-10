@@ -7,6 +7,7 @@
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: ldap
 ldap_data_bind_dn: cn=op,dc=lab,dc=net
+ldap_data_homedir_host: nuc.lab.net
 ldap_data_uri: ldap://ldap.lab.net
 ldap_server_addr: 10.0.0.3
 pki_cert_spec:
@@ -19,5 +20,4 @@ pki_certval_certificates:
     path: /usr/local/etc/openldap/ssl/ldap.crt
 ssh_listen_addresses:
   - 10.0.0.3
-zfs_homedir_host: nuc.lab.net
 # keep-sorted end

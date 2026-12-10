@@ -47,4 +47,4 @@
         name: lab.zfs.zfs_homedir
       args:
         apply:
-          delegate_to: "{{ zfs_homedir_host }}"
+          delegate_to: "{{ ldap_data_homedir_host }}"
