@@ -5,8 +5,8 @@
 
 ---
 DOCUMENTATION:
-  module: zfs_clone
-  short_description: Clone a ZFS daatset
+  module: clone
+  short_description: Clone a ZFS dataset
   description:
     - Clone a ZFS snapshot
     - Pick up the latest snapshot if the origin is a dataset
@@ -22,21 +22,21 @@ DOCUMENTATION:
       type: str
       required: true
     origin:
-      decryption:
+      description:
         - ZFS snapshot to clone
         - Pick up the latest snapshot if it is a dataset
       type: str
       required: true
   author: Samvel Khalatyan (@skhal)
 
-EXAMPLES:
+EXAMPLES: |
   - name: Clone a snapshot
-    zfs_clone:
+    lab.zfs.clone:
       name: zpool/example/target
       origin: zpool/example/source@snapshot
 
   - name: Clone the latest snapshot
-    zfs_clone:
+    lab.zfs.clone:
       name: zpool/example/target
       origin: zpool/example/source
 

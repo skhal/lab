@@ -6,7 +6,7 @@
 ---
 - name: Clone skeleton jail
   become: true
-  zfs_clone:
+  lab.zfs.clone:
     name: >-
       {{
         [

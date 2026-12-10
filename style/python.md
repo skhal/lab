@@ -106,8 +106,8 @@ Google naming rules apply. In addition:
   hierarchy below it, so the path to a test mirrors the path to its module:
   - `src/poetry_plugin_patch/spec.py` is tested in
     `tests/poetry_plugin_patch/spec_test.py`,
-  - `roles/jail/library/zfs_clone.py` is tested in
-    `tests/roles/jail/library/zfs_clone_test.py`.
+  - `roles/jail_skel/library/zfs_create.py` is tested in
+    `tests/roles/jail_skel/library/zfs_create_test.py`.
 
   Ansible collections use `tests/unit/` as the root, as `ansible-test`
   expects, e.g. `plugins/module_utils/error.py` is tested in
