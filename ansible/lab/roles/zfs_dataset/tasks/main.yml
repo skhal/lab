@@ -5,7 +5,7 @@
 
 ---
 - name: Create datasets
-  loop: "{{ zfs_create_dsets | dict2items }}"
+  loop: "{{ zfs_dataset_spec | dict2items }}"
   become: true
   community.general.zfs:
     name: "{{ item.key }}"

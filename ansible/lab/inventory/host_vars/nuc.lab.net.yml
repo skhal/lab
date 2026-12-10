@@ -42,7 +42,7 @@ sysctl_state:
   security.bsd.unprivileged_read_msgbuf: 0
   vfs.zfs.vdev.min_auto_ashift: 12
   # keep-sorted end
-zfs_create_dsets:
+zfs_dataset_spec:
   # keep-sorted start
   zroot/usr/jail/bsd/poudriere:
     jailed: "on"
