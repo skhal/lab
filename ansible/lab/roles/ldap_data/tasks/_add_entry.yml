@@ -44,7 +44,7 @@
             uid: "{{ _entry.uidNumber }}"
             gid: "{{ _entry.gidNumber }}"
       ansible.builtin.include_role:
-        name: zfs_homedir
+        name: lab.zfs.zfs_homedir
       args:
         apply:
           delegate_to: "{{ zfs_homedir_host }}"
