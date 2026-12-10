@@ -22,7 +22,7 @@
           children_max: 100
           enforce_statfs: 1
       ansible.builtin.include_role:
-        name: jail_instance
+        name: lab.jail.jail_instance
         tasks_from: set_params.yml
 
 - name: Generate certificate

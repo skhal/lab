@@ -27,7 +27,7 @@
     jail_instance_name: ssl
     # keep-sorted end
   roles:
-    - role: jail_instance
+    - role: lab.jail.jail_instance
 
 - name: Create jail DNS
   hosts: nuc.lab.net
@@ -38,7 +38,7 @@
     jail_instance_name: dns
     # keep-sorted end
   roles:
-    - role: jail_instance
+    - role: lab.jail.jail_instance
 
 - name: Create jail PKG
   hosts: nuc.lab.net
@@ -49,7 +49,7 @@
     jail_instance_name: pkg
     # keep-sorted end
   roles:
-    - role: jail_instance
+    - role: lab.jail.jail_instance
 
 - name: Create jail LDAP
   hosts: nuc.lab.net
@@ -60,7 +60,7 @@
     jail_instance_name: ldap
     # keep-sorted end
   roles:
-    - role: jail_instance
+    - role: lab.jail.jail_instance
 
 - name: Create jail PKG builder
   hosts: nuc.lab.net
@@ -71,7 +71,7 @@
     jail_instance_name: pkgbuild
     # keep-sorted end
   roles:
-    - role: jail_instance
+    - role: lab.jail.jail_instance
 
 - name: Create jail BSD
   hosts: nuc.lab.net
@@ -82,4 +82,4 @@
     jail_instance_name: bsd
     # keep-sorted end
   roles:
-    - role: jail_instance
+    - role: lab.jail.jail_instance

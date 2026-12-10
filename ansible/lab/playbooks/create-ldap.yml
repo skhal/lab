@@ -47,7 +47,7 @@
             jail_instance_depend:
               - ldap
           ansible.builtin.include_role:
-            name: jail_instance
+            name: lab.jail.jail_instance
             tasks_from: add_deps.yml
           args:
             apply:

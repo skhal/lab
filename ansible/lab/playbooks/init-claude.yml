@@ -27,7 +27,7 @@
           allow_mount_tmpfs: true
           enforce_statfs: 1
       ansible.builtin.include_role:
-        name: jail_instance
+        name: lab.jail.jail_instance
         tasks_from: set_params.yml
 
 - name: Install Claude Code
