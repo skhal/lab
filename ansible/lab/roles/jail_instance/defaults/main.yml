@@ -1,0 +1,78 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# jail_instance_allow_chflags adds allow.chflags to the jail configuration when
+# enabled.
+jail_instance_allow_chflags: false
+
+# jail_instance_allow_mlock adds allow.mlock to the jail configuration when
+# enabled.
+jail_instance_allow_mlock: false
+
+# jail_instance_allow_mount adds allow.mount to the jail configuration when
+# enabled.
+jail_instance_allow_mount: false
+
+# jail_instance_allow_mount_devfs adds allow.mount.devfs to the jail
+# configuration when enabled.
+jail_instance_allow_mount_devfs: false
+
+# jail_instance_allow_mount_linprocfs adds allow.mount.linprocfs to the jail
+# configuration when enabled.
+jail_instance_allow_mount_linprocfs: false
+
+# jail_instance_allow_mount_nullfs adds allow.mount.nullfs to the jail
+# configuration when enabled.
+jail_instance_allow_mount_nullfs: false
+
+# jail_instance_allow_mount_procfs adds allow.mount.procfs to the jail
+# configuration when enabled.
+jail_instance_allow_mount_procfs: false
+
+# jail_instance_allow_mount_tmpfs adds allow.mount.tmpfs to the jail
+# configuration when enabled.
+jail_instance_allow_mount_tmpfs: false
+
+# jail_instance_allow_mount_zfs adds allow.mount.zfs to the jail configuration
+# when enabled.
+jail_instance_allow_mount_zfs: false
+
+# jail_instance_bridge is the jail bridge.
+jail_instance_bridge: ""
+
+# jail_instance_children_max sets the number of child jails allowed in the jail
+# when set.
+jail_instance_children_max: ""
+
+# jail_instance_cidr is the IP with network mask.
+jail_instance_cidr: ""
+
+# jail_instance_defaultrouter sets the IP of the default route.
+jail_instance_defaultrouter: ""
+
+# jail_instance_depend is a list of jail names that this jail depends on (see
+# jail(8)).
+jail_instance_depend: []
+
+# jail_instance_enforce_statfs controls access to mount points inside the jail
+# (see jail(8)).
+jail_instance_enforce_statfs: ""
+
+# jail_instance_mounts maps a folder on the hosting node to the jail (see mount
+# in jail(8)).
+# The keys are source paths. The values are optional with the following
+# structure:
+#   dest  string? target mount path inside the jail (default: `path`)
+#   perm  string? mount permissions (default: rw)
+jail_instance_mounts: "{{ undef(hint='mount points map') }}"
+
+# jail_instance_name is the jail name.
+jail_instance_name: ""
+
+# jail_instance_zfs_datasets is a list of datasets to enjail.
+jail_instance_zfs_datasets: []
+# keep-sorted end

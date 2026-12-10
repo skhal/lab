@@ -6,11 +6,11 @@
 ---
 - name: Set jail parameters
   become: true
-  loop: "{{ jail_conf | dict2items }}"
+  loop: "{{ jail_instance_conf | dict2items }}"
   loop_control:
     loop_var: _item_param
   vars:
-    _conf_path: /etc/jail.conf.d/{{ jail_name }}.conf
+    _conf_path: /etc/jail.conf.d/{{ jail_instance_name }}.conf
     _name: >-
       {{
         _item_param.key | split('_') | join('.')
@@ -36,7 +36,7 @@
         {{ param }} = {{ _item_param.value }};
       {%- endif %}
     insertafter: "# params"
-  register: jail_set_params_task
+  register: jail_instance_set_params_task
 
 # -- no-handler
 # we need to pass jail name to the service restart command and
@@ -54,10 +54,10 @@
 # we want to run:
 #   service <name> <command> <args>
 # where <args> is the jail name to restart.
-- name: Restart {{ jail_name }}
-  when: jail_set_params_task is changed # noqa: no-handler
+- name: Restart {{ jail_instance_name }}
+  when: jail_instance_set_params_task is changed # noqa: no-handler
   become: true
   ansible.builtin.command: # noqa: command-instead-of-module
-    cmd: service jail restart {{ jail_name }}
-  register: jail_set_params_restart_jail_task
-  changed_when: jail_set_params_restart_jail_task is succeeded
+    cmd: service jail restart {{ jail_instance_name }}
+  register: jail_instance_set_params_restart_jail_task
+  changed_when: jail_instance_set_params_restart_jail_task is succeeded

@@ -43,11 +43,11 @@
       block:
         - name: Add jail dependency
           vars:
-            jail_name: "{{ inventory_hostname_short }}"
-            jail_depend:
+            jail_instance_name: "{{ inventory_hostname_short }}"
+            jail_instance_depend:
               - ldap
           ansible.builtin.include_role:
-            name: jail
+            name: jail_instance
             tasks_from: add_deps.yml
           args:
             apply:

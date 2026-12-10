@@ -5,8 +5,8 @@
 
 ---
 - name: Add mount points
-  when: jail_mounts is defined
-  loop: "{{ jail_mounts | dict2items }}"
+  when: jail_instance_mounts is defined
+  loop: "{{ jail_instance_mounts | dict2items }}"
   loop_control:
     loop_var: _item_mount
   vars:
@@ -21,13 +21,13 @@
       }}
   become: true
   ansible.builtin.blockinfile:
-    path: /etc/jail.conf.d/{{ jail_name }}.conf
+    path: /etc/jail.conf.d/{{ jail_instance_name }}.conf
     block: |
       mount += "{{ _mount.path }} $path{{ _mount.dest }} nullfs {{ _mount.perm }} 0 0";
       exec.prepare += "[ -d $path{{ _mount.dest }} ] || mkdir -p -m 0755 $path{{ _mount.dest }}";
     marker: "# {mark} ANSIBLE MANAGED BLOCK {{ _mount.path }}"
     insertafter: "# mounts"
-  register: jail_add_mounts_task
+  register: jail_instance_add_mounts_task
 
 # -- no-handler
 # we need to pass jail name to the service restart command and
@@ -45,10 +45,10 @@
 # we want to run:
 #   service <name> <command> <args>
 # where <args> is the jail name to restart.
-- name: Restart {{ jail_name }}
-  when: jail_add_mounts_task is changed # noqa: no-handler
+- name: Restart {{ jail_instance_name }}
+  when: jail_instance_add_mounts_task is changed # noqa: no-handler
   become: true
   ansible.builtin.command: # noqa: command-instead-of-module
-    cmd: service jail restart {{ jail_name }}
-  register: jail_add_mounts_restart_jail_task
-  changed_when: jail_add_mounts_restart_jail_task is succeeded
+    cmd: service jail restart {{ jail_instance_name }}
+  register: jail_instance_add_mounts_restart_jail_task
+  changed_when: jail_instance_add_mounts_restart_jail_task is succeeded

@@ -16,8 +16,8 @@
   tasks:
     - name: Set jail parameters
       vars:
-        jail_name: bsd
-        jail_conf:
+        jail_instance_name: bsd
+        jail_instance_conf:
           allow_mlock: true
           allow_mount: true
           allow_mount_devfs: true
@@ -27,7 +27,7 @@
           allow_mount_tmpfs: true
           enforce_statfs: 1
       ansible.builtin.include_role:
-        name: jail
+        name: jail_instance
         tasks_from: set_params.yml
 
 - name: Install Claude Code

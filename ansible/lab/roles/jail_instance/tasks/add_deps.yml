@@ -5,8 +5,8 @@
 
 ---
 - name: Add jail dependency
-  when: jail_depend is defined
-  loop: "{{ jail_depend | unique }}"
+  when: jail_instance_depend is defined
+  loop: "{{ jail_instance_depend | unique }}"
   loop_control:
     loop_var: _dep
   ansible.builtin.include_tasks: _add_dep.yml

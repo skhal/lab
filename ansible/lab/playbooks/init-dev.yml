@@ -21,11 +21,11 @@
       loop_control:
         loop_var: _item_hostname
       vars:
-        jail_name: "{{ _item_hostname | split('.') | first }}"
-        jail_conf:
+        jail_instance_name: "{{ _item_hostname | split('.') | first }}"
+        jail_instance_conf:
           allow_chflags: true
       ansible.builtin.include_role:
-        name: jail
+        name: jail_instance
         tasks_from: set_params.yml
 
 - name: Install packages

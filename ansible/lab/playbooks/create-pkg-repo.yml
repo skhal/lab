@@ -10,8 +10,8 @@
   tasks:
     - name: Set jail parameters
       vars:
-        jail_name: pkgbuild
-        jail_conf:
+        jail_instance_name: pkgbuild
+        jail_instance_conf:
           allow_mlock: true
           allow_mount: true
           allow_mount_devfs: true
@@ -22,7 +22,7 @@
           children_max: 100
           enforce_statfs: 1
       ansible.builtin.include_role:
-        name: jail
+        name: jail_instance
         tasks_from: set_params.yml
 
 - name: Generate certificate

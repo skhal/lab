@@ -33,8 +33,8 @@
       loop_control:
         loop_var: _item_hostname
       vars:
-        jail_name: "{{ _item_hostname | split('.') | first }}"
-        jail_mounts: >
+        jail_instance_name: "{{ _item_hostname | split('.') | first }}"
+        jail_instance_mounts: >
           {{
             dict(
               openldap_client_list_user_homes_task.stdout_lines
@@ -46,5 +46,5 @@
             )
           }}
       ansible.builtin.include_role:
-        name: jail
+        name: jail_instance
         tasks_from: add_mounts.yml

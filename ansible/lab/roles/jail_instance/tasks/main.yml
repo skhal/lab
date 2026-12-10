@@ -11,19 +11,19 @@
       {{
         [
           (jail_template_zfs_dataset | dirname),
-          jail_name
+          jail_instance_name
         ] | path_join
       }}
     origin: "{{ jail_template_zfs_dataset }}"
     props:
       canmount: "on"
       readonly: "off"
-  register: jail_clone_task
+  register: jail_instance_clone_task
 
-- name: "Configure jail {{ jail_name }}"
+- name: "Configure jail {{ jail_instance_name }}"
   vars:
-    _jail_path: "{{ jail_clone_task.mountpoint }}"
-    _conf_path: /etc/jail.conf.d/{{ jail_name }}.conf
+    _jail_path: "{{ jail_instance_clone_task.mountpoint }}"
+    _conf_path: /etc/jail.conf.d/{{ jail_instance_name }}.conf
     _routing_conf_path: "{{ _jail_path }}/etc/rc.conf.d/routing"
     _resolv_conf_path: "{{ _jail_path }}/etc/resolv.conf"
   block:
@@ -50,7 +50,7 @@
       become: true
       community.general.sysrc:
         name: defaultrouter
-        value: "{{ jail_defaultrouter }}"
+        value: "{{ jail_instance_defaultrouter }}"
         path: "{{ _routing_conf_path }}"
 
     - name: "Configure network"
@@ -61,7 +61,7 @@
         - name: "Update {{ _rc_file }} - name vnet interface"
           become: true
           community.general.sysrc:
-            name: ifconfig_e0b_{{ jail_name }}_name
+            name: ifconfig_e0b_{{ jail_instance_name }}_name
             value: "vnet0"
             path: "{{ _rc_file }}"
 
@@ -69,7 +69,7 @@
           become: true
           community.general.sysrc:
             name: ifconfig_vnet0
-            value: "inet {{ jail_cidr }}"
+            value: "inet {{ jail_instance_cidr }}"
             path: "{{ _rc_file }}"
 
     - name: "Configure resolver in {{ _resolv_conf_path }}"
@@ -88,11 +88,11 @@
         path: "{{ _jail_path }}/etc/ssh/sshd_config"
         line: "UseDNS no"
 
-- name: "Enable jail {{ jail_name }}"
+- name: "Enable jail {{ jail_instance_name }}"
   become: true
   community.general.sysrc:
     name: jail_list
-    value: "{{ jail_name }}"
+    value: "{{ jail_instance_name }}"
     state: value_present
     path: /etc/rc.conf.d/jail
 
@@ -104,15 +104,15 @@
   block:
     - name: Check if the jail runs
       ansible.builtin.command:
-        cmd: jls -j {{ jail_name }} -c
-      register: jail_jls_task
+        cmd: jls -j {{ jail_instance_name }} -c
+      register: jail_instance_jls_task
       failed_when: false
       changed_when: false
 
-    - name: "Run jail {{ jail_name }}"
+    - name: "Run jail {{ jail_instance_name }}"
       become: true
       ansible.builtin.command: # noqa: command-instead-of-module
-        cmd: service jail start {{ jail_name }}
-      when: jail_jls_task.rc != 0
-      register: jail_service_restart_result
-      changed_when: jail_service_restart_result is succeeded
+        cmd: service jail start {{ jail_instance_name }}
+      when: jail_instance_jls_task.rc != 0
+      register: jail_instance_service_restart_result
+      changed_when: jail_instance_service_restart_result is succeeded
