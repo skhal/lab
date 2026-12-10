@@ -13,11 +13,11 @@
 
 - name: "Snapshot dataset"
   vars:
-    _snapshot: "{{ jail_skel_zfs_dataset }}@{{ '%Y-%m-%d-%T' | strftime }}"
+    _snapshot: "{{ jail_template_zfs_dataset }}@{{ '%Y-%m-%d-%T' | strftime }}"
   block:
     - name: "Snapshot dataset {{ _snapshot }}"
       become: true
       community.general.zfs:
         name: "{{ _snapshot }}"
         state: present
-      listen: "jail_skel_snapshot"
+      listen: "jail_template_snapshot"

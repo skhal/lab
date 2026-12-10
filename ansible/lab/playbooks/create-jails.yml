@@ -4,20 +4,19 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-jails • create a jail skeleton and instantiate jails
+#   create-jails • create a jail template and instantiate jails
 #
 # SYNOPSIS
 #   ansible-playbook ./playbooks/create-jails.yml
 #
 # DESCRIPTION
-#   create-jails creates a jail skeleton, i.e. a template jail, and instantiate
-#   jails (VMs).
+#   create-jails creates a jail template and instantiates jails from it.
 ---
-- name: Create jail skeleton
+- name: Create jail template
   hosts: nuc.lab.net
-  tags: create-jail-skeleton
+  tags: create-jail-template
   roles:
-    - role: jail_skel
+    - role: jail_template
 
 - name: Create jail SSL
   hosts: nuc.lab.net

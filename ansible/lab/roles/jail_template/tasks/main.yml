@@ -4,29 +4,29 @@
 # license that can be found in the LICENSE file.
 
 ---
-- name: Create skeleton
-  notify: "jail_skel_snapshot"
+- name: Create template
+  notify: "jail_template_snapshot"
   block:
     - name: Create ZFS dataset
       become: true
       lab.zfs.create:
-        name: "{{ jail_skel_zfs_dataset }}"
+        name: "{{ jail_template_zfs_dataset }}"
         props:
           canmount: "on"
           readonly: "off"
         parent_props:
           canmount: "off"
           readonly: "on"
-      register: jail_skel_zfs_dset_task
+      register: jail_template_zfs_dset_task
 
     - name: Bootstrap jail
       become: true
       lab.jail.pkg_bootstrap:
-        path: "{{ jail_skel_zfs_dset_task.mountpoint }}"
+        path: "{{ jail_template_zfs_dset_task.mountpoint }}"
         packages: >
           {{
-            jail_skel_default_packages
-              | union(jail_skel_packages | default([]))
+            jail_template_default_packages
+              | union(jail_template_packages | default([]))
           }}
 
     - name: Migrate users
@@ -34,17 +34,17 @@
       lab.jail.user_migrate:
         name: >
           {{
-            jail_skel_migrate_users_default
-              | union(jail_skel_migrate_users | default([]))
+            jail_template_migrate_users_default
+              | union(jail_template_migrate_users | default([]))
           }}
-        dest: "{{ jail_skel_zfs_dset_task.mountpoint }}"
+        dest: "{{ jail_template_zfs_dset_task.mountpoint }}"
 
     - name: Configure remote access
       become: true
       community.general.sysrc:
         name: sshd_enable
         value: true
-        path: "{{ jail_skel_zfs_dset_task.mountpoint }}/etc/rc.conf"
+        path: "{{ jail_template_zfs_dset_task.mountpoint }}/etc/rc.conf"
 
 - name: Configure jail service
   vars:
@@ -54,7 +54,7 @@
     - name: Create {{ _conf_file }}
       become: true
       vars:
-        _jailbase: "{{ jail_skel_zfs_dset_task.mountpoint | dirname }}"
+        _jailbase: "{{ jail_template_zfs_dset_task.mountpoint | dirname }}"
       ansible.builtin.template:
         src: "{{ _conf_file | relpath('/') }}.j2"
         dest: "{{ _conf_file }}"

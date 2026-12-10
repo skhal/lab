@@ -9,14 +9,14 @@ autoboot_delay_sec: 0
 jail_allow_chflags: true
 jail_bridge: bridge0
 jail_defaultrouter: 10.0.0.1
-jail_skel_packages:
+jail_template_packages:
   # keep-sorted start
   - FreeBSD-csh # for /bin/tcsh
   - FreeBSD-runtime # for /etc/os-release
   - doas
   - neovim
   # keep-sorted end
-jail_skel_zfs_dataset: zroot/usr/jail/15.1
+jail_template_zfs_dataset: zroot/usr/jail/15.1
 netif_bridges:
   bridge0:
     cidr: 10.0.0.1/24

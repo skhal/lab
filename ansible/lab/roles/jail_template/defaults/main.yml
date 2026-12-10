@@ -1,0 +1,19 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# jail_template_migrate_users lists users to migrate from the server into the
+# jail, e.g. ansible_user. See the lab.jail.user_migrate module for details.
+jail_template_migrate_users: "{{ undef(hint='a list of users to migrate') }}"
+
+# jail_template_packages lists packages to install. These are packages to be
+# installed alongside the default ones from
+# vars/jail_template_default_packages.
+jail_template_packages: "{{ undef(hint='a list of packages to install') }}"
+
+# jail_template_zfs_dataset is the ZFS dataset with the jail template.
+jail_template_zfs_dataset: ""
+# keep-sorted end

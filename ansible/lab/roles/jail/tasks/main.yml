@@ -4,17 +4,17 @@
 # license that can be found in the LICENSE file.
 
 ---
-- name: Clone skeleton jail
+- name: Clone jail template
   become: true
   lab.zfs.clone:
     name: >-
       {{
         [
-          (jail_skel_zfs_dataset | dirname),
+          (jail_template_zfs_dataset | dirname),
           jail_name
         ] | path_join
       }}
-    origin: "{{ jail_skel_zfs_dataset }}"
+    origin: "{{ jail_template_zfs_dataset }}"
     props:
       canmount: "on"
       readonly: "off"

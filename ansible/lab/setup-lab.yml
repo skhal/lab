@@ -32,7 +32,7 @@
   tags: init-nuc
   ansible.builtin.import_playbook: playbooks/init-nuc.yml
 
-# create-jails creates jail skeleton and adds bare thick jails with FreeBSD
+# create-jails creates a jail template and adds bare thick jails with a FreeBSD
 # environment.
 - name: Create jails
   tags: create-jails
