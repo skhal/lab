@@ -23,7 +23,10 @@ repository: https://github.com/skhal/lab
 issues: https://github.com/skhal/lab/issues
 
 dependencies:
+  # keep-sorted start
+  community.general: ">=14.0.1"
   lab.general: "*"
+  # keep-sorted end
 
 tags:
   # keep-sorted start

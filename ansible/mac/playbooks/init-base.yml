@@ -48,7 +48,7 @@
   hosts: base.lab.net
   tags: init-base-zfs
   roles:
-    - role: lab.general.zfs
+    - role: lab.zfs.zfs_service
     - role: lab.general.zfs_scrub
 
 - name: Bootstrap users
