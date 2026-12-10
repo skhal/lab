@@ -86,7 +86,9 @@ jobs:
         echo "ANSIBLE_LOG_PATH=${RUNNER_TEMP}/ansible.log" >> "${GITHUB_ENV}"
 
     # Cache the collections downloaded from Galaxy. The key changes with the
-    # file that lists them, so editing it downloads them again.
+    # files that list them, so editing one downloads them again. It includes
+    # every lab.* galaxy.yml, because a collection installs the dependencies
+    # of its sibling lab.* collections too.
     - name: Cache Collections
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
@@ -94,17 +96,21 @@ jobs:
         key: >-
           collections-${{ matrix.path }}-${{ hashFiles(
           format('{0}/requirements.yml', matrix.path),
-          format('{0}/galaxy.yml', matrix.path)) }}
+          'ansible/collections/ansible_collections/lab/*/galaxy.yml') }}
 
     # A collection installs the dependencies from its galaxy.yml, with only
-    # .collections on the path, see its ansible.cfg. A project installs its
-    # requirements.yml. With a cache hit, it finds them installed and returns.
+    # .collections on the path, see its ansible.cfg. It passes the sibling
+    # lab.* dependencies as folders, or ansible-galaxy looks them up on Galaxy.
+    # A project installs its requirements.yml. With a cache hit, it finds them
+    # installed and returns.
     - name: Install Collections
       working-directory: ${{ matrix.path }}
       run: |
         if [ -f galaxy.yml ]; then
+          siblings=$(sed -n 's,^ *lab\.\([a-z_]*\):.*,../\1,p' galaxy.yml)
+          # shellcheck disable=SC2086 # split siblings into arguments
           ANSIBLE_COLLECTIONS_PATH=.collections poetry run \
-            ansible-galaxy collection install . -p .collections
+            ansible-galaxy collection install . ${siblings} -p .collections
         else
           poetry run ansible-galaxy collection install \
             -r requirements.yml -p .collections

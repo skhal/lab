@@ -22,6 +22,9 @@ license_file: "LICENSE"
 repository: https://github.com/skhal/lab
 issues: https://github.com/skhal/lab/issues
 
+dependencies:
+  lab.general: "*"
+
 tags:
   # keep-sorted start
   - freebsd

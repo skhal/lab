@@ -64,13 +64,21 @@ GALAXY = ${.TARGET:H:S,$,/galaxy.yml,}
 
 # Install the dependencies from galaxy.yml. Put only the target on the path,
 # or ansible-galaxy finds the collection in the repository and skips them.
+# Pass the sibling lab.* dependencies as folders, or ansible-galaxy looks
+# them up on Galaxy.
 INSTALL_COLLECTION: .NOTMAIN .USE
 	@echo ".. install ${GALAXY} dependencies to ${.TARGET}"
 	@ANSIBLE_COLLECTIONS_PATH=${.TARGET} ${HOME}/.local/bin/poetry \
 		-C ${.TARGET:H} run \
-		ansible-galaxy collection install ${.TARGET:H} -p ${.TARGET}
+		ansible-galaxy collection install ${.TARGET:H} \
+		${SIBLINGS.${.TARGET}} -p ${.TARGET}
 	@touch ${.TARGET}
 
+# SIBLINGS.<target> lists the folders of the sibling lab.* collections from
+# galaxy.yml. Their galaxy.yml files are sources to install their dependencies.
 .for collection in ${INSTALL_COLLECTIONS}
-${collection}: ${GALAXY} INSTALL_COLLECTION
+SIBLINGS.${collection} != sed -n \
+	's,^ *lab\.\([a-z_]*\):.*,${collection:H:H}/\1,p' ${collection:H}/galaxy.yml
+${collection}: ${GALAXY} ${SIBLINGS.${collection}:@s@$s/galaxy.yml@} \
+	INSTALL_COLLECTION
 .endfor
