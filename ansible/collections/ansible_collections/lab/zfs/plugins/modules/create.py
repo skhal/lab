@@ -62,8 +62,8 @@ def get_mountpoint_in_check_mode(zfs_cli: zfs.ZFS, dset: str) -> str:
 
 def run(cmd_runner: runner.Runner, params: dict[str, Any]) -> dict:
     """Run the module."""
-    props = zfs.ZFS.parse_create_properties(params["props"])
-    parent_props = zfs.ZFS.parse_create_properties(params["parent_props"])
+    props = zfs.parse_create_properties(params["props"])
+    parent_props = zfs.parse_create_properties(params["parent_props"])
 
     name = params["name"]
 

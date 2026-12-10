@@ -182,7 +182,7 @@ def run(
     """
     dset = params["name"]
     origin = params["origin"]
-    props = zfs.ZFS.parse_create_properties(params["props"])
+    props = zfs.parse_create_properties(params["props"])
 
     cloner = Cloner(cmd_runner)
     dset = cloner.clone(origin, dset, props)

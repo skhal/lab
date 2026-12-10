@@ -122,7 +122,6 @@ class ZFS:
         SNAPSHOT = enum.auto()
 
     _CMD = "/sbin/zfs"
-    _ALLOWED_CREATE_PROPS = (Property.CAN_MOUNT, Property.READ_ONLY)
 
     def __init__(self, cmd_runner: runner.Runner) -> None:
         """Initialize ZFS.
@@ -319,29 +318,30 @@ class ZFS:
 
         return stdout.splitlines()
 
-    @staticmethod
-    def parse_create_properties(
-        props: dict,
-    ) -> dict[Property, str]:
-        """Build a map of allowed zfs-create(8) properties.
 
-        It restricts what properties can be set with zfs-create(8).
+_ALLOWED_CREATE_PROPS = (ZFS.Property.CAN_MOUNT, ZFS.Property.READ_ONLY)
 
-        Raises:
-            PropertyNotAllowedError: if the property is not allowed.
 
-        Returns:
-            A map of the allowed properties and their values.
-        """
-        prop_by_name = dict({str(p): p for p in ZFS._ALLOWED_CREATE_PROPS})
+def parse_create_properties(props: dict) -> dict[ZFS.Property, str]:
+    """Build a map of allowed zfs-create(8) properties.
 
-        parsed_props = {}
-        for name, val in props.items():
-            if val is None:
-                continue
-            prop = prop_by_name.get(name)
-            if prop is None:
-                raise PropertyNotAllowedError(name)
-            parsed_props[prop] = val
+    It restricts what properties can be set with zfs-create(8).
 
-        return parsed_props
+    Raises:
+        PropertyNotAllowedError: if the property is not allowed.
+
+    Returns:
+        A map of the allowed properties and their values.
+    """
+    prop_by_name = dict({str(p): p for p in _ALLOWED_CREATE_PROPS})
+
+    parsed_props = {}
+    for name, val in props.items():
+        if val is None:
+            continue
+        prop = prop_by_name.get(name)
+        if prop is None:
+            raise PropertyNotAllowedError(name)
+        parsed_props[prop] = val
+
+    return parsed_props

@@ -638,7 +638,7 @@ class TestZFSList:
         assert out == want.out
 
 
-class TestZFSParseCreateProperties:
+class TestParseCreateProperties:
     @dataclasses.dataclass(frozen=True)
     class Want:
         __test__ = False
@@ -691,6 +691,6 @@ class TestZFSParseCreateProperties:
     def test(props: dict[str, str | None], want: Want) -> None:
         got = {}
         with want.expect:
-            got = zfs.ZFS.parse_create_properties(props)
+            got = zfs.parse_create_properties(props)
 
         assert got == want.props
