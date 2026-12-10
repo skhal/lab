@@ -206,6 +206,8 @@ committing. Commit only after they approve it.
 
 ## Style
 
+- Ansible: follow [style/ansible.md](style/ansible.md) when writing roles
+  or collections.
 - Commit messages: follow [style/git.md](style/git.md).
 - Directory naming: follow [style/hier.md](style/hier.md) when creating,
   renaming or moving directories.
