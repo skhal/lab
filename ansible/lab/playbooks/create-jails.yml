@@ -16,7 +16,7 @@
   hosts: nuc.lab.net
   tags: create-jail-template
   roles:
-    - role: jail_template
+    - role: lab.jail.jail_template
 
 - name: Create jail SSL
   hosts: nuc.lab.net
