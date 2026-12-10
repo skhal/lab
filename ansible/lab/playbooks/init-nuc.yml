@@ -46,7 +46,7 @@
   tags: init-nuc-zfs
   roles:
     - role: lab.zfs.zfs_service
-    - role: lab.general.zfs_scrub
+    - role: lab.zfs.zfs_scrub
 
 - name: Bootstrap users
   hosts: nuc.lab.net
