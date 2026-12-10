@@ -42,15 +42,4 @@ sysctl_state:
   security.bsd.unprivileged_read_msgbuf: 0
   vfs.zfs.vdev.min_auto_ashift: 12
   # keep-sorted end
-zfs_dataset_spec:
-  # keep-sorted start
-  zroot/usr/jail/bsd/poudriere:
-    jailed: "on"
-  zroot/usr/jail/pkgbuild/poudriere:
-    jailed: "on"
-  zroot/usr/packages:
-  zroot/var/cache/pkg.freebsd-base:
-  zroot/var/cache/pkg.freebsd-kmods:
-  zroot/var/cache/pkg.freebsd-ports:
-  # keep-sorted end
 # keep-sorted end
