@@ -18,7 +18,7 @@ import pytest
 
 # Import before the fixture patches sys.modules so that the module under test
 # and the tests share the same exception classes.
-from ansible.module_utils.lab import zfs
+from ansible_collections.lab.zfs.plugins.module_utils import zfs
 
 _MODULE_PATH = (
     pathlib.Path(__file__).parents[4] / "roles/jail_skel/library/zfs_create.py"

@@ -44,14 +44,12 @@ project-includes = ["."]
 project-excludes = [
   # keep-sorted start
   "lab/.collections",  # third-party collections
-  "lab/typecheck",  # search path, see below
   # keep-sorted end
 ]
 python-version = "3.14"  # lowest supported, see requires-python
-# Resolve imports the way Ansible does at runtime:
-# - ansible_collections.* from collections_path (collections)
-# - ansible.module_utils.lab.* from module_utils (lab/typecheck)
-search-path = ["collections", "lab/typecheck"]
+# Resolve ansible_collections.* from collections_path, the way Ansible does at
+# runtime.
+search-path = ["collections"]
 # Do not infer ansible/ as an import root: it makes the LSP suggest
 # collections.ansible_collections.* paths, which fail at runtime.
 disable-search-path-heuristics = true

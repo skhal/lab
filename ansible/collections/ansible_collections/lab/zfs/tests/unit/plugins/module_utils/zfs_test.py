@@ -10,8 +10,8 @@ import dataclasses
 from typing import Any, Sequence, cast
 
 import pytest
-from ansible.module_utils.lab import zfs
 from ansible_collections.lab.general.plugins.module_utils import runner
+from ansible_collections.lab.zfs.plugins.module_utils import zfs
 
 
 @dataclasses.dataclass(kw_only=True)
