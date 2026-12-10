@@ -15,12 +15,39 @@ Ansible code lives under `ansible/`: projects, such as `ansible/lab/`, and
 the `lab.*` collections under `ansible/collections/`. This document lists
 the repository conventions. `ansible-lint` enforces most of the rest.
 
+## Roles
+
+A role is an aspect of the host: a function the host serves or a property
+it has, like a skill of an AI agent. The `roles` list of a play describes
+the host, not the steps to configure it:
+
+```yaml
+- name: Configure NUC
+  hosts: nuc.lab.net
+  roles:
+    - role: lab.infra.pki_ca
+    - role: lab.zfs.zfs_scrub
+```
+
+The play reads: `nuc.lab.net` is a PKI CA and has ZFS scrub. The tasks
+inside a role are how the host gets there.
+
 ## Role names
 
-Name a role after its domain and its job, e.g. `pki_ca`, `zfs_scrub`,
-`zfs_service`. The name must be unique across all `lab.*` collections, even
-when the domain repeats the collection name: `lab.zfs.zfs_service`, not
-`lab.zfs.service`.
+Name a role with a noun that completes "the host is a ..." or "the host
+has ...":
+
+- *is* names a function: `ldap_server`, `pki_ca`.
+- *has* names a property: `ntp`, `timezone`, `zfs_scrub`, `zfs_service`.
+
+Do not name a role with a verb, e.g. `create` or `install`: an action
+belongs in a module or a task. Read the name as a statement about the host
+in `hosts`: a role that runs on a jail host and creates a jail says what
+the jail host has; it does not say that the host is a jail.
+
+The name must be unique across all `lab.*` collections. Prefix it with its
+domain, even when the domain repeats the collection name:
+`lab.zfs.zfs_service`, not `lab.zfs.service`.
 
 The role name is also the prefix of its variables: `zfs_service_*`, as
 ansible-lint `var-naming[no-role-prefix]` requires. Ansible does not scope
