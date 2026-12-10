@@ -6,46 +6,12 @@
 from __future__ import annotations
 
 import dataclasses
-import importlib.util
 import os
-import pathlib
-import sys
-import types
 from typing import Any, Sequence
-from unittest import mock
 
 import pytest
-
-# Import before the fixture patches sys.modules so that the module under test
-# and the tests share the same exception classes.
 from ansible_collections.lab.zfs.plugins.module_utils import zfs
-
-_MODULE_PATH = (
-    pathlib.Path(__file__).parents[4] / "roles/jail_skel/library/zfs_create.py"
-)
-
-
-@pytest.fixture
-def zfs_create():
-    """Loads zfs_create.py with a fake ansible.module_utils.basic.
-
-    Under importlib import mode the local ansible/ folder shadows the installed
-    ansible package, so ansible.module_utils.basic is unavailable. The module
-    under test only needs the AnsibleModule name at import time. sys.modules is
-    restored when the test ends.
-    """
-    fake_basic = types.SimpleNamespace(AnsibleModule=object)
-    with mock.patch.dict(
-        sys.modules, {"ansible.module_utils.basic": fake_basic}
-    ):
-        spec = importlib.util.spec_from_file_location(
-            "zfs_create", _MODULE_PATH
-        )
-        assert spec is not None
-        assert spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        yield mod
+from ansible_collections.lab.zfs.plugins.modules import create
 
 
 @dataclasses.dataclass(frozen=True)
@@ -119,47 +85,45 @@ class FakeAnsibleModule(FakeRunner):
         ),
     ],
 )
-def test_get_mountpoint_in_check_mode(
-    zfs_create, mountpoints, dset, want_mountpoint
-):
+def test_get_mountpoint_in_check_mode(mountpoints, dset, want_mountpoint):
     module = FakeRunner(mountpoints=mountpoints, check_mode=True)
     zfs_cli = zfs.ZFS(module)
 
-    got = zfs_create.get_mountpoint_in_check_mode(zfs_cli, dset)
+    got = create.get_mountpoint_in_check_mode(zfs_cli, dset)
 
     assert got == want_mountpoint
 
 
-def test_get_mountpoint_in_check_mode_no_parent(zfs_create):
+def test_get_mountpoint_in_check_mode_no_parent():
     module = FakeRunner(mountpoints={}, check_mode=True)
     zfs_cli = zfs.ZFS(module)
 
     with pytest.raises(zfs.DatasetNotExistError) as exc:
-        zfs_create.get_mountpoint_in_check_mode(zfs_cli, "zroot/foo")
+        create.get_mountpoint_in_check_mode(zfs_cli, "zroot/foo")
 
     assert exc.value.dataset == "zroot"
 
 
-def test_run_check_mode_new_dataset(zfs_create):
+def test_run_check_mode_new_dataset():
     module = FakeRunner(
         mountpoints={"zroot/foo": "/example/foo"}, check_mode=True
     )
     params = dict(name="zroot/foo/bar", props={}, parent_props={})
 
-    got = zfs_create.run(module, params)
+    got = create.run(module, params)
 
     assert module.created == []
     assert got["mountpoint"] == "/example/foo/bar"
     assert got["changed"]
 
 
-def test_run_existing_dataset(zfs_create):
+def test_run_existing_dataset():
     module = FakeRunner(
         mountpoints={"zroot/foo": "/example/foo"}, check_mode=False
     )
     params = dict(name="zroot/foo", props={}, parent_props={})
 
-    got = zfs_create.run(module, params)
+    got = create.run(module, params)
 
     assert module.created == []
     assert got["name"] == "zroot/foo"
@@ -168,7 +132,7 @@ def test_run_existing_dataset(zfs_create):
     assert got["diff"] == []
 
 
-def test_run_get_error_propagates(zfs_create):
+def test_run_get_error_propagates():
     module = FakeRunner(
         mountpoints={},
         get_errors={"zroot/foo": "permission denied"},
@@ -177,25 +141,25 @@ def test_run_get_error_propagates(zfs_create):
     params = dict(name="zroot/foo", props={}, parent_props={})
 
     with pytest.raises(zfs.CommandError):
-        zfs_create.run(module, params)
+        create.run(module, params)
 
     assert module.created == []
 
 
-def test_run_new_dataset(zfs_create):
+def test_run_new_dataset():
     module = FakeRunner(
         mountpoints={"zroot/foo": "/example/foo"}, check_mode=False
     )
     params = dict(name="zroot/foo/bar", props={}, parent_props={})
 
-    got = zfs_create.run(module, params)
+    got = create.run(module, params)
 
     assert module.created == ["zroot/foo/bar"]
     assert got["mountpoint"] == "/example/foo/bar"
     assert got["changed"]
 
 
-def test_main_creates_dataset(zfs_create, monkeypatch):
+def test_main_creates_dataset(monkeypatch):
     module = FakeAnsibleModule(
         mountpoints={"zroot/foo": "/example/foo"},
         check_mode=False,
@@ -205,11 +169,9 @@ def test_main_creates_dataset(zfs_create, monkeypatch):
             parent_props={},
         ),
     )
-    monkeypatch.setattr(
-        zfs_create.basic, "AnsibleModule", lambda **_: module, raising=False
-    )
+    monkeypatch.setattr(create.basic, "AnsibleModule", lambda **_: module)
 
-    zfs_create.main()
+    create.main()
 
     assert module.created == ["zroot/foo/bar"]
     assert module.failed == []
@@ -219,40 +181,36 @@ def test_main_creates_dataset(zfs_create, monkeypatch):
     assert got["changed"]
 
 
-def test_main_lab_error(zfs_create, monkeypatch):
+def test_main_lab_error(monkeypatch):
     module = FakeAnsibleModule(
         mountpoints={},
         get_errors={"zroot/foo": "permission denied"},
         check_mode=False,
         params=dict(name="zroot/foo", props={}, parent_props={}),
     )
-    monkeypatch.setattr(
-        zfs_create.basic, "AnsibleModule", lambda **_: module, raising=False
-    )
+    monkeypatch.setattr(create.basic, "AnsibleModule", lambda **_: module)
 
-    zfs_create.main()
+    create.main()
 
     assert module.exited == []
     (got,) = module.failed
     assert "permission denied" in got["msg"]
 
 
-def test_main_unexpected_error(zfs_create, monkeypatch):
+def test_main_unexpected_error(monkeypatch):
     module = FakeAnsibleModule(
         mountpoints={},
         check_mode=False,
         params=dict(name="zroot/foo", props={}, parent_props={}),
     )
-    monkeypatch.setattr(
-        zfs_create.basic, "AnsibleModule", lambda **_: module, raising=False
-    )
+    monkeypatch.setattr(create.basic, "AnsibleModule", lambda **_: module)
 
     def run(*_):
         raise RuntimeError("test error")
 
-    monkeypatch.setattr(zfs_create, "run", run)
+    monkeypatch.setattr(create, "run", run)
 
-    zfs_create.main()
+    create.main()
 
     assert module.exited == []
     (got,) = module.failed

@@ -5,7 +5,7 @@
 
 ---
 DOCUMENTATION:
-  module: zfs_create
+  module: create
   short_description: Create a ZFS dataset and its parents
   description:
     - Create a ZFS dataset along with parents with different properties.
@@ -34,19 +34,19 @@ EXAMPLES: |
 
   # Create a dataset and parents with default properties
   - name: Create a dataset and parents
-    zfs_create:
+    lab.zfs.create:
       name: zpool/example/dot/com
 
   # Create a leaf dataset with custom properties:
   - name: Create a dataset and parents
-    zfs_create:
+    lab.zfs.create:
       name: zpool/example/dot/com
       props:
         readonly: "off"
 
   # Create a leaf dataset and parent datasets with different properties
   - name: Create a dataset and parents
-    zfs_create:
+    lab.zfs.create:
       name: zpool/example/dot/com
       props:
         readonly: "off"

@@ -9,7 +9,7 @@
   block:
     - name: Create ZFS dataset
       become: true
-      zfs_create:
+      lab.zfs.create:
         name: "{{ jail_skel_zfs_dataset }}"
         props:
           canmount: "on"

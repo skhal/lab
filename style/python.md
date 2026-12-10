@@ -104,10 +104,8 @@ Google naming rules apply. In addition:
 - Name test files `*_test.py` after the module they test.
 - Place tests under the package `tests/` folder and follow the source folder
   hierarchy below it, so the path to a test mirrors the path to its module:
-  - `src/poetry_plugin_patch/spec.py` is tested in
-    `tests/poetry_plugin_patch/spec_test.py`,
-  - `roles/jail_skel/library/zfs_create.py` is tested in
-    `tests/roles/jail_skel/library/zfs_create_test.py`.
+  `src/poetry_plugin_patch/spec.py` is tested in
+  `tests/poetry_plugin_patch/spec_test.py`.
 
   Ansible collections use `tests/unit/` as the root, as `ansible-test`
   expects, e.g. `plugins/module_utils/error.py` is tested in

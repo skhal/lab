@@ -40,7 +40,7 @@ jobs:
         # keep-sorted start
         - ./ansible/collections/ansible_collections/lab/general
         - ./ansible/collections/ansible_collections/lab/jail
-        - ./ansible/lab
+        - ./ansible/collections/ansible_collections/lab/zfs
         # keep-sorted end
     uses: ./.github/workflows/_ci_python.yml
     with:
