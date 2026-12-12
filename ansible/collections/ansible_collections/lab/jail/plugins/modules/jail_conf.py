@@ -36,10 +36,16 @@ class Flag(enum.StrEnum):
 
 
 def _negate(name: str) -> str:
-    """Return the negated name of a boolean parameter.
+    """Negate the last component of the name of a boolean parameter.
 
     jail(8) negates a boolean parameter with the "no" prefix on the last
     component of the name, e.g. "allow.nomount" for "allow.mount".
+
+    Args:
+        name: boolean parameter name.
+
+    Returns:
+        A name with the negated last component.
     """
     prefix, dot, last = name.rpartition(".")
     return f"{prefix}{dot}no{last}"
@@ -47,10 +53,7 @@ def _negate(name: str) -> str:
 
 _NAME_TO_FLAG = {f.value: f for f in Flag} | {_negate(f): f for f in Flag}
 
-_PARAM_TO_FLAG = {
-    "allow_chflags": Flag.ALLOW_CHFLAGS,
-    "allow_mount": Flag.ALLOW_MOUNT,
-}
+_PARAM_TO_FLAG = {f.replace(".", "_"): f for f in Flag if f is not Flag._TEST}
 
 # A parameter statement: the name, an optional value, and the ";" terminator.
 _PARAM_RE = re.compile(r"\s*(?P<name>[\w.]+)\s*(?:=[^;]*)?;")
@@ -256,12 +259,7 @@ def main() -> None:
             name=dict(type="str", required=True),
             flags=dict(
                 type="dict",
-                options=dict(
-                    # keep-sorted start
-                    allow_chflags=dict(type="bool"),
-                    allow_mount=dict(type="bool"),
-                    # keep-sorted end
-                ),
+                options={p: dict(type="bool") for p in _PARAM_TO_FLAG},
             ),
         ),
         supports_check_mode=True,
