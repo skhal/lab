@@ -1,0 +1,86 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+DOCUMENTATION:
+  module: jail_conf
+  short_description: Update flags in the jail configuration
+  description:
+    - Update boolean flags in the jail configuration.
+    - Rewrite requested boolean flags in canonical form, e.g. C(allow.mount;) or
+      C(allow.nomount;).
+    - Validate the new configuration before committing changes.
+  attributes:
+    platform:
+      platforms: FreeBSD
+    check_mode:
+      support: full
+    diff_mode:
+      support: full
+  options:
+    name:
+      description:
+        - Jail name.
+      type: str
+      required: true
+    flags:
+      description:
+        - Boolean jail parameters, such as C(allow.mount).
+        - The option name is the jail parameter name where dots are replaced by
+          underscores, e.g. C(allow.mount) becomes O(flags.allow_mount).
+        - V(true) sets the parameter, V(false) negates it by prefixing C(no) to
+          the last component of the dot-separated parameter, e.g. C(allow.mount)
+          becomes C(allow.nomount) in the configuration file.
+      type: dict
+      suboptions:
+        allow_chflags:
+          description:
+            - Update C(allow.chflags).
+          type: bool
+        allow_mlock:
+          description:
+            - Update C(allow.mlock).
+          type: bool
+        allow_mount:
+          description:
+            - Update C(allow.mount).
+          type: bool
+        allow_mount_devfs:
+          description:
+            - Update C(allow.mount.devfs).
+          type: bool
+        allow_mount_linprocfs:
+          description:
+            - Update C(allow.mount.linprocfs).
+          type: bool
+        allow_mount_nullfs:
+          description:
+            - Update C(allow.mount.nullfs).
+          type: bool
+        allow_mount_procfs:
+          description:
+            - Update C(allow.mount.procfs).
+          type: bool
+        allow_mount_tmpfs:
+          description:
+            - Update C(allow.mount.tmpfs).
+          type: bool
+        allow_mount_zfs:
+          description:
+            - Update C(allow.mount.zfs).
+          type: bool
+  requirements:
+    - jail configuration file must exist at /etc/jail.conf.d/<name>.conf
+    - /usr/sbin/jail (pkg: FreeBSD-jail)
+  author: Samvel Khalatyan (@skhal)
+
+EXAMPLES: |
+  # Set boolean jail params in the "example" jail.
+  - name: Allow mounts except ZFS
+    lab.jail.jail_conf:
+      name: example
+      flags:
+        allow_mount: true
+        allow_mount_zfs: false
