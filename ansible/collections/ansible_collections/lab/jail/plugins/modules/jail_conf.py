@@ -20,6 +20,7 @@ import pathlib
 import re
 import tempfile
 import traceback
+from collections import abc
 
 from ansible.module_utils import basic
 from ansible_collections.lab.general.plugins.module_utils import error
@@ -30,7 +31,14 @@ class Flag(enum.StrEnum):
 
     # keep-sorted start
     ALLOW_CHFLAGS = "allow.chflags"
+    ALLOW_MLOCK = "allow.mlock"
     ALLOW_MOUNT = "allow.mount"
+    ALLOW_MOUNT_DEVFS = "allow.mount.devfs"
+    ALLOW_MOUNT_LINPROCFS = "allow.mount.linprocfs"
+    ALLOW_MOUNT_NULLFS = "allow.mount.nullfs"
+    ALLOW_MOUNT_PROCFS = "allow.mount.procfs"
+    ALLOW_MOUNT_TMPFS = "allow.mount.tmpfs"
+    ALLOW_MOUNT_ZFS = "allow.mount.zfs"
     # keep-sorted end
     _TEST = "test.flag"  # do not use in production
 
@@ -85,7 +93,9 @@ def _from_params(params: dict[str, bool | None]) -> dict[Flag, bool]:
     return flags
 
 
-def update_conf(lines: list[str], flags: dict[Flag, bool]) -> list[str]:
+def update_conf(
+    lines: abc.Sequence[str], flags: dict[Flag, bool]
+) -> abc.Sequence[str]:
     r"""Set flags in the configuration lines, each ending in '\n'.
 
     The function normalizes the flags instead of interpreting their values. A
@@ -119,7 +129,7 @@ def update_conf(lines: list[str], flags: dict[Flag, bool]) -> list[str]:
     return [*new_lines[:idx], *block, *new_lines[idx:]]
 
 
-def _collect_statements(lines: list[str]) -> dict[Flag, list[str]]:
+def _collect_statements(lines: abc.Sequence[str]) -> dict[Flag, list[str]]:
     """Collect the statements of every flag, stripped of whitespace."""
     statements = {}
     for line in lines:
@@ -179,7 +189,7 @@ class JailFlag(enum.StrEnum):
 
 
 def _write(
-    module: basic.AnsibleModule, file: pathlib.Path, lines: list[str]
+    module: basic.AnsibleModule, file: pathlib.Path, lines: abc.Sequence[str]
 ) -> None:
     """Validate the lines with jail(8) and replace the file with them.
 

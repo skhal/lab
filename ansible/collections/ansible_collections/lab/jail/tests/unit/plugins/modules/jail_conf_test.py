@@ -608,3 +608,71 @@ def test_run_no_insert_position(fs):
 
     with pytest.raises(error.LabError):
         jail_conf.run(module)
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        pytest.param(jail_conf.Flag.ALLOW_CHFLAGS),
+        pytest.param(jail_conf.Flag.ALLOW_MLOCK),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_DEVFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_LINPROCFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_NULLFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_PROCFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_TMPFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_ZFS),
+    ],
+)
+def test_enable_flag(flag: jail_conf.Flag):
+    conf = """\
+example {
+  # flags
+}
+"""
+    want = f"""\
+example {{
+  # flags
+  {flag};
+}}
+"""
+    lines = conf.splitlines(keepends=True)
+
+    got = jail_conf.update_conf(lines, {flag: True})
+
+    assert got == want.splitlines(keepends=True)
+
+
+@pytest.mark.parametrize(
+    "flag,name",
+    [
+        pytest.param(jail_conf.Flag.ALLOW_CHFLAGS, "allow.nochflags"),
+        pytest.param(jail_conf.Flag.ALLOW_MLOCK, "allow.nomlock"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT, "allow.nomount"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_DEVFS, "allow.mount.nodevfs"),
+        pytest.param(
+            jail_conf.Flag.ALLOW_MOUNT_LINPROCFS, "allow.mount.nolinprocfs"
+        ),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_NULLFS, "allow.mount.nonullfs"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_PROCFS, "allow.mount.noprocfs"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_TMPFS, "allow.mount.notmpfs"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_ZFS, "allow.mount.nozfs"),
+    ],
+)
+def test_disable_flag(flag: jail_conf.Flag, name: str):
+    conf = """\
+example {
+  # flags
+}
+"""
+    want = f"""\
+example {{
+  # flags
+  {name};
+}}
+"""
+    lines = conf.splitlines(keepends=True)
+
+    got = jail_conf.update_conf(lines, {flag: False})
+
+    assert got == want.splitlines(keepends=True)
