@@ -119,17 +119,6 @@ def update_conf(lines: list[str], flags: dict[Flag, bool]) -> list[str]:
     return [*new_lines[:idx], *block, *new_lines[idx:]]
 
 
-def _statement(flag: Flag, enabled: bool) -> str:
-    """Return the canonical statement that sets the flag."""
-    return f"{flag if enabled else _negate(flag)};"
-
-
-def _parse_flag(line: str) -> Flag | None:
-    """Return the flag that the line sets in any form, or None."""
-    m = _PARAM_RE.match(line)
-    return _NAME_TO_FLAG.get(m.group("name")) if m else None
-
-
 def _collect_statements(lines: list[str]) -> dict[Flag, list[str]]:
     """Collect the statements of every flag, stripped of whitespace."""
     statements = {}
@@ -138,6 +127,17 @@ def _collect_statements(lines: list[str]) -> dict[Flag, list[str]]:
         if flag is not None:
             statements.setdefault(flag, []).append(line.strip())
     return statements
+
+
+def _parse_flag(line: str) -> Flag | None:
+    """Return the flag that the line sets in any form, or None."""
+    m = _PARAM_RE.match(line)
+    return _NAME_TO_FLAG.get(m.group("name")) if m else None
+
+
+def _statement(flag: Flag, enabled: bool) -> str:
+    """Return the canonical statement that sets the flag."""
+    return f"{flag if enabled else _negate(flag)};"
 
 
 def _find_flags_insert_position(lines: list[str]) -> int:
