@@ -504,31 +504,63 @@ def test_disable(conf: str, want: str):
     assert got == want.splitlines(keepends=True)
 
 
+def _call_name(cmd: list[str]) -> str:
+    """Name the command by its program, and the sub-command for service(8)."""
+    prog = os.path.basename(cmd[0])
+    if prog == "service":
+        return f"{prog} {cmd[2]}"
+    return prog
+
+
 @dataclasses.dataclass(frozen=True)
 class FakeModule:
     """Fakes AnsibleModule with the attributes run() uses.
 
-    The fake jail(8) validation succeeds. commands records every command that
-    runs.
+    Commands succeed unless their name is in fail, see _call_name(). jls(8)
+    succeeds by default, i.e. the jail runs. calls records the name of every
+    command that runs and every atomic move, in order.
     """
 
     params: dict
     check_mode: bool = False
+    fail: frozenset[str] = frozenset()
     tmpdir: str = dataclasses.field(default_factory=tempfile.gettempdir)
-    commands: list[list[str]] = dataclasses.field(default_factory=list)
+    calls: list[str] = dataclasses.field(default_factory=list)
+
+    @property
+    def module(self) -> basic.AnsibleModule:
+        """Return the fake as AnsibleModule."""
+        return typing.cast(basic.AnsibleModule, self)
 
     def run_command(self, cmd: list[str]) -> tuple[int, str, str]:
-        self.commands.append(cmd)
+        name = _call_name(cmd)
+        self.calls.append(name)
+        if name in self.fail:
+            return (1, "", f"{name} failed")
         return (os.EX_OK, "", "")
 
     def atomic_move(self, src: str, dest: str, **_: object) -> None:
+        self.calls.append("atomic_move")
         os.replace(src, dest)
+
+
+def new_fake(
+    flags: dict[str, bool | None],
+    *,
+    check_mode: bool = False,
+    fail: frozenset[str] = frozenset(),
+) -> FakeModule:
+    """Return a fake module for the "test" jail, with flags None when empty."""
+    return FakeModule(
+        params={"name": "test", "flags": flags or None},
+        check_mode=check_mode,
+        fail=fail,
+    )
 
 
 def new_module(**flags: bool | None) -> basic.AnsibleModule:
     """Return a module for the "test" jail, with flags None when empty."""
-    module = FakeModule(params={"name": "test", "flags": flags or None})
-    return typing.cast(basic.AnsibleModule, module)
+    return new_fake(flags).module
 
 
 _CONF = """\
@@ -608,6 +640,103 @@ def test_run_no_insert_position(fs):
 
     with pytest.raises(error.LabError):
         jail_conf.run(module)
+
+
+_CONF_ALLOW_MOUNT = """\
+example {
+  # flags
+  allow.mount;
+}
+"""
+
+
+def _read_conf() -> str:
+    with open(_TEST_CONFIG) as f:
+        return f.read()
+
+
+def test_run_restarts_running_jail(fs):
+    fs.create_file(_TEST_CONFIG, contents=_CONF)
+    fake = new_fake({"allow_mount": True})
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == [
+        "jail",
+        "jls",
+        "service onestop",
+        "atomic_move",
+        "service onestart",
+    ]
+    assert _read_conf() == _CONF_ALLOW_MOUNT
+
+
+def test_run_does_not_start_stopped_jail(fs):
+    fs.create_file(_TEST_CONFIG, contents=_CONF)
+    fake = new_fake({"allow_mount": True}, fail=frozenset({"jls"}))
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == ["jail", "jls", "atomic_move"]
+    assert _read_conf() == _CONF_ALLOW_MOUNT
+
+
+def test_run_check_mode_keeps_jail_running(fs):
+    fs.create_file(_TEST_CONFIG, contents=_CONF)
+    fake = new_fake({"allow_mount": True}, check_mode=True)
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == []
+    assert _read_conf() == _CONF
+
+
+def test_run_validation_fails(fs):
+    fs.create_file(_TEST_CONFIG, contents=_CONF)
+    fake = new_fake({"allow_mount": True}, fail=frozenset({"jail"}))
+
+    with pytest.raises(error.LabError, match="validation failed") as exc_info:
+        jail_conf.run(fake.module)
+
+    assert exc_info.value.result is None
+    assert fake.calls == ["jail"]
+    assert _read_conf() == _CONF
+
+
+def test_run_stop_fails(fs):
+    fs.create_file(_TEST_CONFIG, contents=_CONF)
+    fake = new_fake({"allow_mount": True}, fail=frozenset({"service onestop"}))
+
+    with pytest.raises(error.LabError, match="failed to stop") as exc_info:
+        jail_conf.run(fake.module)
+
+    assert exc_info.value.result is None
+    assert fake.calls == ["jail", "jls", "service onestop"]
+    assert _read_conf() == _CONF
+
+
+def test_run_start_fails(fs):
+    fs.create_file(_TEST_CONFIG, contents=_CONF)
+    fake = new_fake({"allow_mount": True}, fail=frozenset({"service onestart"}))
+
+    with pytest.raises(error.LabError, match="failed to start") as exc_info:
+        jail_conf.run(fake.module)
+
+    result = exc_info.value.result
+    assert result is not None
+    assert result["changed"]
+    assert result["diff"]["after"] == _CONF_ALLOW_MOUNT
+    assert fake.calls == [
+        "jail",
+        "jls",
+        "service onestop",
+        "atomic_move",
+        "service onestart",
+    ]
+    assert _read_conf() == _CONF_ALLOW_MOUNT
 
 
 @pytest.mark.parametrize(

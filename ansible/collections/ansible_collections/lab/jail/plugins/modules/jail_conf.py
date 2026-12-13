@@ -20,10 +20,11 @@ import pathlib
 import re
 import tempfile
 import traceback
+import typing
 from collections import abc
 
 from ansible.module_utils import basic
-from ansible_collections.lab.general.plugins.module_utils import error
+from ansible_collections.lab.general.plugins.module_utils import error, runner
 
 
 class Flag(enum.StrEnum):
@@ -176,20 +177,26 @@ def _find_flags_insert_position(lines: list[str]) -> int:
     raise error.LabError("can't find insert position for flags")
 
 
-_JAIL_CMD = "/usr/sbin/jail"
+class JailCmd:
+    """jail(8) command with selected flags."""
 
+    PATH: typing.Final = "/usr/sbin/jail"
 
-class JailFlag(enum.StrEnum):
-    """Selected jail flags that are used to validate the config."""
+    class Flag(enum.StrEnum):
+        """Selected jail(8) flags."""
 
-    # keep-sorted start
-    CONF_FILE = "-f"
-    EXHIBIT = "-e"
-    # keep-sorted end
+        # keep-sorted start
+        CONF_FILE = "-f"
+        EXHIBIT = "-e"
+        # keep-sorted end
 
 
 def _write(
-    module: basic.AnsibleModule, file: pathlib.Path, lines: abc.Sequence[str]
+    module: basic.AnsibleModule,
+    file: pathlib.Path,
+    lines: abc.Sequence[str],
+    *,
+    pre_write_hook: abc.Callable[[], None] | None = None,
 ) -> None:
     """Validate the lines with jail(8) and replace the file with them.
 
@@ -198,10 +205,15 @@ def _write(
     function replaces the file only if the validation succeeds. The move keeps
     the attributes of the file, such as the mode and the owner.
 
+    The pre_write_hook is called after the new configuration is validated but
+    before the atomic move. It allows one to perform actions on the running jail
+    using the old configuration file, e.g. stop the jail.
+
     Args:
         module: Ansible module that runs jail(8) and moves the file.
         file: configuration file to replace.
         lines: new configuration lines.
+        pre_write_hook: hook to run before the config is overwritten.
 
     Raises:
         LabError: jail(8) failed to validate the configuration.
@@ -210,12 +222,114 @@ def _write(
     with os.fdopen(tmpfd, "w") as f:
         f.writelines(lines)
 
-    cmd = [_JAIL_CMD, JailFlag.CONF_FILE, tmpfile, JailFlag.EXHIBIT, " "]
+    cmd = [
+        JailCmd.PATH,
+        JailCmd.Flag.CONF_FILE,
+        tmpfile,
+        JailCmd.Flag.EXHIBIT,
+        " ",
+    ]
     (rc, _, err) = module.run_command(cmd)
     if rc != os.EX_OK:
         raise error.LabError(f"{file}: validation failed\n{err}")
 
+    if pre_write_hook:
+        pre_write_hook()
+
     module.atomic_move(tmpfile, str(file), keep_dest_attrs=True)
+
+
+class ServiceCmd:
+    """service(8) command with selected sub-commands."""
+
+    PATH: typing.Final = "/usr/sbin/service"
+
+    class Command(enum.StrEnum):
+        """Selected service commands."""
+
+        # keep-sorted start
+        ONESTART = enum.auto()
+        ONESTOP = enum.auto()
+        # keep-sorted end
+
+
+class JailService:
+    """Jail service proxy.
+
+    It uses service(8) to manage jails. The supported API includes:
+    - onestart
+    - onestop
+    """
+
+    def __init__(self, cmd_runner: runner.Runner) -> None:
+        """Initialize JailService.
+
+        Args:
+            cmd_runner: command runner.
+        """
+        self._runner = cmd_runner
+
+    def onestart(self, name: str) -> None:
+        """Start the jail regardless of the service_enable rc flag.
+
+        Args:
+            name: jail name.
+
+        Raises:
+            LabError: the jail failed to start.
+        """
+        cmd = [ServiceCmd.PATH, "jail", ServiceCmd.Command.ONESTART, name]
+        (rc, _, err) = self._runner.run_command(cmd)
+        if rc != os.EX_OK:
+            raise error.LabError(f"failed to start jail {name}\n{err}")
+
+    def onestop(self, name: str) -> None:
+        """Stop the jail regardless of the service_enable rc flag.
+
+        Args:
+            name: jail name.
+
+        Raises:
+            LabError: the jail failed to stop.
+        """
+        cmd = [ServiceCmd.PATH, "jail", ServiceCmd.Command.ONESTOP, name]
+        (rc, _, err) = self._runner.run_command(cmd)
+        if rc != os.EX_OK:
+            raise error.LabError(f"failed to stop jail {name}\n{err}")
+
+
+class JLSCmd:
+    """jls(8) command and selected flags."""
+
+    PATH: typing.Final = "/usr/sbin/jls"
+
+    class Flag(enum.StrEnum):
+        """Selected jls(8) flags."""
+
+        # keep-sorted start
+        CHECK = "-c"
+        JAIL = "-j"
+        # keep-sorted end
+
+
+def _is_jail_running(cmd_runner: runner.Runner, name: str) -> bool:
+    """Use jls(8) to check whether the jail runs.
+
+    Args:
+        cmd_runner: jls(8) runner.
+        name: jail name.
+
+    Returns:
+        True if the jail runs, else False.
+    """
+    cmd = [
+        JLSCmd.PATH,
+        JLSCmd.Flag.JAIL,
+        name,
+        JLSCmd.Flag.CHECK,
+    ]
+    (rc, _, _) = cmd_runner.run_command(cmd)
+    return rc == os.EX_OK
 
 
 _JAIL_CONF_D = pathlib.Path("/") / "etc" / "jail.conf.d"
@@ -248,10 +362,7 @@ def run(module: basic.AnsibleModule) -> dict:
     if new_lines == lines:
         return {}
 
-    if not module.check_mode:
-        _write(module, file, new_lines)
-
-    return dict(
+    result = dict(
         changed=True,
         diff={
             "before": "".join(lines),
@@ -260,6 +371,35 @@ def run(module: basic.AnsibleModule) -> dict:
             "after_header": str(file),
         },
     )
+
+    if module.check_mode:
+        return result
+
+    jail_stopped = False
+    jail_service = JailService(typing.cast(runner.Runner, module))
+
+    def pre_write_hook() -> None:
+        nonlocal jail_stopped
+        if not _is_jail_running(typing.cast(runner.Runner, module), name):
+            return
+        jail_service.onestop(name)
+        jail_stopped = True
+
+    _write(
+        module,
+        file,
+        new_lines,
+        pre_write_hook=pre_write_hook,
+    )
+
+    if jail_stopped:
+        try:
+            jail_service.onestart(name)
+        except error.LabError as err:
+            err.set_result(result)
+            raise
+
+    return result
 
 
 def main() -> None:
@@ -279,7 +419,8 @@ def main() -> None:
         res = run(module)
         module.exit_json(**res)
     except error.LabError as err:
-        module.fail_json(msg=error.error_chain(err))
+        result = err.result or {}
+        module.fail_json(msg=error.error_chain(err), **result)
     except Exception:
         module.fail_json(msg=traceback.format_exc())
 
