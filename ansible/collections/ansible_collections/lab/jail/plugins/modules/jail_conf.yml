@@ -25,6 +25,11 @@ DOCUMENTATION:
         - Jail name.
       type: str
       required: true
+    depend:
+      description:
+        - A list of other jails the current one depends on.
+      type: list
+      elements: str
     flags:
       description:
         - Boolean jail parameters, such as C(allow.mount).

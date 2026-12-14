@@ -15,21 +15,31 @@ from ansible.module_utils import basic
 from ansible_collections.lab.general.plugins.module_utils import error
 from ansible_collections.lab.jail.plugins.modules import jail_conf
 
-_TEST_CONFIG = "/etc/jail.conf.d/test.conf"
+_TEST_CONFIG = "/etc/jail.conf.d/example.conf"
 
-_TEST_ENABLE_PARAMS = [
+
+@dataclasses.dataclass(frozen=True)
+class Want:
+    data: str
+    updates: jail_conf.Update = dataclasses.field(default=jail_conf.Update(0))
+
+
+_TEST_FLAG_ENABLE_PARAMS = [
     pytest.param(
         """\
 example {
   # flags
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="enable missing flag",
     ),
     pytest.param(
@@ -39,13 +49,16 @@ example {
   # test.flag
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
   # test.flag
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="enable commented flag",
     ),
     pytest.param(
@@ -55,12 +68,14 @@ example {
   test.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
-""",
+"""
+        ),
         id="noop already enabled",
     ),
     pytest.param(
@@ -70,12 +85,14 @@ example {
 test.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
 test.flag;
 }
-""",
+"""
+        ),
         id="noop already enabled without indent",
     ),
     pytest.param(
@@ -85,12 +102,15 @@ example {
   test.flag = true;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value",
     ),
     pytest.param(
@@ -100,12 +120,15 @@ example {
   test.flag = True;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value in mixed case",
     ),
     pytest.param(
@@ -115,12 +138,15 @@ example {
   test.flag = "true";
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value in double quotes",
     ),
     pytest.param(
@@ -130,12 +156,15 @@ example {
   test.flag = 'true';
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value in single quotes",
     ),
     pytest.param(
@@ -145,12 +174,15 @@ example {
   test.flag = "true';
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value in mismatched quotes",
     ),
     pytest.param(
@@ -161,12 +193,15 @@ example {
   test.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize duplicates",
     ),
     pytest.param(
@@ -177,12 +212,15 @@ example {
   test.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize when last state is enabled",
     ),
     pytest.param(
@@ -192,12 +230,15 @@ example {
   test.noflag = false;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize double negation",
     ),
     pytest.param(
@@ -208,12 +249,15 @@ example {
   test.noflag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip when last state is disabled",
     ),
     pytest.param(
@@ -223,12 +267,15 @@ example {
   test.noflag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip negated flag",
     ),
     pytest.param(
@@ -238,12 +285,15 @@ example {
   test.flag = false;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip disabled by value",
     ),
     pytest.param(
@@ -253,12 +303,15 @@ example {
   test.flag = "false";
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip disabled by value in double quotes",
     ),
     pytest.param(
@@ -268,12 +321,15 @@ example {
   test.flag = 'false';
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip disabled by value in single quotes",
     ),
     pytest.param(
@@ -283,13 +339,16 @@ example {
   notest.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
   notest.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="negate only the last name component",
     ),
     pytest.param(
@@ -299,13 +358,16 @@ example {
   Test.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
   Test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flag is case sensitive",
     ),
     pytest.param(
@@ -315,13 +377,16 @@ example {
   test.flagother;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
   test.flagother;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="match exact flag name",
     ),
     pytest.param(
@@ -331,13 +396,16 @@ example {
   test.flag.other;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.flag;
   test.flag.other;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="do not match flag prefix",
     ),
     pytest.param(
@@ -346,12 +414,15 @@ example {
   test.flag.other;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   test.flag.other;
   test.flag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="insert before closing brace when no marker",
     ),
 ]
@@ -359,29 +430,69 @@ example {
 
 @pytest.mark.parametrize(
     "conf,want",
-    _TEST_ENABLE_PARAMS,
+    _TEST_FLAG_ENABLE_PARAMS,
 )
-def test_enable(conf: str, want: str):
+def test_flag_enable(conf: str, want: Want):
     lines = conf.splitlines(keepends=True)
 
-    got = jail_conf.update_conf(lines, {jail_conf.Flag._TEST: True})
+    got, updates = jail_conf.update_conf(
+        lines, {jail_conf.Flag._TEST: True}, []
+    )
+
+    assert got == want.data.splitlines(keepends=True)
+    assert updates == want.updates
+
+
+@pytest.mark.parametrize(
+    "flag",
+    [
+        pytest.param(jail_conf.Flag.ALLOW_CHFLAGS),
+        pytest.param(jail_conf.Flag.ALLOW_MLOCK),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_DEVFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_LINPROCFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_NULLFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_PROCFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_TMPFS),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_ZFS),
+    ],
+)
+def test_flag_enable_each(flag: jail_conf.Flag):
+    conf = """\
+example {
+  # flags
+}
+"""
+    want = f"""\
+example {{
+  # flags
+  {flag};
+}}
+"""
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(lines, {flag: True}, [])
 
     assert got == want.splitlines(keepends=True)
+    assert updates == jail_conf.Update.FLAGS
 
 
-_TEST_DISABLE_PARAMS = [
+_TEST_FLAG_DISABLE_PARAMS = [
     pytest.param(
         """\
 example {
   # flags
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="disable missing flag",
     ),
     pytest.param(
@@ -391,12 +502,14 @@ example {
   test.noflag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
-""",
+"""
+        ),
         id="noop already disabled",
     ),
     pytest.param(
@@ -406,12 +519,15 @@ example {
   test.flag = false;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value",
     ),
     pytest.param(
@@ -421,12 +537,15 @@ example {
   test.flag = "false";
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize value in double quotes",
     ),
     pytest.param(
@@ -436,12 +555,15 @@ example {
   test.noflag = true;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="normalize negated flag with value",
     ),
     pytest.param(
@@ -451,12 +573,15 @@ example {
   test.flag;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip enabled flag",
     ),
     pytest.param(
@@ -466,12 +591,15 @@ example {
   test.flag = true;
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip enabled by value",
     ),
     pytest.param(
@@ -481,12 +609,15 @@ example {
   test.flag = "true";
 }
 """,
-        """\
+        Want(
+            data="""\
 example {
   # flags
   test.noflag;
 }
 """,
+            updates=jail_conf.Update.FLAGS,
+        ),
         id="flip enabled by value in double quotes",
     ),
 ]
@@ -494,14 +625,470 @@ example {
 
 @pytest.mark.parametrize(
     "conf,want",
-    _TEST_DISABLE_PARAMS,
+    _TEST_FLAG_DISABLE_PARAMS,
 )
-def test_disable(conf: str, want: str):
+def test_flag_disable(conf: str, want: Want):
     lines = conf.splitlines(keepends=True)
 
-    got = jail_conf.update_conf(lines, {jail_conf.Flag._TEST: False})
+    got, updates = jail_conf.update_conf(
+        lines, {jail_conf.Flag._TEST: False}, []
+    )
+
+    assert got == want.data.splitlines(keepends=True)
+    assert updates == want.updates
+
+
+@pytest.mark.parametrize(
+    "flag,name",
+    [
+        pytest.param(jail_conf.Flag.ALLOW_CHFLAGS, "allow.nochflags"),
+        pytest.param(jail_conf.Flag.ALLOW_MLOCK, "allow.nomlock"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT, "allow.nomount"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_DEVFS, "allow.mount.nodevfs"),
+        pytest.param(
+            jail_conf.Flag.ALLOW_MOUNT_LINPROCFS, "allow.mount.nolinprocfs"
+        ),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_NULLFS, "allow.mount.nonullfs"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_PROCFS, "allow.mount.noprocfs"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_TMPFS, "allow.mount.notmpfs"),
+        pytest.param(jail_conf.Flag.ALLOW_MOUNT_ZFS, "allow.mount.nozfs"),
+    ],
+)
+def test_flag_disable_each(flag: jail_conf.Flag, name: str):
+    conf = """\
+example {
+  # flags
+}
+"""
+    want = f"""\
+example {{
+  # flags
+  {name};
+}}
+"""
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(lines, {flag: False}, [])
 
     assert got == want.splitlines(keepends=True)
+    assert updates == jail_conf.Update.FLAGS
+
+
+_TEST_DEPEND_PARAMS = [
+    pytest.param(
+        """\
+example {
+  # flags
+}
+""",
+        [],
+        Want(
+            data="""\
+example {
+  # flags
+}
+"""
+        ),
+        id="noop without depend",
+    ),
+    pytest.param(
+        """\
+example {
+  # flags
+}
+""",
+        ["a"],
+        Want(
+            data="""\
+example {
+  # flags
+  depend = "a";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="add missing depend",
+    ),
+    pytest.param(
+        """\
+example {
+  # flags
+}
+""",
+        ["c", "b"],
+        Want(
+            data="""\
+example {
+  # flags
+  depend = "c";
+  depend += "b";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="keep requested order",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+}
+""",
+        ["a"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+}
+"""
+        ),
+        id="noop already present",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+  depend += "b";
+}
+""",
+        ["b", "a"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+}
+"""
+        ),
+        id="noop already present with append",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a,b";
+}
+""",
+        ["b"],
+        Want(
+            data="""\
+example {
+  depend = "a,b";
+}
+"""
+        ),
+        id="noop keeps list form",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+}
+""",
+        ["c", "b"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "c";
+  depend += "b";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="append after existing",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+  depend += "b";
+}
+""",
+        ["c"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+  depend += "c";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="append after existing with append",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a,b";
+}
+""",
+        ["c"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+  depend += "c";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="split list",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = " a , b ";
+}
+""",
+        ["c"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+  depend += "c";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="split list with spaces",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a,,b";
+}
+""",
+        ["c"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+  depend += "c";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="split list with empty item",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "";
+}
+""",
+        ["a"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="replace empty depend",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = 'a';
+}
+""",
+        ["b"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="single quotes",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = a, b;
+}
+""",
+        ["c"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+  depend += "c";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="unquoted list",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = a;
+  depend += b ;
+}
+""",
+        ["b"],
+        Want(
+            data="""\
+example {
+  depend = a;
+  depend += b ;
+}
+"""
+        ),
+        id="noop unquoted append with spaces",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+  depend += "b";
+  depend = "c";
+}
+""",
+        ["d"],
+        Want(
+            data="""\
+example {
+  depend = "c";
+  depend += "d";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="last assignment wins",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+  depend += "a";
+}
+""",
+        ["b"],
+        Want(
+            data="""\
+example {
+  depend = "a";
+  depend += "b";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="drop duplicates in file",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a";
+  # flags
+  host.hostname = "example";
+}
+""",
+        ["b"],
+        Want(
+            data="""\
+example {
+  # flags
+  host.hostname = "example";
+  depend = "a";
+  depend += "b";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="move depend before closing brace",
+    ),
+    pytest.param(
+        """\
+example {
+  # depend = "a";
+  depends = "a";
+}
+""",
+        ["a"],
+        Want(
+            data="""\
+example {
+  # depend = "a";
+  depends = "a";
+  depend = "a";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="ignore lookalikes",
+    ),
+    pytest.param(
+        """\
+example {
+  depend = "a", "b";
+}
+""",
+        ["c"],
+        Want(
+            data="""\
+example {
+  depend = "a", "b";
+  depend = "c";
+}
+""",
+            updates=jail_conf.Update.DEPS,
+        ),
+        id="skip unsupported list of quoted values",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "conf,depend,want",
+    _TEST_DEPEND_PARAMS,
+)
+def test_depend(conf: str, depend: list[str], want: Want):
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(lines, {}, depend)
+
+    assert got == want.data.splitlines(keepends=True)
+    assert updates == want.updates
+
+
+def test_depend_no_insert_position():
+    lines = ["example;\n"]
+
+    with pytest.raises(error.LabError, match="closing brace"):
+        jail_conf.update_conf(lines, {}, ["a"])
+
+
+def test_flag_and_depend():
+    conf = """\
+example {
+  # flags
+}
+"""
+    want = """\
+example {
+  # flags
+  test.flag;
+  depend = "a";
+}
+"""
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(
+        lines, {jail_conf.Flag._TEST: True}, ["a"]
+    )
+
+    assert got == want.splitlines(keepends=True)
+    assert updates == jail_conf.Update.FLAGS | jail_conf.Update.DEPS
 
 
 def _call_name(cmd: list[str]) -> str:
@@ -545,14 +1132,22 @@ class FakeModule:
 
 
 def new_fake(
-    flags: dict[str, bool | None],
     *,
+    name: str = "example",
+    flags: dict[str, bool | None] | None = None,
+    depend: list[str] | None = None,
     check_mode: bool = False,
     fail: frozenset[str] = frozenset(),
 ) -> FakeModule:
-    """Return a fake module for the "test" jail, with flags None when empty."""
+    """Return a fake module for the jail, "example" by default, with flags None
+    when empty, and depend None when empty.
+    """
     return FakeModule(
-        params={"name": "test", "flags": flags or None},
+        params={
+            "name": name,
+            "flags": flags or None,
+            "depend": depend or None,
+        },
         check_mode=check_mode,
         fail=fail,
     )
@@ -560,7 +1155,7 @@ def new_fake(
 
 def new_module(**flags: bool | None) -> basic.AnsibleModule:
     """Return a module for the "test" jail, with flags None when empty."""
-    return new_fake(flags).module
+    return new_fake(flags=flags).module
 
 
 _CONF = """\
@@ -570,8 +1165,15 @@ example {
 """
 
 
-def test_run_changed(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
+@pytest.fixture
+def fake_conf(request: pytest.FixtureRequest, fs):
+    data = getattr(request, "param", _CONF)
+    fs.create_file(_TEST_CONFIG, contents=data)
+    return data
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_changed():
     module = new_module(allow_mount=True, allow_chflags=None)
 
     res = jail_conf.run(module)
@@ -590,14 +1192,21 @@ example {
     )
 
 
-def test_run_noop(fs):
-    conf = """\
+@pytest.mark.parametrize(
+    "fake_conf",
+    [
+        pytest.param(
+            """\
 example {
   # flags
   allow.mount;
 }
 """
-    fs.create_file(_TEST_CONFIG, contents=conf)
+        ),
+    ],
+    indirect=True,
+)
+def test_run_noop(fake_conf: str):
     module = new_module(allow_mount=True)
 
     res = jail_conf.run(module)
@@ -605,9 +1214,10 @@ example {
     assert res == {}
     with open(_TEST_CONFIG) as f:
         got = f.read()
-    assert got == conf
+    assert got == fake_conf
 
 
+@pytest.mark.usefixtures("fake_conf")
 @pytest.mark.parametrize(
     "flags",
     [
@@ -615,8 +1225,7 @@ example {
         pytest.param({"allow_mount": None}, id="flags unset"),
     ],
 )
-def test_run_no_flags(fs, flags):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
+def test_run_no_flags(flags):
     module = new_module(**flags)
 
     res = jail_conf.run(module)
@@ -627,18 +1236,26 @@ def test_run_no_flags(fs, flags):
     assert got == _CONF
 
 
-def test_run_missing_conf(fs):
+@pytest.mark.usefixtures("fs")
+def test_run_missing_conf():
     module = new_module(allow_mount=True)
 
     with pytest.raises(FileNotFoundError):
         jail_conf.run(module)
 
 
-def test_run_no_insert_position(fs):
-    fs.create_file(_TEST_CONFIG, contents="example;\n")
+@pytest.mark.usefixtures("fake_conf")
+@pytest.mark.parametrize(
+    "fake_conf",
+    [
+        pytest.param("example;\n"),
+    ],
+    indirect=True,
+)
+def test_run_no_insert_position():
     module = new_module(allow_mount=True)
 
-    with pytest.raises(error.LabError):
+    with pytest.raises(error.LabError, match="closing brace"):
         jail_conf.run(module)
 
 
@@ -655,9 +1272,9 @@ def _read_conf() -> str:
         return f.read()
 
 
-def test_run_restarts_running_jail(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
-    fake = new_fake({"allow_mount": True})
+@pytest.mark.usefixtures("fake_conf")
+def test_run_restarts_running_jail():
+    fake = new_fake(flags={"allow_mount": True})
 
     res = jail_conf.run(fake.module)
 
@@ -672,9 +1289,9 @@ def test_run_restarts_running_jail(fs):
     assert _read_conf() == _CONF_ALLOW_MOUNT
 
 
-def test_run_does_not_start_stopped_jail(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
-    fake = new_fake({"allow_mount": True}, fail=frozenset({"jls"}))
+@pytest.mark.usefixtures("fake_conf")
+def test_run_does_not_start_stopped_jail():
+    fake = new_fake(flags={"allow_mount": True}, fail=frozenset({"jls"}))
 
     res = jail_conf.run(fake.module)
 
@@ -683,9 +1300,9 @@ def test_run_does_not_start_stopped_jail(fs):
     assert _read_conf() == _CONF_ALLOW_MOUNT
 
 
-def test_run_check_mode_keeps_jail_running(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
-    fake = new_fake({"allow_mount": True}, check_mode=True)
+@pytest.mark.usefixtures("fake_conf")
+def test_run_check_mode_keeps_jail_running():
+    fake = new_fake(flags={"allow_mount": True}, check_mode=True)
 
     res = jail_conf.run(fake.module)
 
@@ -694,9 +1311,9 @@ def test_run_check_mode_keeps_jail_running(fs):
     assert _read_conf() == _CONF
 
 
-def test_run_validation_fails(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
-    fake = new_fake({"allow_mount": True}, fail=frozenset({"jail"}))
+@pytest.mark.usefixtures("fake_conf")
+def test_run_validation_fails():
+    fake = new_fake(flags={"allow_mount": True}, fail=frozenset({"jail"}))
 
     with pytest.raises(error.LabError, match="validation failed") as exc_info:
         jail_conf.run(fake.module)
@@ -706,9 +1323,11 @@ def test_run_validation_fails(fs):
     assert _read_conf() == _CONF
 
 
-def test_run_stop_fails(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
-    fake = new_fake({"allow_mount": True}, fail=frozenset({"service onestop"}))
+@pytest.mark.usefixtures("fake_conf")
+def test_run_stop_fails():
+    fake = new_fake(
+        flags={"allow_mount": True}, fail=frozenset({"service onestop"})
+    )
 
     with pytest.raises(error.LabError, match="failed to stop") as exc_info:
         jail_conf.run(fake.module)
@@ -718,9 +1337,11 @@ def test_run_stop_fails(fs):
     assert _read_conf() == _CONF
 
 
-def test_run_start_fails(fs):
-    fs.create_file(_TEST_CONFIG, contents=_CONF)
-    fake = new_fake({"allow_mount": True}, fail=frozenset({"service onestart"}))
+@pytest.mark.usefixtures("fake_conf")
+def test_run_start_fails():
+    fake = new_fake(
+        flags={"allow_mount": True}, fail=frozenset({"service onestart"})
+    )
 
     with pytest.raises(error.LabError, match="failed to start") as exc_info:
         jail_conf.run(fake.module)
@@ -739,69 +1360,230 @@ def test_run_start_fails(fs):
     assert _read_conf() == _CONF_ALLOW_MOUNT
 
 
-@pytest.mark.parametrize(
-    "flag",
-    [
-        pytest.param(jail_conf.Flag.ALLOW_CHFLAGS),
-        pytest.param(jail_conf.Flag.ALLOW_MLOCK),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_DEVFS),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_LINPROCFS),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_NULLFS),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_PROCFS),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_TMPFS),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_ZFS),
-    ],
-)
-def test_enable_flag(flag: jail_conf.Flag):
-    conf = """\
+@pytest.mark.usefixtures("fake_conf")
+def test_run_depend_no_restart():
+    fake = new_fake(depend=["a"])
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == [
+        "jail",
+        "atomic_move",
+    ]
+    assert (
+        _read_conf()
+        == """\
 example {
   # flags
+  depend = "a";
 }
 """
-    want = f"""\
-example {{
+    )
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_depend_multiple():
+    fake = new_fake(depend=["a", "b"])
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == [
+        "jail",
+        "atomic_move",
+    ]
+    assert (
+        _read_conf()
+        == """\
+example {
   # flags
-  {flag};
-}}
+  depend = "a";
+  depend += "b";
+}
 """
-    lines = conf.splitlines(keepends=True)
-
-    got = jail_conf.update_conf(lines, {flag: True})
-
-    assert got == want.splitlines(keepends=True)
+    )
 
 
 @pytest.mark.parametrize(
-    "flag,name",
+    "fake_conf",
     [
-        pytest.param(jail_conf.Flag.ALLOW_CHFLAGS, "allow.nochflags"),
-        pytest.param(jail_conf.Flag.ALLOW_MLOCK, "allow.nomlock"),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT, "allow.nomount"),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_DEVFS, "allow.mount.nodevfs"),
-        pytest.param(
-            jail_conf.Flag.ALLOW_MOUNT_LINPROCFS, "allow.mount.nolinprocfs"
-        ),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_NULLFS, "allow.mount.nonullfs"),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_PROCFS, "allow.mount.noprocfs"),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_TMPFS, "allow.mount.notmpfs"),
-        pytest.param(jail_conf.Flag.ALLOW_MOUNT_ZFS, "allow.mount.nozfs"),
-    ],
-)
-def test_disable_flag(flag: jail_conf.Flag, name: str):
-    conf = """\
+        pytest.param("""\
 example {
   # flags
+  depend = "a,b";
+}
+""")
+    ],
+    indirect=True,
+)
+def test_run_depend_noop_on_existing(fake_conf: str):
+    fake = new_fake(depend=["b"])
+
+    res = jail_conf.run(fake.module)
+
+    assert res == {}
+    assert fake.calls == []
+    assert _read_conf() == fake_conf
+
+
+@pytest.mark.usefixtures("fake_conf")
+@pytest.mark.parametrize(
+    "fake_conf",
+    [
+        pytest.param("""\
+example {
+  # flags
+  depend = "a,b";
+}
+""")
+    ],
+    indirect=True,
+)
+def test_run_depend_skips_existing():
+    fake = new_fake(depend=["b", "c"])
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == [
+        "jail",
+        "atomic_move",
+    ]
+    assert (
+        _read_conf()
+        == """\
+example {
+  # flags
+  depend = "a";
+  depend += "b";
+  depend += "c";
 }
 """
-    want = f"""\
-example {{
+    )
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_depend_self_dependency():
+    fake = new_fake(depend=["example"])
+
+    with pytest.raises(error.LabError, match="self-reference"):
+        jail_conf.run(fake.module)
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_depend_duplicate():
+    fake = new_fake(depend=["a", "b", "a"])
+
+    with pytest.raises(error.LabError, match="duplicate entry a"):
+        jail_conf.run(fake.module)
+
+    assert fake.calls == []
+    assert _read_conf() == _CONF
+
+
+@pytest.mark.usefixtures("fake_conf")
+@pytest.mark.parametrize(
+    "depend",
+    [
+        pytest.param("", id="empty"),
+        pytest.param("a.b", id="dot"),
+        pytest.param("a,b", id="comma"),
+        pytest.param('a"b', id="double quote"),
+        pytest.param("a'b", id="single quote"),
+        pytest.param("a b", id="space"),
+        pytest.param("a;b", id="semicolon"),
+        pytest.param("a/b", id="slash"),
+    ],
+)
+def test_run_depend_invalid_name(depend: str):
+    fake = new_fake(depend=[depend])
+
+    with pytest.raises(error.LabError, match="depend: invalid jail name"):
+        jail_conf.run(fake.module)
+
+    assert fake.calls == []
+    assert _read_conf() == _CONF
+
+
+@pytest.mark.usefixtures("fake_conf")
+@pytest.mark.parametrize(
+    "depend",
+    [
+        pytest.param("a-b", id="hyphen"),
+        pytest.param("a_b", id="underscore"),
+        pytest.param("A1", id="alphanumeric"),
+    ],
+)
+def test_run_depend_valid_name(depend: str):
+    fake = new_fake(depend=[depend])
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert f'depend = "{depend}";' in _read_conf()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param("", id="empty"),
+        pytest.param("a.b", id="dot"),
+        pytest.param("../example", id="path traversal"),
+        pytest.param("a/b", id="slash"),
+    ],
+)
+def test_run_invalid_name(fs, name: str):
+    fake = new_fake(name=name, flags={"allow_mount": True})
+
+    with pytest.raises(error.LabError, match="invalid jail name"):
+        jail_conf.run(fake.module)
+
+    assert fake.calls == []
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_depend_check_mode():
+    fake = new_fake(depend=["a"], check_mode=True)
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert res["diff"]["before"] == _CONF
+    assert (
+        res["diff"]["after"]
+        == """\
+example {
   # flags
-  {name};
-}}
+  depend = "a";
+}
 """
-    lines = conf.splitlines(keepends=True)
+    )
+    assert fake.calls == []
+    assert _read_conf() == _CONF
 
-    got = jail_conf.update_conf(lines, {flag: False})
 
-    assert got == want.splitlines(keepends=True)
+@pytest.mark.usefixtures("fake_conf")
+def test_run_flags_and_depend_restarts_running_jail():
+    fake = new_fake(flags={"allow_mount": True}, depend=["a"])
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == [
+        "jail",
+        "jls",
+        "service onestop",
+        "atomic_move",
+        "service onestart",
+    ]
+    assert (
+        _read_conf()
+        == """\
+example {
+  # flags
+  allow.mount;
+  depend = "a";
+}
+"""
+    )

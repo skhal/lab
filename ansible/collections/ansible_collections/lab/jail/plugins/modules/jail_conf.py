@@ -3,13 +3,18 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-"""Sets boolean flags in a jail(8) configuration file.
+"""Updates boolean flags and dependencies in a jail(8) configuration file.
 
-jail_conf manages flags, such as allow.mount, in /etc/jail.conf.d/<name>.conf:
+jail_conf manages flags, such as allow.mount, and dependencies in
+/etc/jail.conf.d/<name>.conf:
 
 - normalize every statement of a managed flag to a canonical one, e.g.
   "allow.mount;" or "allow.nomount;".
+- normalize depend statements when missing dependencies are added:
+  'depend = "a";' and 'depend += "b";'
 - validate the updated configuration with jail(8) before replacing the file.
+- restart the jail if any of the flags change and the jail is running: stop the
+  jail with the old config and start the jail with the new config.
 """
 
 from __future__ import annotations
@@ -67,6 +72,19 @@ _PARAM_TO_FLAG = {f.replace(".", "_"): f for f in Flag if f is not Flag._TEST}
 # A parameter statement: the name, an optional value, and the ";" terminator.
 _PARAM_RE = re.compile(r"\s*(?P<name>[\w.]+)\s*(?:=[^;]*)?;")
 
+# A depend statement: = or += with one optionally quoted value, followed by the
+# ; terminator. The value can be a comma-separated list for =.
+_DEPEND_RE = re.compile(
+    r"\s*depend"
+    r"\s*(?P<add>\+?)="
+    r'\s*(?P<quote>["\']?)(?P<value>[^"\']*)(?P=quote)'
+    r"\s*;"
+)
+
+# A restrictive jail name to accept only word characters and hyphens, no dots
+# allowed.
+_JAIL_NAME_RE = re.compile(r"[\w-]+")
+
 
 def _from_params(params: dict[str, bool | None]) -> dict[Flag, bool]:
     """Convert the module's flag params to a flag map.
@@ -94,29 +112,63 @@ def _from_params(params: dict[str, bool | None]) -> dict[Flag, bool]:
     return flags
 
 
-def update_conf(
-    lines: abc.Sequence[str], flags: dict[Flag, bool]
-) -> abc.Sequence[str]:
-    r"""Set flags in the configuration lines, each ending in '\n'.
+class Update(enum.Flag):
+    """Enumerates configuration changes."""
 
-    The function normalizes the flags instead of interpreting their values. A
-    flag is in the desired state only if the lines set it with exactly one
-    canonical statement, e.g. "allow.mount;" or "allow.nomount;". Otherwise,
-    the function removes every statement of the flag and inserts the canonical
-    one either after the "# flags" marker comment or before the closing brace
-    of the jail block. The marker comment is case insensitive.
+    # keep-sorted start
+    DEPS = enum.auto()
+    FLAGS = enum.auto()
+    # keep-sorted end
+
+
+def update_conf(
+    lines: abc.Sequence[str], flags: dict[Flag, bool], depend: list[str]
+) -> tuple[abc.Sequence[str], Update]:
+    r"""Set flags and dependencies in the configuration lines, ending in '\n'.
+
+    update_conf normalizes the flags:
+
+        allow.mount;    # enable
+        allow.nomount;  # disable
+
+    New flags insert either at the "# flags" marker or before the closing brace
+    of the jail block.
+
+    It normalizes dependencies if missing ones are added to one dependency per
+    line:
+
+        depend = "a";
+        depend += "b";
 
     Args:
         lines: configuration lines, each ending in '\n'.
         flags: desired flag states.
+        depend: list of jails to add to the jail dependencies.
 
     Returns:
         The updated lines, or lines unchanged when every flag is already set
-        with its canonical statement.
+        with its canonical statement and dependencies are present.
 
     Raises:
-        LabError: no position to insert the flags.
+        LabError: failed to update flags or dependencies.
     """
+    updates = Update(0)
+
+    flags_lines = _update_flags(lines, flags)
+    if flags_lines != lines:
+        updates |= Update.FLAGS
+
+    deps_lines = _update_deps(flags_lines, depend)
+    if deps_lines != flags_lines:
+        updates |= Update.DEPS
+
+    return deps_lines, updates
+
+
+def _update_flags(
+    lines: abc.Sequence[str], flags: dict[Flag, bool]
+) -> abc.Sequence[str]:
+    """Move flags to the canonical form and add missing flags."""
     current = _collect_statements(lines)
     changed = {
         f: v for f, v in flags.items() if current.get(f) != [_statement(f, v)]
@@ -151,7 +203,7 @@ def _statement(flag: Flag, enabled: bool) -> str:
     return f"{flag if enabled else _negate(flag)};"
 
 
-def _find_flags_insert_position(lines: list[str]) -> int:
+def _find_flags_insert_position(lines: abc.Sequence[str]) -> int:
     """Return the index to insert the flag statements at.
 
     The position is right after the "# flags" marker comment, or before the
@@ -170,11 +222,71 @@ def _find_flags_insert_position(lines: list[str]) -> int:
         if re.match(r"\s*# flags", line, re.IGNORECASE):
             return idx + 1  # insert after the marker
 
+    return _find_closing_brace_insert_position(lines)
+
+
+def _find_closing_brace_insert_position(lines: abc.Sequence[str]) -> int:
+    """Find the closing brace of the jail block assuming one block per lines."""
     for idx in range(len(lines) - 1, -1, -1):
         if re.match(r"\s*}", lines[idx]):
             return idx
 
-    raise error.LabError("can't find insert position for flags")
+    raise error.LabError("failed to find the closing brace")
+
+
+def _update_deps(
+    lines: abc.Sequence[str], depend: list[str]
+) -> abc.Sequence[str]:
+    """Add missing dependencies and return updated or unmodified lines."""
+    current = _collect_deps(lines)
+    current = _unique(current)
+
+    exclude = set(current)
+    changed = [d for d in depend if d not in exclude]
+    if not changed:
+        return lines
+
+    new_deps = [*current, *changed]
+    deps_block = [
+        f'  depend {"+" if i > 0 else ""}= "{d}";\n'
+        for i, d in enumerate(new_deps)
+    ]
+
+    no_deps_lines = [ln for ln in lines if not _DEPEND_RE.match(ln)]
+
+    idx = _find_closing_brace_insert_position(no_deps_lines)
+
+    return [*no_deps_lines[:idx], *deps_block, *no_deps_lines[idx:]]
+
+
+def _collect_deps(lines: abc.Sequence[str]) -> list[str]:
+    """Collect jail dependencies."""
+    deps = []
+    for line in lines:
+        m = _DEPEND_RE.match(line)
+        if m is None:
+            continue
+
+        if m.group("add"):
+            # The config line is `depend += "example";` with a single value.
+            deps.append(m.group("value").strip())
+        else:
+            # The config line is `depend = "example";`. The value may be a
+            # comma-separated list.
+            deps = [s for v in m.group("value").split(",") if (s := v.strip())]
+
+    return deps
+
+
+def _unique(items: list[str]) -> list[str]:
+    """Keep the first of the duplicate items in the list."""
+    unique, seen = [], set()
+    for item in items:
+        if item in seen:
+            continue
+        unique.append(item)
+        seen.add(item)
+    return unique
 
 
 class JailCmd:
@@ -335,31 +447,68 @@ def _is_jail_running(cmd_runner: runner.Runner, name: str) -> bool:
 _JAIL_CONF_D = pathlib.Path("/") / "etc" / "jail.conf.d"
 
 
+def _validate_depend(depend: list[str], conf_jail: str) -> None:
+    """Ensure the depend items are acceptable jail names excluding conf_jail."""
+    seen = set()
+    for name in depend:
+        if name in seen:
+            raise error.LabError(f"depend: duplicate entry {name}")
+
+        if name == conf_jail:
+            raise error.LabError(f"depend: self-reference {name}")
+
+        try:
+            _validate_jail_name(name)
+        except error.LabError as err:
+            raise error.LabError(f"depend: {err}") from None
+
+        seen.add(name)
+
+
+def _validate_jail_name(name: str) -> None:
+    """Make sure the jail name only includes alphanum chars and hyphens."""
+    if not _JAIL_NAME_RE.fullmatch(name):
+        raise error.LabError(f"invalid jail name {name}")
+
+
+def _jail_needs_restart(updates: Update) -> bool:
+    """Return true if the updates include boolean flag changes."""
+    return Update.FLAGS in updates
+
+
 def run(module: basic.AnsibleModule) -> dict:
     """Run the module.
 
     In check mode, the module reports the change and the diff, but leaves the
     configuration file intact.
 
+    It restart a running jail if the configuration changes: stop with the old
+    configuration and start with the new one.
+
     Args:
         module: Ansible module with the task params.
 
     Returns:
-        The module result: an empty dict when the flags are already set, or
-        changed and the diff of the configuration file otherwise.
+        The module state change and diff if the jail configuration was updated.
 
     Raises:
-        LabError: the flags can't be set or the result fails validation.
+        LabError: the flags can't be set, dependencies fail, or the result fails
+          validation.
     """
     name = module.params["name"]
+    _validate_jail_name(name)
+
     flags = _from_params(module.params["flags"] or {})
+
+    depend = module.params["depend"] or []
+    _validate_depend(depend, name)
 
     file = _JAIL_CONF_D / f"{name}.conf"
     with open(file) as f:
         lines = f.readlines()
 
-    new_lines = update_conf(lines, flags)
-    if new_lines == lines:
+    new_lines, updates = update_conf(lines, flags, depend)
+    if not updates:
         return {}
 
     result = dict(
@@ -380,8 +529,13 @@ def run(module: basic.AnsibleModule) -> dict:
 
     def pre_write_hook() -> None:
         nonlocal jail_stopped
+
+        if not _jail_needs_restart(updates):
+            return
+
         if not _is_jail_running(typing.cast(runner.Runner, module), name):
             return
+
         jail_service.onestop(name)
         jail_stopped = True
 
@@ -407,10 +561,13 @@ def main() -> None:
     module = basic.AnsibleModule(
         argument_spec=dict(
             name=dict(type="str", required=True),
+            # keep-sorted start block=yes
+            depend=dict(type="list", elements="str"),
             flags=dict(
                 type="dict",
                 options={p: dict(type="bool") for p in _PARAM_TO_FLAG},
             ),
+            # keep-sorted end
         ),
         supports_check_mode=True,
     )
