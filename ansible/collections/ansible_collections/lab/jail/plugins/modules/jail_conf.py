@@ -303,54 +303,6 @@ class JailCmd:
         # keep-sorted end
 
 
-def _write(
-    module: basic.AnsibleModule,
-    file: pathlib.Path,
-    lines: abc.Sequence[str],
-    *,
-    pre_write_hook: abc.Callable[[], None] | None = None,
-) -> None:
-    """Validate the lines with jail(8) and replace the file with them.
-
-    The lines go to a temporary file in the module's tmpdir first. jail(8)
-    parses the temporary file on its own, without /etc/jail.conf, and the
-    function replaces the file only if the validation succeeds. The move keeps
-    the attributes of the file, such as the mode and the owner.
-
-    The pre_write_hook is called after the new configuration is validated but
-    before the atomic move. It allows one to perform actions on the running jail
-    using the old configuration file, e.g. stop the jail.
-
-    Args:
-        module: Ansible module that runs jail(8) and moves the file.
-        file: configuration file to replace.
-        lines: new configuration lines.
-        pre_write_hook: hook to run before the config is overwritten.
-
-    Raises:
-        LabError: jail(8) failed to validate the configuration.
-    """
-    tmpfd, tmpfile = tempfile.mkstemp(dir=module.tmpdir)
-    with os.fdopen(tmpfd, "w") as f:
-        f.writelines(lines)
-
-    cmd = [
-        JailCmd.PATH,
-        JailCmd.Flag.CONF_FILE,
-        tmpfile,
-        JailCmd.Flag.EXHIBIT,
-        " ",
-    ]
-    (rc, _, err) = module.run_command(cmd)
-    if rc != os.EX_OK:
-        raise error.LabError(f"{file}: validation failed\n{err}")
-
-    if pre_write_hook:
-        pre_write_hook()
-
-    module.atomic_move(tmpfile, str(file), keep_dest_attrs=True)
-
-
 class ServiceCmd:
     """service(8) command with selected sub-commands."""
 
@@ -363,6 +315,10 @@ class ServiceCmd:
         ONESTART = enum.auto()
         ONESTOP = enum.auto()
         # keep-sorted end
+
+
+class JailStartError(error.LabError):
+    """Failed to start the jail."""
 
 
 class JailService:
@@ -388,12 +344,12 @@ class JailService:
             name: jail name.
 
         Raises:
-            LabError: the jail failed to start.
+            JailStartError: the jail failed to start.
         """
         cmd = [ServiceCmd.PATH, "jail", ServiceCmd.Command.ONESTART, name]
         (rc, _, err) = self._runner.run_command(cmd)
         if rc != os.EX_OK:
-            raise error.LabError(f"failed to start jail {name}\n{err}")
+            raise JailStartError(f"failed to start jail {name}\n{err}")
 
     def onestop(self, name: str) -> None:
         """Stop the jail regardless of the service_enable rc flag.
@@ -424,24 +380,96 @@ class JLSCmd:
         # keep-sorted end
 
 
-def _is_jail_running(cmd_runner: runner.Runner, name: str) -> bool:
-    """Use jls(8) to check whether the jail runs.
+class JailControl:
+    """Manages jail configuration updates with auto-restart."""
 
-    Args:
-        cmd_runner: jls(8) runner.
-        name: jail name.
+    def __init__(self, name: str, module: basic.AnsibleModule) -> None:
+        """Initialize JailControl.
 
-    Returns:
-        True if the jail runs, else False.
-    """
-    cmd = [
-        JLSCmd.PATH,
-        JLSCmd.Flag.JAIL,
-        name,
-        JLSCmd.Flag.CHECK,
-    ]
-    (rc, _, _) = cmd_runner.run_command(cmd)
-    return rc == os.EX_OK
+        Args:
+            name: jail name.
+            module: Ansible module.
+        """
+        self._name = name
+        self._module = module
+
+        self._service = JailService(typing.cast(runner.Runner, self._module))
+
+    def update_config(
+        self, file: str, lines: abc.Sequence[str], restart: bool
+    ) -> None:
+        """Replace the config if valid and restart the jail on request.
+
+        It writes the new configuration to a temporary file, validates it, and
+        commits the new valid configuration to the jail's config.
+
+        If restart is True and the jail runs, update_config stops it with the
+        old config before the move and starts it with the new config after.
+
+        Args:
+            file: jail configuration file.
+            lines: new configuration.
+            restart: restart the running jail when set to True.
+
+        Raises:
+            LabError: the new config validation failed or the jail failed to
+              stop.
+            JailStartError: the jail failed to start after the config update.
+        """
+        tmpfile = self._write_tmpconf(lines)
+
+        self._validate_conf(tmpfile)
+
+        stopped = False
+        if restart:
+            stopped = self._stop()
+
+        self._module.atomic_move(tmpfile, file, keep_dest_attrs=True)
+
+        if stopped:
+            self._service.onestart(self._name)
+
+    def _write_tmpconf(self, lines: abc.Sequence[str]) -> str:
+        """Write config lines to a temporary file."""
+        tmpfd, tmpfile = tempfile.mkstemp(dir=self._module.tmpdir)
+        with os.fdopen(tmpfd, "w") as f:
+            f.writelines(lines)
+
+        return tmpfile
+
+    def _validate_conf(self, file: str) -> None:
+        """Validate configuration file."""
+        cmd = [
+            JailCmd.PATH,
+            JailCmd.Flag.CONF_FILE,
+            file,
+            JailCmd.Flag.EXHIBIT,
+            " ",
+        ]
+        (rc, _, err) = self._module.run_command(cmd)
+        if rc != os.EX_OK:
+            raise error.LabError(
+                f"config validation failed: config unchanged\n{err}"
+            )
+
+    def _stop(self) -> bool:
+        """Stop the jail if running."""
+        if not self._is_running():
+            return False
+
+        self._service.onestop(self._name)
+        return True
+
+    def _is_running(self) -> bool:
+        """Use jls(8) to check whether the jail runs."""
+        cmd = [
+            JLSCmd.PATH,
+            JLSCmd.Flag.JAIL,
+            self._name,
+            JLSCmd.Flag.CHECK,
+        ]
+        (rc, _, _) = self._module.run_command(cmd)
+        return rc == os.EX_OK
 
 
 _JAIL_CONF_D = pathlib.Path("/") / "etc" / "jail.conf.d"
@@ -471,19 +499,8 @@ def _validate_jail_name(name: str) -> None:
         raise error.LabError(f"invalid jail name {name}")
 
 
-def _jail_needs_restart(updates: Update) -> bool:
-    """Return true if the updates include boolean flag changes."""
-    return Update.FLAGS in updates
-
-
 def run(module: basic.AnsibleModule) -> dict:
-    """Run the module.
-
-    In check mode, the module reports the change and the diff, but leaves the
-    configuration file intact.
-
-    It restart a running jail if the configuration changes: stop with the old
-    configuration and start with the new one.
+    """Run the module to update the configuration with jail restart.
 
     Args:
         module: Ansible module with the task params.
@@ -494,6 +511,7 @@ def run(module: basic.AnsibleModule) -> dict:
     Raises:
         LabError: the flags can't be set, dependencies fail, or the result fails
           validation.
+        JailStartError: the jail failed to start.
     """
     name = module.params["name"]
     _validate_jail_name(name)
@@ -503,8 +521,8 @@ def run(module: basic.AnsibleModule) -> dict:
     depend = module.params["depend"] or []
     _validate_depend(depend, name)
 
-    file = _JAIL_CONF_D / f"{name}.conf"
-    with open(file) as f:
+    conf_file = _JAIL_CONF_D / f"{name}.conf"
+    with open(conf_file) as f:
         lines = f.readlines()
 
     new_lines, updates = update_conf(lines, flags, depend)
@@ -515,43 +533,21 @@ def run(module: basic.AnsibleModule) -> dict:
         changed=True,
         diff={
             "before": "".join(lines),
-            "before_header": str(file),
+            "before_header": str(conf_file),
             "after": "".join(new_lines),
-            "after_header": str(file),
+            "after_header": str(conf_file),
         },
     )
 
     if module.check_mode:
         return result
 
-    jail_stopped = False
-    jail_service = JailService(typing.cast(runner.Runner, module))
-
-    def pre_write_hook() -> None:
-        nonlocal jail_stopped
-
-        if not _jail_needs_restart(updates):
-            return
-
-        if not _is_jail_running(typing.cast(runner.Runner, module), name):
-            return
-
-        jail_service.onestop(name)
-        jail_stopped = True
-
-    _write(
-        module,
-        file,
-        new_lines,
-        pre_write_hook=pre_write_hook,
-    )
-
-    if jail_stopped:
-        try:
-            jail_service.onestart(name)
-        except error.LabError as err:
-            err.set_result(result)
-            raise
+    jctl = JailControl(name, module)
+    try:
+        jctl.update_config(str(conf_file), new_lines, Update.FLAGS in updates)
+    except JailStartError as err:
+        err.set_result(result)
+        raise
 
     return result
 
