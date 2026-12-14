@@ -20,6 +20,7 @@ jail_conf manages flags, such as allow.mount, and dependencies in
 from __future__ import annotations
 
 import enum
+import functools
 import os
 import pathlib
 import re
@@ -395,9 +396,12 @@ class JailControl:
 
         self._service = JailService(typing.cast(runner.Runner, self._module))
 
-    def update_config(
-        self, file: pathlib.Path, lines: abc.Sequence[str], restart: bool
-    ) -> None:
+    @functools.cached_property
+    def conf_file(self) -> pathlib.Path:
+        """Return path to the jail's configuration file."""
+        return _JAIL_CONF_D / f"{self._name}.conf"
+
+    def update_config(self, lines: abc.Sequence[str], restart: bool) -> None:
         """Replace the config if valid and restart the jail on request.
 
         It writes the new configuration to a temporary file, validates it, and
@@ -407,7 +411,6 @@ class JailControl:
         old config before the move and starts it with the new config after.
 
         Args:
-            file: jail configuration file.
             lines: new configuration.
             restart: restart the running jail when set to True.
 
@@ -424,7 +427,7 @@ class JailControl:
         if restart:
             stopped = self._stop()
 
-        self._module.atomic_move(tmpfile, file, keep_dest_attrs=True)
+        self._module.atomic_move(tmpfile, self.conf_file, keep_dest_attrs=True)
 
         if stopped:
             self._service.onestart(self._name)
@@ -521,8 +524,9 @@ def run(module: basic.AnsibleModule) -> dict:
     depend = module.params["depend"] or []
     _validate_depend(depend, name)
 
-    conf_file = _JAIL_CONF_D / f"{name}.conf"
-    with open(conf_file) as f:
+    jctl = JailControl(name, module)
+
+    with open(jctl.conf_file) as f:
         lines = f.readlines()
 
     new_lines, updates = update_conf(lines, flags, depend)
@@ -533,18 +537,16 @@ def run(module: basic.AnsibleModule) -> dict:
         changed=True,
         diff={
             "before": "".join(lines),
-            "before_header": str(conf_file),
+            "before_header": str(jctl.conf_file),
             "after": "".join(new_lines),
-            "after_header": str(conf_file),
+            "after_header": str(jctl.conf_file),
         },
     )
 
     if module.check_mode:
         return result
-
-    jctl = JailControl(name, module)
     try:
-        jctl.update_config(conf_file, new_lines, Update.FLAGS in updates)
+        jctl.update_config(new_lines, Update.FLAGS in updates)
     except JailStartError as err:
         err.set_result(result)
         raise
