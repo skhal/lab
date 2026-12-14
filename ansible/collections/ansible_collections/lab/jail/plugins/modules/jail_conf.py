@@ -396,7 +396,7 @@ class JailControl:
         self._service = JailService(typing.cast(runner.Runner, self._module))
 
     def update_config(
-        self, file: str, lines: abc.Sequence[str], restart: bool
+        self, file: pathlib.Path, lines: abc.Sequence[str], restart: bool
     ) -> None:
         """Replace the config if valid and restart the jail on request.
 
@@ -544,7 +544,7 @@ def run(module: basic.AnsibleModule) -> dict:
 
     jctl = JailControl(name, module)
     try:
-        jctl.update_config(str(conf_file), new_lines, Update.FLAGS in updates)
+        jctl.update_config(conf_file, new_lines, Update.FLAGS in updates)
     except JailStartError as err:
         err.set_result(result)
         raise
