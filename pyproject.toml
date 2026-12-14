@@ -30,7 +30,7 @@ optional = true
 
 [tool.poetry.group.lint.dependencies]
 # keep-sorted start
-pyrefly = "1.5.1"
+pyrefly = "1.5.3"
 ruff = "0.17.6"
 # keep-sorted end
 
