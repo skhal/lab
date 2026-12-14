@@ -1,0 +1,21 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# yamllint config for ansible-lint. ansible-lint --fix wraps long scalars at
+# line-length max, 160 by default. ansible-lint reads this file from the current
+# directory only: run it from the repository root, as pre-commit does.
+extends: default
+
+rules:
+  braces:
+    max-spaces-inside: 1
+  comments:
+    min-spaces-from-content: 1
+  comments-indentation: false
+  line-length:
+    max: 80
+  octal-values:
+    forbid-explicit-octal: true
+    forbid-implicit-octal: true
