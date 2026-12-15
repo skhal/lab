@@ -170,6 +170,9 @@ def _update_flags(
     lines: abc.Sequence[str], flags: dict[Flag, bool]
 ) -> abc.Sequence[str]:
     """Move flags to the canonical form and add missing flags."""
+    if not flags:
+        return lines
+
     current = _collect_statements(lines)
     changed = {
         f: v for f, v in flags.items() if current.get(f) != [_statement(f, v)]
@@ -236,14 +239,17 @@ def _find_closing_brace_insert_position(lines: abc.Sequence[str]) -> int:
 
 
 def _update_deps(
-    lines: abc.Sequence[str], depend: list[str]
+    lines: abc.Sequence[str], deps: list[str]
 ) -> abc.Sequence[str]:
     """Add missing dependencies and return updated or unmodified lines."""
+    if not deps:
+        return lines
+
     current = _collect_deps(lines)
     current = _unique(current)
 
     exclude = set(current)
-    changed = [d for d in depend if d not in exclude]
+    changed = [d for d in deps if d not in exclude]
     if not changed:
         return lines
 
