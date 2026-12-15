@@ -247,10 +247,9 @@ def _update_deps(
     if not changed:
         return lines
 
-    new_deps = [*current, *changed]
     deps_block = [
         f'  depend {"+" if i > 0 else ""}= "{d}";\n'
-        for i, d in enumerate(new_deps)
+        for i, d in enumerate([*current, *changed])
     ]
 
     no_deps_lines = [ln for ln in lines if not _DEPEND_RE.match(ln)]
