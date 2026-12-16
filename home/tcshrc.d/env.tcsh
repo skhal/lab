@@ -8,3 +8,5 @@ setenv CLICOLOR 1
 setenv EDITOR nvim
 setenv PAGER less
 # keep-sorted end
+
+if (! $?COLORTERM && "$TERM" == "xterm-256color") setenv COLORTERM truecolor
