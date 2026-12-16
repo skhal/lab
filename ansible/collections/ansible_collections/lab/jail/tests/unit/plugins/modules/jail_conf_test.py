@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import pathlib
 import tempfile
 import typing
 
@@ -1113,6 +1114,9 @@ class FakeModule:
     fail: frozenset[str] = frozenset()
     tmpdir: str = dataclasses.field(default_factory=tempfile.gettempdir)
     calls: list[str] = dataclasses.field(default_factory=list)
+    cmd_result: dict[tuple[str, ...], tuple[int, str, str]] = dataclasses.field(
+        default_factory=dict
+    )
 
     @property
     def module(self) -> basic.AnsibleModule:
@@ -1122,6 +1126,8 @@ class FakeModule:
     def run_command(self, cmd: list[str]) -> tuple[int, str, str]:
         name = _call_name(cmd)
         self.calls.append(name)
+        if (res := self.cmd_result.get(tuple(cmd))) is not None:
+            return res
         if name in self.fail:
             return (1, "", f"{name} failed")
         return (os.EX_OK, "", "")
@@ -1138,6 +1144,7 @@ def new_fake(
     depend: list[str] | None = None,
     check_mode: bool = False,
     fail: frozenset[str] = frozenset(),
+    cmd_result: dict[tuple[str, ...], tuple[int, str, str]] | None = None,
 ) -> FakeModule:
     """Return a fake module for the jail, "example" by default, with flags None
     when empty, and depend None when empty.
@@ -1150,6 +1157,7 @@ def new_fake(
         },
         check_mode=check_mode,
         fail=fail,
+        cmd_result=cmd_result or {},
     )
 
 
@@ -1587,3 +1595,202 @@ example {
 }
 """
     )
+
+
+@pytest.mark.parametrize(
+    "jail_out,param,want",
+    [
+        pytest.param("name=example\x1fa.b", "a.b", True, id="enabled"),
+        pytest.param("name=example\x1fa.nob", "a.b", False, id="negated"),
+        pytest.param(
+            """\
+name=must-skip\x1fa.nob
+name=example\x1fa.b
+""",
+            "a.b",
+            True,
+            id="multiple jails",
+        ),
+        pytest.param(
+            """\
+name=example-skip\x1fa.nob
+name=example\x1fa.b
+""",
+            "a.b",
+            True,
+            id="another jail with same name prefix",
+        ),
+    ],
+)
+def test_jail_control_jail_params_boolean(
+    jail_out: str, param: str, want: bool
+):
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                jail_out,
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    got = jctl.jail_params.get(param)
+
+    assert got == want
+    assert fake.calls == ["jail"]
+
+
+@pytest.mark.parametrize(
+    "jail_out,param,want",
+    [
+        pytest.param("name=example\x1fa=b", "a", "b", id="no quotes"),
+        pytest.param('name=example\x1fa="b"', "a", "b", id="quoted"),
+        pytest.param("name=example\x1fa=b,c", "a", "b,c", id="unquoted list"),
+        pytest.param('name=example\x1fa="b,c"', "a", "b,c", id="quoted list"),
+        pytest.param(
+            """\
+name=must-skip\x1fa=c
+name=example\x1fa=b
+""",
+            "a",
+            "b",
+            id="multiple jails",
+        ),
+        pytest.param(
+            """\
+name=example-skip\x1fa=c
+name=example\x1fa=b
+""",
+            "a",
+            "b",
+            id="another jail with same name prefix",
+        ),
+    ],
+)
+def test_jail_control_jail_params_singular(
+    jail_out: str, param: str, want: str
+):
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                jail_out,
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    got = jctl.jail_params.get(param)
+
+    assert got == want
+    assert fake.calls == ["jail"]
+
+
+@pytest.mark.parametrize(
+    "jail_out,param,want",
+    [
+        pytest.param('name=example\x1fa="b","c"', "a", ["b", "c"], id="list"),
+        pytest.param(
+            'name=example\x1fa="b,c","d"',
+            "a",
+            ["b,c", "d"],
+            id="a value with comma",
+        ),
+        pytest.param(
+            """\
+name=must-skip\x1fa="d","e"
+name=example\x1fa="b","c"
+""",
+            "a",
+            ["b", "c"],
+            id="multiple jails",
+        ),
+        pytest.param(
+            """\
+name=example-skip\x1fa="d","e"
+name=example\x1fa="b","c"
+""",
+            "a",
+            ["b", "c"],
+            id="another jail with same name prefix",
+        ),
+    ],
+)
+def test_jail_control_jail_params_multi_value(
+    jail_out: str, param: str, want: list[str]
+):
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                jail_out,
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    got = jctl.jail_params.get(param)
+
+    assert got == want
+    assert fake.calls == ["jail"]
+
+
+def test_jail_control_jail_path():
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/path/to/jail/example",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    got = jctl.jail_path
+
+    assert got == pathlib.Path("/path/to/jail/example")
+    assert fake.calls == ["jail"]
+
+
+@pytest.mark.parametrize(
+    "result,match",
+    [
+        pytest.param(
+            (
+                1,
+                "",
+                "test message",
+            ),
+            "test message",
+            id="non-ok exit code",
+        ),
+        pytest.param(
+            (
+                0,
+                "name=must-skip\x1fa=b",
+                "",
+            ),
+            "does not exist",
+            id="missing jail",
+        ),
+    ],
+)
+def test_jail_control_jail_params_fail(
+    result: tuple[int, str, str], match: str
+):
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): result,
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    with pytest.raises(error.LabError, match=match):
+        _ = jctl.jail_params
+
+    assert fake.calls == ["jail"]

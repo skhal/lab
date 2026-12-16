@@ -19,6 +19,7 @@ jail_conf manages flags, such as allow.mount, and dependencies in
 
 from __future__ import annotations
 
+import contextlib
 import enum
 import functools
 import os
@@ -53,7 +54,7 @@ class Flag(enum.StrEnum):
 def _negate(name: str) -> str:
     """Negate the last component of the name of a boolean parameter.
 
-    jail(8) negates a boolean parameter with the "no" prefix on the last
+    jail(8) negates a boolean parameter with the `no` prefix on the last
     component of the name, e.g. "allow.nomount" for "allow.mount".
 
     Args:
@@ -389,6 +390,8 @@ class JLSCmd:
 class JailControl:
     """Manages jail configuration updates with auto-restart."""
 
+    _JAIL_EXHIBIT_SEPARATOR = "\x1f"  # Unicode unit separator U+001F
+
     def __init__(self, name: str, module: basic.AnsibleModule) -> None:
         """Initialize JailControl.
 
@@ -405,6 +408,67 @@ class JailControl:
     def conf_file(self) -> pathlib.Path:
         """Return path to the jail's configuration file."""
         return _JAIL_CONF_D / f"{self._name}.conf"
+
+    @functools.cached_property
+    def jail_path(self) -> pathlib.Path:
+        """Extract the path parameter from the jail configuration.
+
+        Returns:
+            The path to the jail.
+
+        Raises:
+            LabError: error parsing the jail configuration.
+        """
+        p = self.jail_params.get("path")
+        # path is a required singular parameter (aka core parameter).
+        assert isinstance(p, str)
+
+        return pathlib.Path(p)
+
+    @functools.cached_property
+    def jail_params(self) -> dict[str, bool | str | list[str]]:
+        r"""Parse jail params from `jail -e <separator>`.
+
+        It picks the line from the jail(8) output that starts with `name=<jail>`
+        and splits it into params on the Unicode unit separator `\x1f`.
+
+        Every parameter is one of:
+
+        - _boolean_: `True` if set, `False` if the last component of the
+          dot-separated name has a `no` prefix.
+
+        - _singular_: the value is a string.
+
+        - _list_: the value is a list of strings, `depend="a","b","c"`.
+          A single quoted value with commas stays singular, `depend="a,b,c"`.
+
+        Returns:
+            A map of jail params.
+
+        Raises:
+            LabError: failed to get jail params.
+        """
+        cmd = [
+            JailCmd.PATH,
+            JailCmd.Flag.EXHIBIT,
+            self._JAIL_EXHIBIT_SEPARATOR,
+        ]
+        (rc, out, err) = self._module.run_command(cmd)
+        if rc != os.EX_OK:
+            raise error.LabError(
+                f"failed to get jail {self._name} config\n{err}"
+            )
+        assert isinstance(out, str)  # silence the LSP checker.
+
+        for ln in out.splitlines():
+            if ln.startswith(
+                f"name={self._name}{self._JAIL_EXHIBIT_SEPARATOR}"
+            ):
+                return _parse_params(ln, self._JAIL_EXHIBIT_SEPARATOR)
+
+        raise error.LabError(
+            f"jail {self._name} does not exist\n-- jail output:\n{out}"
+        )
 
     def write_config(self, lines: abc.Sequence[str], restart: bool) -> None:
         """Replace the config if valid and restart the jail on request.
@@ -436,6 +500,12 @@ class JailControl:
 
         if stopped:
             self._service.onestart(self._name)
+
+        # Invalidate the cached params. Skip the AttributeError, raised
+        # by `delattr`, when the params were never read, so nothing is cached.
+        for prop in ["jail_path", "jail_params"]:
+            with contextlib.suppress(AttributeError):
+                delattr(self, prop)
 
     def _write_tmpconf(self, lines: abc.Sequence[str]) -> str:
         """Write config lines to a temporary file."""
@@ -478,6 +548,55 @@ class JailControl:
         ]
         (rc, _, _) = self._module.run_command(cmd)
         return rc == os.EX_OK
+
+
+def _parse_params(line: str, sep: str) -> dict[str, bool | str | list[str]]:
+    """Parse parameters from a single line of `jail -e ...` output.
+
+    Each parameter uses one of the three canonical forms:
+
+        `name`
+        `name=value`
+        `name="a","b",...`
+
+    Returns:
+        A map of parsed parameters.
+    """
+    params = {}
+    for unit in line.split(sep):
+        name, _, value = unit.partition("=")
+        name, value = _parse_param_name_value(name, value)
+        params[name] = value
+    return params
+
+
+def _parse_param_name_value(
+    name: str, value: str
+) -> tuple[str, bool | str | list[str]]:
+    """Parse the param as boolean, singular, or multi-value.
+
+    A boolean parameter has an empty string value. It is equal to `True`
+    unless the last component of the dot-separated tokens in the name has a `no`
+    prefix:
+        allow.mount -> True
+        allow.nomount -> False
+
+    Returns:
+        The parameter name and value with normalized value for boolean
+        params.
+    """
+    if not value:
+        prefix, dot, last = name.rpartition(".")
+        return (
+            f"{prefix}{dot}{last.removeprefix('no')}",
+            not last.startswith("no"),
+        )
+
+    values = value.split('","')
+    if len(values) == 1:
+        return name, value.strip('"')
+
+    return name, [v.strip('"') for v in values]
 
 
 _JAIL_CONF_D = pathlib.Path("/") / "etc" / "jail.conf.d"
