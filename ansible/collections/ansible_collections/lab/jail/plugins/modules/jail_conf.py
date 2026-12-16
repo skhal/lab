@@ -462,13 +462,13 @@ class JailControl:
 
     def _stop(self) -> bool:
         """Stop the jail if running."""
-        if not self._is_running():
+        if not self.is_running():
             return False
 
         self._service.onestop(self._name)
         return True
 
-    def _is_running(self) -> bool:
+    def is_running(self) -> bool:
         """Use jls(8) to check whether the jail runs."""
         cmd = [
             JLSCmd.PATH,
