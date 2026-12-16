@@ -406,7 +406,7 @@ class JailControl:
         """Return path to the jail's configuration file."""
         return _JAIL_CONF_D / f"{self._name}.conf"
 
-    def update_config(self, lines: abc.Sequence[str], restart: bool) -> None:
+    def write_config(self, lines: abc.Sequence[str], restart: bool) -> None:
         """Replace the config if valid and restart the jail on request.
 
         It writes the new configuration to a temporary file, validates it, and
@@ -551,7 +551,7 @@ def run(module: basic.AnsibleModule) -> dict:
     if module.check_mode:
         return result
     try:
-        jctl.update_config(new_lines, Update.FLAGS in updates)
+        jctl.write_config(new_lines, Update.FLAGS in updates)
     except JailStartError as err:
         err.set_result(result)
         raise
