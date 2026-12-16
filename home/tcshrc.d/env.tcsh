@@ -9,4 +9,7 @@ setenv EDITOR nvim
 setenv PAGER less
 # keep-sorted end
 
-if (! $?COLORTERM && "$TERM" == "xterm-256color") setenv COLORTERM truecolor
+# Test that TERM exists before using it to prevent tcsh(1) from failing.
+if (! $?COLORTERM && $?TERM) then
+  if ("$TERM" == "xterm-256color") setenv COLORTERM truecolor
+endif
