@@ -665,6 +665,21 @@ class JLSCmd:
         # keep-sorted end
 
 
+class MountCmd:
+    """mount(8) command and selected flags."""
+
+    PATH: typing.Final = "/sbin/mount"
+
+    class Flag(enum.StrEnum):
+        """Selected mount(8) flags."""
+
+        # keep-sorted start
+        OPTIONS = "-o"
+        PRINT = "-p"
+        TYPE = "-t"
+        # keep-sorted end
+
+
 class JailControl:
     """Manages jail configuration updates with auto-restart."""
 
@@ -826,6 +841,96 @@ class JailControl:
         ]
         (rc, _, _) = self._module.run_command(cmd)
         return rc == os.EX_OK
+
+    def mount(self, mounts: list[Mount]) -> list[Mount]:
+        """Mount endpoints that are not yet present.
+
+        Args:
+            mounts: list of mount points to add.
+
+        Returns:
+            List of mounted endpoints.
+
+        Raises:
+            LabError: failed to retrieve existing mounts, the mounts contradict
+              the request, or mount(8) fails.
+        """
+        missing = []
+
+        existing = {m.dest: m for m in self._get_current_mounts()}
+        for want in mounts:
+            if (live := existing.get(want.dest)) is not None:
+                if _mounts_conflict(live, want=want):
+                    raise error.LabError(
+                        f"mount: destination {want.dest} has a conflict\n"
+                        f"live: {live.fstab()}\n"
+                        f"want: {want.fstab()}\n"
+                    )
+                continue
+
+            missing.append(want)
+
+        for m in missing:
+            self._mount(m)
+
+        return missing
+
+    def _get_current_mounts(self) -> list[Mount]:
+        """Get a list of mounts under jail root using mount(8).
+
+        Returns:
+            A list of mountpoints under the jail.
+
+        Raises:
+            LabError: mount(8) fails.
+        """
+        cmd = [MountCmd.PATH, MountCmd.Flag.TYPE, "nullfs", MountCmd.Flag.PRINT]
+        (rc, out, err) = self._module.run_command(cmd)
+        if rc != os.EX_OK:
+            raise error.LabError(err)
+        assert isinstance(out, str)  # silence the LSP checker.
+
+        mounts = []
+        for ln in out.splitlines():
+            _, dest, _ = ln.split(maxsplit=2)
+            if pathlib.Path(dest).is_relative_to(self.jail_path):
+                mounts.append(Mount.from_fstab(ln, self.jail_path))
+
+        return mounts
+
+    def _mount(self, m: Mount) -> None:
+        cmd = [
+            MountCmd.PATH,
+            MountCmd.Flag.TYPE,
+            m.fstype,
+            MountCmd.Flag.OPTIONS,
+            ",".join(sorted(m.opts)),
+            str(m.src),
+            str(m.dest),
+        ]
+        (rc, _, err) = self._module.run_command(cmd)
+        if rc != os.EX_OK:
+            raise error.LabError(err)
+
+
+def _mounts_conflict(live: Mount, *, want: Mount) -> bool:
+    """Return whether the live mount conflicts with the wanted one.
+
+    They conflict when src, dest or fstype differ, or live lacks some of
+    want's options.
+
+    Args:
+        live: existing mount.
+        want: desired mount.
+
+    Returns:
+        `True` when live and want conflict, else `False`.
+    """
+    return (live.src, live.dest, live.fstype) != (
+        want.src,
+        want.dest,
+        want.fstype,
+    ) or not want.opts <= live.opts
 
 
 def _parse_params(line: str, sep: str) -> dict[str, bool | str | list[str]]:

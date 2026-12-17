@@ -20,6 +20,18 @@ from pyfakefs import fake_filesystem
 _TEST_CONFIG = "/etc/jail.conf.d/example.conf"
 
 
+@pytest.fixture
+def fake_hier(
+    request: pytest.FixtureRequest, fs: fake_filesystem.FakeFilesystem
+):
+    hier: dict[str, list[str]] = request.param
+    for f in hier.get("files") or []:
+        fs.create_file(f)
+
+    for d in hier.get("dirs") or []:
+        fs.create_dir(d)
+
+
 @dataclasses.dataclass(frozen=True)
 class Want:
     data: str
@@ -1107,7 +1119,8 @@ class FakeModule:
 
     Commands succeed unless their name is in fail, see _call_name(). jls(8)
     succeeds by default, i.e. the jail runs. calls records the name of every
-    command that runs and every atomic move, in order.
+    command that runs and every atomic move, in order. argv records the full
+    command line of every command that runs, in order, without atomic moves.
     """
 
     params: dict
@@ -1115,6 +1128,7 @@ class FakeModule:
     fail: frozenset[str] = frozenset()
     tmpdir: str = dataclasses.field(default_factory=tempfile.gettempdir)
     calls: list[str] = dataclasses.field(default_factory=list)
+    argv: list[list[str]] = dataclasses.field(default_factory=list)
     cmd_result: dict[tuple[str, ...], tuple[int, str, str]] = dataclasses.field(
         default_factory=dict
     )
@@ -1127,6 +1141,7 @@ class FakeModule:
     def run_command(self, cmd: list[str]) -> tuple[int, str, str]:
         name = _call_name(cmd)
         self.calls.append(name)
+        self.argv.append(list(cmd))
         if (res := self.cmd_result.get(tuple(cmd))) is not None:
             return res
         if name in self.fail:
@@ -1797,6 +1812,270 @@ def test_jail_control_jail_params_fail(
     assert fake.calls == ["jail"]
 
 
+def _mount(src: str, dest: str, opt: jail_conf.Mount.Option) -> jail_conf.Mount:
+    """Return a nullfs mount with one option in the "example" jail."""
+    return jail_conf.Mount(
+        src=pathlib.Path(src),
+        dest=pathlib.Path(dest),
+        opts=frozenset((opt,)),
+        jail_root=pathlib.Path("/jail/example"),
+    )
+
+
+def test_jail_control_mount_with_no_existing_mounts():
+    fake = new_fake(
+        cmd_result={
+            # no existing mounts
+            ("/sbin/mount", "-t", "nullfs", "-p"): (0, "", ""),
+            (
+                "/sbin/mount",
+                "-t",
+                "nullfs",
+                "-o",
+                "ro",
+                "/a",
+                "/jail/example/b",
+            ): (
+                0,
+                "",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    mounts = jctl.mount(
+        [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
+    )
+
+    assert mounts == [
+        _mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)
+    ]
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/sbin/mount", "-t", "nullfs", "-o", "ro", "/a", "/jail/example/b"],
+    ]
+
+
+def test_jail_control_mount_with_no_conflict(
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/a")
+    fs.create_dir("/jail/example/b")
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/jail/example",
+                "",
+            ),
+            ("/sbin/mount", "-t", "nullfs", "-p"): (
+                0,
+                "/a /jail/example/b nullfs ro,async 0 0",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    mounts = jctl.mount(
+        [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
+    )
+
+    assert mounts == []
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
+    ]
+
+
+@pytest.mark.parametrize(
+    "live_mounts",
+    [
+        pytest.param("/c /jail/example/b nullfs rw 0 0", id="different source"),
+        # Mount.FSType supports only nullfs, so an fstype mismatch cannot be
+        # tested.
+        pytest.param("/a /jail/example/b nullfs ro 0 0", id="different opts"),
+    ],
+)
+def test_jail_control_mount_with_conflict(
+    live_mounts: str, fs: fake_filesystem.FakeFilesystem
+):
+    fs.create_dir("/a")
+    fs.create_dir("/c")
+    fs.create_dir("/jail/example/b")
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/jail/example",
+                "",
+            ),
+            ("/sbin/mount", "-t", "nullfs", "-p"): (
+                0,
+                live_mounts,
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    with pytest.raises(error.LabError, match=r"destination.*has a conflict"):
+        jctl.mount(
+            [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE)]
+        )
+
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
+    ]
+
+
+def test_jail_control_mount_with_conflict_mounts_nothing(
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/c")
+    fs.create_dir("/jail/example/d")
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/jail/example",
+                "",
+            ),
+            ("/sbin/mount", "-t", "nullfs", "-p"): (
+                0,
+                "/c /jail/example/d nullfs ro 0 0",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    with pytest.raises(error.LabError, match=r"destination.*has a conflict"):
+        jctl.mount(
+            [
+                _mount(
+                    "/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY
+                ),
+                _mount(
+                    "/a", "/jail/example/d", jail_conf.Mount.Option.READ_ONLY
+                ),
+            ]
+        )
+
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
+    ]
+
+
+def test_jail_control_mount_with_existing_and_missing_mounts(
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/a")
+    fs.create_dir("/jail/example/b")
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/jail/example",
+                "",
+            ),
+            ("/sbin/mount", "-t", "nullfs", "-p"): (
+                0,
+                "/a /jail/example/b nullfs ro 0 0",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    mounts = jctl.mount(
+        [
+            _mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY),
+            _mount("/c", "/jail/example/d", jail_conf.Mount.Option.READ_WRITE),
+        ]
+    )
+
+    assert mounts == [
+        _mount("/c", "/jail/example/d", jail_conf.Mount.Option.READ_WRITE),
+    ]
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
+        ["/sbin/mount", "-t", "nullfs", "-o", "rw", "/c", "/jail/example/d"],
+    ]
+
+
+def test_jail_control_mount_with_stacked_mounts_top_matches(
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/a")
+    fs.create_dir("/c")
+    fs.create_dir("/jail/example/b")
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/jail/example",
+                "",
+            ),
+            ("/sbin/mount", "-t", "nullfs", "-p"): (
+                0,
+                "/c /jail/example/b nullfs rw 0 0\n"
+                "/a /jail/example/b nullfs ro 0 0",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    mounts = jctl.mount(
+        [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
+    )
+
+    assert mounts == []
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
+    ]
+
+
+def test_jail_control_mount_with_stacked_mounts_top_conflicts(
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/a")
+    fs.create_dir("/c")
+    fs.create_dir("/jail/example/b")
+    fake = new_fake(
+        cmd_result={
+            ("/usr/sbin/jail", "-e", "\x1f"): (
+                0,
+                "name=example\x1fpath=/jail/example",
+                "",
+            ),
+            ("/sbin/mount", "-t", "nullfs", "-p"): (
+                0,
+                "/a /jail/example/b nullfs ro 0 0\n"
+                "/c /jail/example/b nullfs rw 0 0",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    with pytest.raises(error.LabError, match=r"destination.*has a conflict"):
+        jctl.mount(
+            [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
+        )
+
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
+        ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
+    ]
+
+
 @pytest.mark.parametrize(
     "mode,want_mode",
     [
@@ -1823,18 +2102,6 @@ def test_mount_from_module_param(
     assert mount.dump == 0
     assert mount.passno == 0
     assert mount.jail_root == jail_root
-
-
-@pytest.fixture
-def fake_hier(
-    request: pytest.FixtureRequest, fs: fake_filesystem.FakeFilesystem
-):
-    hier: dict[str, list[str]] = request.param
-    for f in hier.get("files") or []:
-        fs.create_file(f)
-
-    for d in hier.get("dirs") or []:
-        fs.create_dir(d)
 
 
 @pytest.mark.usefixtures("fake_hier")
