@@ -866,7 +866,7 @@ class JailControl:
                     raise error.LabError(
                         f"mount: destination {want.dest} has a conflict\n"
                         f"live: {live.fstab()}\n"
-                        f"want: {want.fstab()}\n"
+                        f"want: {want.fstab()}"
                     )
                 continue
 
