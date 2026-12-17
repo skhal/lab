@@ -35,7 +35,7 @@ def fake_hier(
 @dataclasses.dataclass(frozen=True)
 class Want:
     data: str
-    updates: jail_conf.Update = dataclasses.field(default=jail_conf.Update(0))
+    updates: jail_conf.Update = dataclasses.field(default=jail_conf.Update.NONE)
 
 
 _TEST_FLAG_ENABLE_PARAMS = [

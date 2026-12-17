@@ -395,6 +395,8 @@ def _from_params(params: dict[str, bool | None]) -> dict[Flag, bool]:
 class Update(enum.Flag):
     """Enumerates configuration changes."""
 
+    NONE = 0
+
     # keep-sorted start
     DEPS = enum.auto()
     FLAGS = enum.auto()
@@ -432,7 +434,7 @@ def update_conf(
     Raises:
         LabError: failed to update flags or dependencies.
     """
-    updates = Update(0)
+    updates = Update.NONE
 
     flags_lines = _update_flags(lines, flags)
     if flags_lines != lines:
