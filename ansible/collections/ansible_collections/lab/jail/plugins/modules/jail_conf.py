@@ -20,6 +20,7 @@ jail_conf manages flags, such as allow.mount, and dependencies in
 from __future__ import annotations
 
 import contextlib
+import dataclasses
 import enum
 import functools
 import os
@@ -49,6 +50,283 @@ class Flag(enum.StrEnum):
     ALLOW_MOUNT_ZFS = "allow.mount.zfs"
     # keep-sorted end
     _TEST = "test.flag"  # do not use in production
+
+
+@dataclasses.dataclass(frozen=True)
+class Mount:
+    """Specification for a jail mount parameter in fstab(5) format.
+
+    In general, an fstab record has the following format:
+
+        <src> <dest> <fstype> <opts> <dump> <passno>
+
+    Mount treats fstab records relative to the jail root. In memory, Mount
+    objects keep source and destination paths absolute, but use
+    `$path/<rel_dest>` when they generate an fstab record, where `rel_dest` is
+    the destination path relative to the jail root.
+    """
+
+    class FSType(enum.StrEnum):
+        """Selected fs types from mount(8)."""
+
+        NULLFS = enum.auto()
+
+    class Option(enum.StrEnum):
+        """Enumerates mount options except MOUNTPROG (see mount(8))."""
+
+        # keep-sorted start
+        ACCESS_CONTROL_LISTS = "acls"
+        ASYNC = enum.auto()
+        ATIME = enum.auto()
+        AUTO_MOUNTED = "automounted"
+        AUTO_RO = "autoro"
+        CURRENT = enum.auto()
+        EMPTY_DIR = "emptydir"
+        FORCE = enum.auto()
+        FSTAB = enum.auto()
+        LATE = enum.auto()
+        # missing MOUNTPROG
+        MULTI_LABEL = "multilabel"
+        NFS_V4_ACLS = "nfsv4acls"
+        NO_ASYNC = "noasync"
+        NO_ATIME = "noatime"
+        NO_AUTO = "noauto"
+        NO_CLUTTER = "noclutter"
+        NO_CLUTTER_RW = "noclutterrw"
+        NO_COVER = "nocover"
+        NO_EXEC = "noexec"
+        NO_SUID = "nosuid"
+        NO_SYMLINK_FOLLOW = "nosymfollow"
+        READ_ONLY = "ro"
+        READ_WRITE = "rw"
+        SNAPSHOT = enum.auto()
+        SUID_DIR = "suiddir"
+        SYNC = enum.auto()
+        UNION = enum.auto()
+        UNTRUSTED = enum.auto()
+        UPDATE = enum.auto()
+        # keep-sorted end
+
+    src: pathlib.Path  # absolute
+    dest: pathlib.Path  # absolute
+    _: dataclasses.KW_ONLY
+    fstype: FSType = FSType.NULLFS
+    opts: frozenset[Option] = dataclasses.field(default_factory=frozenset)
+    dump: int = dataclasses.field(compare=False, default=0)
+    passno: int = dataclasses.field(compare=False, default=0)
+
+    jail_root: pathlib.Path = dataclasses.field(compare=False)
+
+    @classmethod
+    def from_module_param(
+        cls, param: dict[str, str], jail_root: pathlib.Path
+    ) -> Mount:
+        """Make Mount from the module's mount param.
+
+        The source and destination paths must be existing directories with
+        destination being relative to the jail root.
+
+        It defaults to `nullfs` fstype, and 0 for dump and passno.
+
+        Args:
+            param: module's mount param.
+            jail_root: jail root.
+
+        Returns:
+            A mount point.
+
+        Raises:
+            LabError: invalid source, destination, or mode.
+        """
+        src = param.get("src")
+        if src is None:
+            raise error.LabError("missing src field")
+
+        if not pathlib.Path(src).is_absolute():
+            raise error.LabError(f"source {src} is not an absolute path")
+
+        if not os.path.isdir(src):
+            raise error.LabError(
+                f"source {src} does not exist or is not a folder"
+            )
+
+        rel_dest = param.get("dest")
+        if rel_dest is None:
+            raise error.LabError("missing dest field")
+
+        if pathlib.Path(rel_dest).is_absolute():
+            raise error.LabError(
+                f"destination {rel_dest} must be a relative path"
+            )
+
+        if ".." in pathlib.Path(rel_dest).parts:
+            raise error.LabError(f"destination {rel_dest} has '..'")
+
+        dest = jail_root / rel_dest
+        if not os.path.isdir(dest):
+            raise error.LabError(
+                f"destination {dest} does not exist or is not a folder;"
+                f" jail: {jail_root} rel: {rel_dest}"
+            )
+
+        mode = param.get("mode")
+        if mode is None:
+            raise error.LabError("missing mode field")
+
+        try:
+            opt = cls.Option(mode)
+        except ValueError as err:
+            raise error.LabError(f"unsupported option {mode}") from err
+
+        return cls(
+            src=pathlib.Path(src),
+            dest=dest,
+            opts=frozenset((opt,)),
+            jail_root=jail_root,
+        )
+
+    @classmethod
+    def from_fstab(cls, line: str, jail_root: pathlib.Path) -> Mount:
+        """Make Mount from the `mount -p` line.
+
+        `mount -p` prints a line in fstab(5) format.
+
+        The source and destination must be absolute paths pointing at existing
+        directories. The destination must point at a directory under
+        `jail_root`.
+
+        Args:
+            line: output line from `mount -p`.
+            jail_root: jail root.
+
+        Returns:
+            A mount point.
+
+        Raises:
+            LabError: the line fails to parse, or the source or destination is
+              invalid.
+        """
+        try:
+            src, dest, fstype, mode, dump, passno = line.split()
+        except ValueError as err:
+            raise error.LabError(f"invalid line: {line}") from err
+
+        if not pathlib.Path(src).is_absolute():
+            raise error.LabError(f"source {src} is not an absolute path")
+
+        if not os.path.isdir(src):
+            raise error.LabError(
+                f"source {src} does not exist or is not a folder"
+            )
+
+        if not os.path.isdir(dest):
+            raise error.LabError(
+                f"destination {dest} does not exist or is not a folder"
+            )
+
+        if not pathlib.Path(dest).is_relative_to(jail_root):
+            raise error.LabError(
+                f"destination {dest} is not relative to the jail root "
+                f"{jail_root}"
+            )
+
+        try:
+            return cls(
+                src=pathlib.Path(src),
+                dest=pathlib.Path(dest),
+                fstype=cls.FSType(fstype),
+                opts=frozenset(cls.Option(m) for m in mode.split(",")),
+                dump=int(dump),
+                passno=int(passno),
+                jail_root=jail_root,
+            )
+        except ValueError as err:
+            raise error.LabError(f"invalid line: {line}") from err
+
+    @classmethod
+    def from_jail_param_mount(cls, line: str, jail_root: pathlib.Path) -> Mount:
+        """Make Mount from the jail `mount` param.
+
+        Jail `mount` param uses fstab(5) format with destination possibly set
+        as `$path/<rel_dest>`, where `$path` is the jail root. This method
+        expands `$path` if present.
+
+        Args:
+            line: jail `mount` param.
+            jail_root: jail root.
+
+        Returns:
+            A mount point.
+
+        Raises:
+            LabError: the line fails to parse, or the source or destination is
+              invalid.
+        """
+        try:
+            src, dest, fstype, mode, dump, passno = line.split()
+        except ValueError as err:
+            raise error.LabError(f"invalid line: {line}") from err
+
+        if not pathlib.Path(src).is_absolute():
+            raise error.LabError(f"source {src} is not an absolute path")
+
+        if not os.path.isdir(src):
+            raise error.LabError(
+                f"source {src} does not exist or is not a folder: {line}"
+            )
+
+        if ".." in pathlib.Path(dest).parts:
+            raise error.LabError(f"destination {dest} has '..'")
+
+        if (d := dest.removeprefix("$path/")) != dest:
+            abs_dest = jail_root / d
+        else:
+            abs_dest = pathlib.Path(dest)
+
+        if not abs_dest.is_relative_to(jail_root):
+            raise error.LabError(
+                f"destination {abs_dest} is not relative to the jail root "
+                f"{jail_root}"
+            )
+
+        if not os.path.isdir(abs_dest):
+            raise error.LabError(
+                f"destination {abs_dest} does not exist or is not a folder:"
+                f" {line}"
+            )
+
+        try:
+            return cls(
+                src=pathlib.Path(src),
+                dest=abs_dest,
+                fstype=cls.FSType(fstype),
+                opts=frozenset(cls.Option(m) for m in mode.split(",")),
+                dump=int(dump),
+                passno=int(passno),
+                jail_root=jail_root,
+            )
+        except ValueError as err:
+            raise error.LabError(f"invalid line: {line}") from err
+
+    def fstab(self) -> str:
+        """Generate a jail's mount record in fstab format.
+
+        Write destination as a relative path to the jail root,
+        `$path/<rel_dest>`.
+
+        Returns:
+            An fstab record.
+        """
+        return " ".join(
+            (
+                str(self.src),
+                f"$path/{self.dest.relative_to(self.jail_root)}",
+                self.fstype,
+                ",".join(sorted(self.opts)),
+                str(self.dump),
+                str(self.passno),
+            )
+        )
 
 
 def _negate(name: str) -> str:

@@ -15,6 +15,7 @@ import pytest
 from ansible.module_utils import basic
 from ansible_collections.lab.general.plugins.module_utils import error
 from ansible_collections.lab.jail.plugins.modules import jail_conf
+from pyfakefs import fake_filesystem
 
 _TEST_CONFIG = "/etc/jail.conf.d/example.conf"
 
@@ -1794,3 +1795,476 @@ def test_jail_control_jail_params_fail(
         _ = jctl.jail_params
 
     assert fake.calls == ["jail"]
+
+
+@pytest.mark.parametrize(
+    "mode,want_mode",
+    [
+        pytest.param("ro", jail_conf.Mount.Option.READ_ONLY, id="read only"),
+        pytest.param("rw", jail_conf.Mount.Option.READ_WRITE, id="read write"),
+    ],
+)
+def test_mount_from_module_param(
+    mode: str,
+    want_mode: jail_conf.Mount.Option,
+    fs: fake_filesystem.FakeFilesystem,
+):
+    param = dict(src="/a/b", dest="m", mode=mode)
+    fs.create_dir("/a/b")
+    fs.create_dir("/jail/test/m")
+    jail_root = pathlib.Path("/jail/test")
+
+    mount = jail_conf.Mount.from_module_param(param, jail_root)
+
+    assert mount.src == pathlib.Path("/a/b")
+    assert mount.dest == pathlib.Path("/jail/test/m")
+    assert mount.fstype == jail_conf.Mount.FSType.NULLFS
+    assert mount.opts == {want_mode}
+    assert mount.dump == 0
+    assert mount.passno == 0
+    assert mount.jail_root == jail_root
+
+
+@pytest.fixture
+def fake_hier(
+    request: pytest.FixtureRequest, fs: fake_filesystem.FakeFilesystem
+):
+    hier: dict[str, list[str]] = request.param
+    for f in hier.get("files") or []:
+        fs.create_file(f)
+
+    for d in hier.get("dirs") or []:
+        fs.create_dir(d)
+
+
+@pytest.mark.usefixtures("fake_hier")
+@pytest.mark.parametrize(
+    "fake_hier,param_override,match",
+    [
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/m"]),
+            dict(src="/b"),
+            "source.*does not exist",
+            id="source does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/jail/test/m"], files=["/a"]),
+            {},
+            "source.*does not exist",
+            id="source is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/m"]),
+            dict(dest="n"),
+            "destination.*does not exist",
+            id="destination does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/a"], files=["/jail/test/m"]),
+            {},
+            "destination.*does not exist",
+            id="destination is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/m"]),
+            dict(dest="/m"),
+            "destination.*must be.*relative",
+            id="destination is absolute",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/m"]),
+            dict(src="a"),
+            "source.*is not an absolute path",
+            id="source is relative",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/m"]),
+            dict(mode="option-unsupported"),
+            "unsupported option",
+            id="unsupported mode",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/m"]),
+            dict(dest="../m"),
+            r"destination.*\.\.",
+            id="destination has ..",
+        ),
+    ],
+    indirect=["fake_hier"],
+)
+def test_mount_from_module_param_fail(
+    param_override: dict[str, str], match: str
+):
+    param = dict(src="/a", dest="m", mode="ro") | param_override
+    jail_root = pathlib.Path("/jail/test")
+
+    with pytest.raises(error.LabError, match=match):
+        jail_conf.Mount.from_module_param(param, jail_root)
+
+
+@pytest.mark.usefixtures("fake_hier")
+@pytest.mark.parametrize(
+    "fake_hier,fstab,want_override",
+    [
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            {},
+            id="readonly",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b nullfs rw 0 0",
+            dict(opts={jail_conf.Mount.Option.READ_WRITE}),
+            id="read write",
+        ),
+    ],
+    indirect=["fake_hier"],
+)
+def test_mount_from_fstab(fstab: str, want_override: dict[str, typing.Any]):
+    jail_root = pathlib.Path("/jail/test")
+    want_spec: dict[str, typing.Any] = (
+        dict(
+            src="/a",
+            dest="/jail/test/b",
+            opts={jail_conf.Mount.Option.READ_ONLY},
+            jail_root="/jail/test",
+        )
+        | want_override
+    )
+    want = jail_conf.Mount(
+        src=pathlib.Path(want_spec["src"]),
+        dest=pathlib.Path(want_spec["dest"]),
+        opts=want_spec["opts"],
+        jail_root=pathlib.Path(want_spec["jail_root"]),
+    )
+
+    got = jail_conf.Mount.from_fstab(fstab, jail_root)
+
+    assert got == want
+
+
+@pytest.mark.usefixtures("fake_hier")
+@pytest.mark.parametrize(
+    "fake_hier,fstab,match",
+    [
+        pytest.param(
+            dict(dirs=["/jail/test/b"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "source.*does not exist",
+            id="source does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/jail/test/b"], files=["/a"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "source.*is not a folder",
+            id="source is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "destination.*does not exist",
+            id="destination does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/a"], files=["/jail/test/b"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "destination.*is not a folder",
+            id="destination is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/b"]),
+            "/a /jail/b nullfs ro 0 0",
+            "destination.*not relative to.*jail root",
+            id="destination is outside of jail root",
+        ),
+        pytest.param(
+            {},
+            "/a /jail/test/b",
+            "invalid line",
+            id="few items in the line",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b tmpfs ro 0 0",
+            "invalid line",
+            id="unsupported fstype",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b nullfs test-option 0 0",
+            "invalid line",
+            id="unsupported option",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "a /jail/test/b nullfs ro 0 0",
+            "source.*is not an absolute path",
+            id="relative source",
+        ),
+    ],
+    indirect=["fake_hier"],
+)
+def test_mount_from_fstab_fail(fstab: str, match: str):
+    jail_root = pathlib.Path("/jail/test")
+
+    with pytest.raises(error.LabError, match=match):
+        jail_conf.Mount.from_fstab(fstab, jail_root)
+
+
+@pytest.mark.usefixtures("fake_hier")
+@pytest.mark.parametrize(
+    "fake_hier,param,want_override",
+    [
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            {},
+            id="readonly",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b nullfs rw 0 0",
+            dict(opts={jail_conf.Mount.Option.READ_WRITE}),
+            id="read write",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a $path/b nullfs ro 0 0",
+            {},
+            id="relative dest",
+        ),
+    ],
+    indirect=["fake_hier"],
+)
+def test_mount_from_jail_param_mount(
+    param: str, want_override: dict[str, typing.Any]
+):
+    jail_root = pathlib.Path("/jail/test")
+    want_spec: dict[str, typing.Any] = (
+        dict(
+            src="/a",
+            dest="/jail/test/b",
+            opts={jail_conf.Mount.Option.READ_ONLY},
+            jail_root="/jail/test",
+        )
+        | want_override
+    )
+    want = jail_conf.Mount(
+        src=pathlib.Path(want_spec["src"]),
+        dest=pathlib.Path(want_spec["dest"]),
+        opts=want_spec["opts"],
+        jail_root=pathlib.Path(want_spec["jail_root"]),
+    )
+
+    got = jail_conf.Mount.from_jail_param_mount(param, jail_root)
+
+    assert got == want
+
+
+@pytest.mark.usefixtures("fake_hier")
+@pytest.mark.parametrize(
+    "fake_hier,param,match",
+    [
+        pytest.param(
+            dict(dirs=["/jail/test/b"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "source.*does not exist",
+            id="source does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/jail/test/b"], files=["/a"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "source.*is not a folder",
+            id="source is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "destination.*does not exist",
+            id="destination does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/a"]),
+            "/a /jail/outside/b nullfs ro 0 0",
+            "destination.*is not relative to.*jail",
+            id="destination is not relative to jail",
+        ),
+        pytest.param(
+            dict(dirs=["/a"], files=["/jail/test/b"]),
+            "/a /jail/test/b nullfs ro 0 0",
+            "destination.*is not a folder",
+            id="destination is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a"]),
+            "/a $path/b nullfs ro 0 0",
+            "destination.*does not exist",
+            id="relative destination does not exist",
+        ),
+        pytest.param(
+            dict(dirs=["/a"], files=["/jail/test/b"]),
+            "/a $path/b nullfs ro 0 0",
+            "destination.*is not a folder",
+            id="relative destination is a file",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a $path/b",
+            "invalid line",
+            id="few items in the line",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b tmpfs ro 0 0",
+            "invalid line",
+            id="unsupported fstype",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "/a /jail/test/b nullfs test-option 0 0",
+            "invalid line",
+            id="unsupported option",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/test/b"]),
+            "a /jail/test/b nullfs ro 0 0",
+            "source.*is not an absolute path",
+            id="relative source",
+        ),
+        pytest.param(
+            dict(dirs=["/a", "/jail/b"]),
+            "/a /jail/test/../b nullfs ro 0 0",
+            r"destination.*\.\.",
+            id="destination has ..",
+        ),
+    ],
+    indirect=["fake_hier"],
+)
+def test_mount_from_jail_param_mount_fail(param: str, match: str):
+    jail_root = pathlib.Path("/jail/test")
+
+    with pytest.raises(error.LabError, match=match):
+        jail_conf.Mount.from_jail_param_mount(param, jail_root)
+
+
+@pytest.mark.parametrize(
+    "override,want",
+    [
+        pytest.param(
+            dict(opts=(jail_conf.Mount.Option.READ_ONLY,)),
+            "/a $path/b nullfs ro 0 0",
+            id="one option",
+        ),
+        pytest.param(
+            dict(
+                opts=(
+                    jail_conf.Mount.Option.READ_ONLY,
+                    jail_conf.Mount.Option.ASYNC,
+                ),
+            ),
+            "/a $path/b nullfs async,ro 0 0",
+            id="two options",
+        ),
+    ],
+)
+def test_mount_fstab(override: dict[str, typing.Any], want: str):
+    spec: dict[str, typing.Any] = (
+        dict(
+            src="/a",
+            dest="/jail/example/b",
+            jail_root="/jail/example",
+        )
+        | override
+    )
+    mount = jail_conf.Mount(
+        src=pathlib.Path(spec["src"]),
+        dest=pathlib.Path(spec["dest"]),
+        opts=frozenset(spec["opts"]),
+        jail_root=pathlib.Path(spec["jail_root"]),
+    )
+
+    got = mount.fstab()
+
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        pytest.param(dict(jail_root="/jail/x"), id="different jail root"),
+        pytest.param(dict(dump=1), id="different dump"),
+        pytest.param(dict(passno=1), id="different passno"),
+    ],
+)
+def test_mount_equal(override: dict[str, typing.Any]):
+    spec_a: dict[str, typing.Any] = dict(
+        src="/a",
+        dest="/jail/example/b",
+        opts=(jail_conf.Mount.Option.READ_ONLY,),
+        jail_root="/jail/example",
+    )
+    spec_b = spec_a | override
+    a = jail_conf.Mount(
+        src=pathlib.Path(spec_a["src"]),
+        dest=pathlib.Path(spec_a["dest"]),
+        opts=frozenset(spec_a["opts"]),
+        dump=spec_a.get("dump", 0),
+        passno=spec_a.get("passno", 0),
+        jail_root=pathlib.Path(spec_a["jail_root"]),
+    )
+    b = jail_conf.Mount(
+        src=pathlib.Path(spec_b["src"]),
+        dest=pathlib.Path(spec_b["dest"]),
+        opts=frozenset(spec_b["opts"]),
+        dump=spec_b.get("dump", 0),
+        passno=spec_b.get("passno", 0),
+        jail_root=pathlib.Path(spec_b["jail_root"]),
+    )
+
+    assert a == b
+    assert hash(a) == hash(b)
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        pytest.param(dict(src="/c"), id="different src"),
+        pytest.param(dict(dest="/jail/example/c"), id="different dest"),
+        pytest.param(
+            dict(opts=(jail_conf.Mount.Option.READ_WRITE,)),
+            id="different opts",
+        ),
+        pytest.param(
+            dict(
+                opts=(
+                    jail_conf.Mount.Option.READ_ONLY,
+                    jail_conf.Mount.Option.NO_EXEC,
+                )
+            ),
+            id="extra opts",
+        ),
+    ],
+)
+def test_mount_not_equal(override: dict[str, typing.Any]):
+    spec_a: dict[str, typing.Any] = dict(
+        src="/a",
+        dest="/jail/example/b",
+        opts=(jail_conf.Mount.Option.READ_ONLY,),
+        jail_root="/jail/example",
+    )
+    spec_b = spec_a | override
+    a = jail_conf.Mount(
+        src=pathlib.Path(spec_a["src"]),
+        dest=pathlib.Path(spec_a["dest"]),
+        opts=frozenset(spec_a["opts"]),
+        jail_root=pathlib.Path(spec_a["jail_root"]),
+    )
+    b = jail_conf.Mount(
+        src=pathlib.Path(spec_b["src"]),
+        dest=pathlib.Path(spec_b["dest"]),
+        opts=frozenset(spec_b["opts"]),
+        jail_root=pathlib.Path(spec_b["jail_root"]),
+    )
+
+    assert a != b
