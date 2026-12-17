@@ -76,6 +76,40 @@ DOCUMENTATION:
           description:
             - Update C(allow.mount.zfs).
           type: bool
+    mount:
+      description:
+        - Nullfs mounts to add to the jail.
+        - Add missing mounts to the C(mount) parameter in the configuration
+          file, one per line, with the destination relative to the jail path,
+          e.g. C(mount += "/src $path/dest nullfs ro 0 0";).
+        - Mount the missing mounts in a running jail with mount(8), unless a
+          change in O(flags) restarts the jail, which mounts them on start.
+        - Fail if two mounts share a destination, or a mount conflicts with one
+          at the same destination in the configuration file or in the running
+          jail. Mounts conflict if their sources differ, or the existing mount
+          lacks the requested O(mount[].mode).
+      type: list
+      elements: dict
+      suboptions:
+        src:
+          description:
+            - Absolute path to an existing host directory.
+          type: str
+          required: true
+        dest:
+          description:
+            - Path to an existing directory relative to the jail path, without
+              C(..).
+          type: str
+          required: true
+        mode:
+          description:
+            - Mount read-only or read-write.
+          type: str
+          choices:
+            - ro
+            - rw
+          required: true
   requirements:
     - jail configuration file must exist at /etc/jail.conf.d/<name>.conf
     - /usr/sbin/jail (pkg: FreeBSD-jail)
@@ -89,3 +123,12 @@ EXAMPLES: |
       flags:
         allow_mount: true
         allow_mount_zfs: false
+
+  # Mount a host directory read-only in the "example" jail.
+  - name: Share distfiles with the jail
+    lab.jail.jail_conf:
+      name: example
+      mount:
+        - src: /usr/ports/distfiles
+          dest: usr/ports/distfiles
+          mode: ro

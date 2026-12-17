@@ -3,18 +3,24 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-"""Updates boolean flags and dependencies in a jail(8) configuration file.
+"""Updates boolean flags, dependencies, and mounts of a jail(8).
 
-jail_conf manages flags, such as allow.mount, and dependencies in
+jail_conf manages flags, such as allow.mount, dependencies, and nullfs mounts in
 /etc/jail.conf.d/<name>.conf:
 
 - normalize every statement of a managed flag to a canonical one, e.g.
   "allow.mount;" or "allow.nomount;".
 - normalize depend statements when missing dependencies are added:
   'depend = "a";' and 'depend += "b";'
+- normalize mount statements when missing mounts are added, with the
+  destination relative to the jail path: 'mount = "/a $path/b nullfs ro 0 0";'
 - validate the updated configuration with jail(8) before replacing the file.
 - restart the jail if any of the flags change and the jail is running: stop the
   jail with the old config and start the jail with the new config.
+- mount the missing mounts in the running jail with mount(8), unless the
+  restart mounts them from the new config.
+- fail on a mount conflict in the config or in the running jail before any
+  change.
 """
 
 from __future__ import annotations
@@ -308,11 +314,28 @@ class Mount:
         except ValueError as err:
             raise error.LabError(f"invalid line: {line}") from err
 
-    def fstab(self) -> str:
-        """Generate a jail's mount record in fstab format.
+    def jail_param_mount(self) -> str:
+        """Generate a value for the jail's mount parameter in fstab format.
 
         Write destination as a relative path to the jail root,
         `$path/<rel_dest>`.
+
+        Returns:
+            An fstab record for the jail configuration.
+        """
+        return " ".join(
+            (
+                str(self.src),
+                f"$path/{self.dest.relative_to(self.jail_root)}",
+                self.fstype,
+                ",".join(sorted(self.opts)),
+                str(self.dump),
+                str(self.passno),
+            )
+        )
+
+    def fstab(self) -> str:
+        """Generate an fstab record with the absolute destination path.
 
         Returns:
             An fstab record.
@@ -320,7 +343,7 @@ class Mount:
         return " ".join(
             (
                 str(self.src),
-                f"$path/{self.dest.relative_to(self.jail_root)}",
+                str(self.dest),
                 self.fstype,
                 ",".join(sorted(self.opts)),
                 str(self.dump),
@@ -656,7 +679,7 @@ def _filter_changed_mounts(
         if (got := current_by_dest.get(want.dest)) is not None:
             if _mounts_conflict(got, want=want):
                 raise error.LabError(
-                    f"mount destination {want.dest} has a conflict\n"
+                    f"config: destination {want.dest} has a conflict\n"
                     f"have: {got.fstab()}\n"
                     f"want: {want.fstab()}"
                 )
@@ -669,7 +692,7 @@ def _filter_changed_mounts(
 def _gen_mount_block(mounts: abc.Sequence[Mount]) -> list[str]:
     """Generate mount lines, one mount per line."""
     return [
-        f'  mount {"+" if i else ""}= "{m.fstab()}";\n'
+        f'  mount {"+" if i else ""}= "{m.jail_param_mount()}";\n'
         for i, m in enumerate(mounts)
     ]
 
@@ -793,7 +816,7 @@ class MountCmd:
 
 
 class JailControl:
-    """Manages jail configuration updates with auto-restart."""
+    """Manages jail configuration updates with auto-restart, and mounts."""
 
     _JAIL_EXHIBIT_SEPARATOR = "\x1f"  # Unicode unit separator U+001F
 
@@ -954,18 +977,18 @@ class JailControl:
         (rc, _, _) = self._module.run_command(cmd)
         return rc == os.EX_OK
 
-    def mount(self, mounts: list[Mount]) -> list[Mount]:
-        """Mount endpoints that are not yet present.
+    def missing_mounts(self, mounts: list[Mount]) -> list[Mount]:
+        """Find mounts that are not live yet.
 
         Args:
-            mounts: list of mount points to add.
+            mounts: list of wanted mount points.
 
         Returns:
-            List of mounted endpoints.
+            List of wanted mount points that are not live, in request order.
 
         Raises:
-            LabError: failed to retrieve existing mounts, the mounts contradict
-              the request, or mount(8) fails.
+            LabError: failed to retrieve existing mounts, or the mounts
+              contradict the request.
         """
         missing = []
 
@@ -982,10 +1005,19 @@ class JailControl:
 
             missing.append(want)
 
-        for m in missing:
-            self._mount(m)
-
         return missing
+
+    def mount(self, mounts: list[Mount]) -> None:
+        """Add mount points to the live jail.
+
+        Args:
+            mounts: list of mount points to add.
+
+        Raises:
+            LabError: mount(8) fails.
+        """
+        for m in mounts:
+            self._mount(m)
 
     def _get_current_mounts(self) -> list[Mount]:
         """Get a list of mounts under jail root using mount(8).
@@ -1022,7 +1054,7 @@ class JailControl:
         ]
         (rc, _, err) = self._module.run_command(cmd)
         if rc != os.EX_OK:
-            raise error.LabError(err)
+            raise error.LabError(f"failed to mount {m.src} on {m.dest}\n{err}")
 
 
 def _mounts_conflict(live: Mount, *, want: Mount) -> bool:
@@ -1121,18 +1153,62 @@ def _validate_jail_name(name: str) -> None:
         raise error.LabError(f"invalid jail name {name}")
 
 
+def _parse_module_param_mounts(
+    params: list[dict], jail_root: pathlib.Path
+) -> list[Mount]:
+    """Make mounts from the module's mount param.
+
+    Args:
+        params: module's mount param.
+        jail_root: jail root.
+
+    Returns:
+        Mounts in the param order.
+
+    Raises:
+        LabError: a mount is invalid, or two mounts share a destination.
+    """
+    # Populate a list instead of getting items from `seen_by_dest` to preserve
+    # the order of mounts.
+    mounts = []
+
+    seen_by_dest = {}
+    for param in params:
+        try:
+            mount = Mount.from_module_param(param, jail_root)
+        except error.LabError as err:
+            raise error.LabError(f"invalid mount {param}") from err
+
+        if (seen := seen_by_dest.get(mount.dest)) is not None:
+            raise error.LabError(
+                f"param: destination {mount.dest} has a conflict\n"
+                f"first: {seen.fstab()}\n"
+                f"second: {mount.fstab()}"
+            )
+
+        seen_by_dest[mount.dest] = mount
+        mounts.append(mount)
+
+    return mounts
+
+
 def run(module: basic.AnsibleModule) -> dict:
-    """Run the module to update the configuration with jail restart.
+    """Run the module to update the configuration and mounts of the jail.
+
+    It updates the configuration first and restarts the running jail if flags
+    change. Then it mounts the missing mounts in the running jail. It checks
+    the running jail for mount conflicts before it updates the configuration.
 
     Args:
         module: Ansible module with the task params.
 
     Returns:
-        The module state change and diff if the jail configuration was updated.
+        The module state change and diffs of the configuration and the new
+        mounts, or an empty dict if nothing changes.
 
     Raises:
-        LabError: the flags can't be set, dependencies fail, or the result fails
-          validation.
+        LabError: the flags can't be set, dependencies or mounts fail, the
+          result fails validation, or mount(8) fails.
         JailStartError: the jail failed to start.
     """
     name = module.params["name"]
@@ -1144,17 +1220,84 @@ def run(module: basic.AnsibleModule) -> dict:
     _validate_depend(depend, name)
 
     jctl = JailControl(name, module)
+    mounts: list[Mount] = []
+    if mount_params := module.params.get("mount"):
+        mounts = _parse_module_param_mounts(mount_params, jctl.jail_path)
 
+    if not flags and not depend and not mounts:
+        return {}
+
+    running = bool(mounts) and jctl.is_running()
+    if running:
+        # Fail on a live mount conflict before the config changes. The result
+        # is unused: a restart below may bring the mounts up from the config.
+        jctl.missing_mounts(mounts)
+
+    result = _update_config(
+        module, jctl, flags=flags, depend=depend, mount=mounts
+    )
+    if not running:
+        return result
+
+    try:
+        missing = jctl.missing_mounts(mounts)
+        if missing and not module.check_mode:
+            jctl.mount(missing)
+    except error.LabError as err:
+        err.set_result(result)
+        raise
+
+    if not missing:
+        return result
+
+    diffs = [d] if (d := result.get("diff")) else []
+    diffs.extend(
+        dict(
+            before=dict(state="absent"),
+            after=dict(state="mounted"),
+            before_header=str(m.dest),
+            after_header=str(m.dest),
+        )
+        for m in missing
+    )
+    return dict(changed=True, diff=diffs)
+
+
+def _update_config(
+    module: basic.AnsibleModule,
+    jctl: JailControl,
+    *,
+    flags: dict[Flag, bool],
+    depend: list[str],
+    mount: list[Mount],
+) -> dict[str, typing.Any]:
+    """Update the jail config and restart the jail if flags change.
+
+    Args:
+        module: Ansible module with the task params.
+        jctl: jail control.
+        flags: desired flag states.
+        depend: list of jails to add to the jail dependencies.
+        mount: mount points to add.
+
+    Returns:
+        The module state change and diff, or an empty dict if the config is
+        up to date.
+
+    Raises:
+        LabError: the config update or validation failed.
+        JailStartError: the jail failed to start.
+    """
     with open(jctl.conf_file) as f:
         lines = f.readlines()
 
     new_lines, updates = update_conf(
-        lines, flags=flags, depend=depend, mount=[]
+        lines, flags=flags, depend=depend, mount=mount
     )
     if not updates:
         return {}
 
-    result = dict(
+    result: dict[str, typing.Any] = dict(
         changed=True,
         diff={
             "before": "".join(lines),
@@ -1163,9 +1306,9 @@ def run(module: basic.AnsibleModule) -> dict:
             "after_header": str(jctl.conf_file),
         },
     )
-
     if module.check_mode:
         return result
+
     try:
         jctl.write_config(new_lines, Update.FLAGS in updates)
     except JailStartError as err:
@@ -1185,6 +1328,15 @@ def main() -> None:
             flags=dict(
                 type="dict",
                 options={p: dict(type="bool") for p in _PARAM_TO_FLAG},
+            ),
+            mount=dict(
+                type="list",
+                elements="dict",
+                options=dict(
+                    src=dict(type="str", required=True),
+                    dest=dict(type="str", required=True),
+                    mode=dict(type="str", choices=["ro", "rw"], required=True),
+                ),
             ),
             # keep-sorted end
         ),

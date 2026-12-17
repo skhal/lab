@@ -1234,16 +1234,16 @@ def test_update_conf_mount(
     [
         pytest.param(
             ("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY),
-            "mount destination /jail/example/b has a conflict\n"
-            "have: /a $path/b nullfs rw 0 0\n"
-            "want: /a $path/b nullfs ro 0 0",
+            "config: destination /jail/example/b has a conflict\n"
+            "have: /a /jail/example/b nullfs rw 0 0\n"
+            "want: /a /jail/example/b nullfs ro 0 0",
             id="different opts",
         ),
         pytest.param(
             ("/c", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE),
-            "mount destination /jail/example/b has a conflict\n"
-            "have: /a $path/b nullfs rw 0 0\n"
-            "want: /c $path/b nullfs rw 0 0",
+            "config: destination /jail/example/b has a conflict\n"
+            "have: /a /jail/example/b nullfs rw 0 0\n"
+            "want: /c /jail/example/b nullfs rw 0 0",
             id="different source",
         ),
     ],
@@ -1272,6 +1272,9 @@ example {
     assert str(exc_info.value) == want
 
 
+_CmdResult = tuple[int, str, str] | list[tuple[int, str, str]]
+
+
 def _call_name(cmd: list[str]) -> str:
     """Name the command by its program, and the sub-command for service(8)."""
     prog = os.path.basename(cmd[0])
@@ -1285,7 +1288,9 @@ class FakeModule:
     """Fakes AnsibleModule with the attributes run() uses.
 
     Commands succeed unless their name is in fail, see _call_name(). jls(8)
-    succeeds by default, i.e. the jail runs. calls records the name of every
+    succeeds by default, i.e. the jail runs. cmd_result maps a command line to
+    its result, or to a list of results to return in order, repeating the last
+    one. calls records the name of every
     command that runs and every atomic move, in order. argv records the full
     command line of every command that runs, in order, without atomic moves.
     """
@@ -1296,7 +1301,7 @@ class FakeModule:
     tmpdir: str = dataclasses.field(default_factory=tempfile.gettempdir)
     calls: list[str] = dataclasses.field(default_factory=list)
     argv: list[list[str]] = dataclasses.field(default_factory=list)
-    cmd_result: dict[tuple[str, ...], tuple[int, str, str]] = dataclasses.field(
+    cmd_result: dict[tuple[str, ...], _CmdResult] = dataclasses.field(
         default_factory=dict
     )
 
@@ -1310,6 +1315,8 @@ class FakeModule:
         self.calls.append(name)
         self.argv.append(list(cmd))
         if (res := self.cmd_result.get(tuple(cmd))) is not None:
+            if isinstance(res, list):
+                return res.pop(0) if len(res) > 1 else res[0]
             return res
         if name in self.fail:
             return (1, "", f"{name} failed")
@@ -1328,7 +1335,7 @@ def new_fake(
     mount: list[dict] | None = None,
     check_mode: bool = False,
     fail: frozenset[str] = frozenset(),
-    cmd_result: dict[tuple[str, ...], tuple[int, str, str]] | None = None,
+    cmd_result: dict[tuple[str, ...], _CmdResult] | None = None,
 ) -> FakeModule:
     """Return a fake module for the jail, "example" by default, with flags None
     when empty, and depend None when empty.
@@ -1782,6 +1789,292 @@ example {
     )
 
 
+_JAIL_EXHIBIT = ("/usr/sbin/jail", "-e", "\x1f")
+_JAIL_EXHIBIT_OUT = (0, "name=example\x1fpath=/jail/example", "")
+_MOUNT_PRINT = ("/sbin/mount", "-t", "nullfs", "-p")
+_MOUNT_B = ("/sbin/mount", "-t", "nullfs", "-o", "ro", "/a", "/jail/example/b")
+_MOUNT_B_PARAM = dict(src="/a", dest="b", mode="ro")
+_MOUNT_B_DIFF = dict(
+    before=dict(state="absent"),
+    after=dict(state="mounted"),
+    before_header="/jail/example/b",
+    after_header="/jail/example/b",
+)
+
+_CONF_MOUNT_B = """\
+example {
+  # flags
+  mount = "/a $path/b nullfs ro 0 0";
+}
+"""
+
+
+def _conf_diff(before: str, after: str) -> dict[str, str]:
+    return dict(
+        before=before,
+        before_header=_TEST_CONFIG,
+        after=after,
+        after_header=_TEST_CONFIG,
+    )
+
+
+@pytest.fixture
+def mount_dirs(fs: fake_filesystem.FakeFilesystem):
+    fs.create_dir("/a")
+    fs.create_dir("/jail/example/b")
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_running_jail():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: (0, "", ""),
+        },
+    )
+
+    res = jail_conf.run(fake.module)
+
+    assert res == dict(
+        changed=True,
+        diff=[_conf_diff(_CONF, _CONF_MOUNT_B), _MOUNT_B_DIFF],
+    )
+    assert fake.calls == [
+        "jail",  # get jail params
+        "jls",
+        "mount",  # list mountpoints
+        "jail",  # validate config
+        "atomic_move",
+        "mount",  # list mountpoints
+        "mount",  # mount b
+    ]
+    assert fake.argv[-1] == list(_MOUNT_B)
+    assert _read_conf() == _CONF_MOUNT_B
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+@pytest.mark.parametrize(
+    "fake_conf",
+    [pytest.param(_CONF_MOUNT_B, id="config has mount")],
+    indirect=True,
+)
+def test_run_mount_config_has_mount():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: (0, "", ""),
+        },
+    )
+
+    res = jail_conf.run(fake.module)
+
+    assert res == dict(changed=True, diff=[_MOUNT_B_DIFF])
+    assert fake.calls == [
+        "jail",  # get jail params
+        "jls",
+        "mount",  # list mountpoints
+        "mount",  # list mountpoints
+        "mount",  # mount b
+    ]
+    assert fake.argv[-1] == list(_MOUNT_B)
+    assert _read_conf() == _CONF_MOUNT_B
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+@pytest.mark.parametrize(
+    "fake_conf",
+    [pytest.param(_CONF_MOUNT_B, id="config has mount")],
+    indirect=True,
+)
+def test_run_mount_noop():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: (0, "/a /jail/example/b nullfs ro 0 0", ""),
+        },
+    )
+
+    res = jail_conf.run(fake.module)
+
+    assert res == {}
+    assert "atomic_move" not in fake.calls
+    assert list(_MOUNT_B) not in fake.argv
+    assert _read_conf() == _CONF_MOUNT_B
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_stopped_jail():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        fail=frozenset({"jls"}),
+        cmd_result={_JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT},
+    )
+
+    res = jail_conf.run(fake.module)
+
+    assert res == dict(changed=True, diff=_conf_diff(_CONF, _CONF_MOUNT_B))
+    assert fake.calls == [
+        "jail",  # get jail params
+        "jls",
+        "jail",  # validate config
+        "atomic_move",
+    ]
+    assert _read_conf() == _CONF_MOUNT_B
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_and_flags_restarts_running_jail():
+    fake = new_fake(
+        flags={"allow_mount": True},
+        mount=[_MOUNT_B_PARAM],
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: [
+                (0, "", ""),  # before restart
+                (0, "/a /jail/example/b nullfs ro 0 0", ""),  # after restart
+            ],
+        },
+    )
+    conf = """\
+example {
+  # flags
+  allow.mount;
+  mount = "/a $path/b nullfs ro 0 0";
+}
+"""
+
+    res = jail_conf.run(fake.module)
+
+    assert res == dict(changed=True, diff=_conf_diff(_CONF, conf))
+    assert fake.calls == [
+        "jail",  # get jail params
+        "jls",
+        "mount",  # list mountpoints
+        "jail",  # validate config
+        "jls",
+        "service onestop",
+        "atomic_move",
+        "service onestart",
+        "mount",  # list mountpoints
+        "jail",  # get jail params, reset by the config update
+    ]
+    assert _read_conf() == conf
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_check_mode():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        check_mode=True,
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: (0, "", ""),
+        },
+    )
+
+    res = jail_conf.run(fake.module)
+
+    assert res == dict(
+        changed=True,
+        diff=[_conf_diff(_CONF, _CONF_MOUNT_B), _MOUNT_B_DIFF],
+    )
+    assert fake.calls == [
+        "jail",  # get jail params
+        "jls",
+        "mount",  # list mountpoints
+        "mount",  # list mountpoints
+    ]
+    assert _read_conf() == _CONF
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_live_conflict_keeps_config(
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/c")
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: (0, "/c /jail/example/b nullfs ro 0 0", ""),
+        },
+    )
+
+    with pytest.raises(error.LabError) as exc_info:
+        jail_conf.run(fake.module)
+
+    assert str(exc_info.value) == (
+        "mount: destination /jail/example/b has a conflict\n"
+        "live: /c /jail/example/b nullfs ro 0 0\n"
+        "want: /a /jail/example/b nullfs ro 0 0"
+    )
+    assert "atomic_move" not in fake.calls
+    assert _read_conf() == _CONF
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_fails():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM],
+        cmd_result={
+            _JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT,
+            _MOUNT_PRINT: (0, "", ""),
+            _MOUNT_B: (1, "", "mount failed"),
+        },
+    )
+
+    with pytest.raises(error.LabError) as exc_info:
+        jail_conf.run(fake.module)
+
+    assert str(exc_info.value) == (
+        "failed to mount /a on /jail/example/b\nmount failed"
+    )
+    assert exc_info.value.result == dict(
+        changed=True, diff=_conf_diff(_CONF, _CONF_MOUNT_B)
+    )
+    assert _read_conf() == _CONF_MOUNT_B
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_duplicate_destination():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM, _MOUNT_B_PARAM | dict(mode="rw")],
+        cmd_result={_JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT},
+    )
+
+    with pytest.raises(error.LabError) as exc_info:
+        jail_conf.run(fake.module)
+
+    assert str(exc_info.value) == (
+        "param: destination /jail/example/b has a conflict\n"
+        "first: /a /jail/example/b nullfs ro 0 0\n"
+        "second: /a /jail/example/b nullfs rw 0 0"
+    )
+    assert fake.calls == ["jail"]  # get jail params
+    assert _read_conf() == _CONF
+
+
+@pytest.mark.usefixtures("fake_conf", "mount_dirs")
+def test_run_mount_invalid():
+    fake = new_fake(
+        mount=[_MOUNT_B_PARAM | dict(src="/missing")],
+        cmd_result={_JAIL_EXHIBIT: _JAIL_EXHIBIT_OUT},
+    )
+
+    with pytest.raises(error.LabError) as exc_info:
+        jail_conf.run(fake.module)
+
+    assert error.error_chain(exc_info.value) == (
+        "invalid mount {'src': '/missing', 'dest': 'b', 'mode': 'ro'}\n"
+        "source /missing does not exist or is not a folder"
+    )
+    assert fake.calls == ["jail"]  # get jail params
+    assert _read_conf() == _CONF
+
+
 @pytest.mark.parametrize(
     "jail_out,param,want",
     [
@@ -1991,29 +2284,16 @@ def _mount(src: str, dest: str, opt: jail_conf.Mount.Option) -> jail_conf.Mount:
     )
 
 
-def test_jail_control_mount_with_no_existing_mounts():
+def test_jail_control_missing_mounts_with_no_existing_mounts():
     fake = new_fake(
         cmd_result={
             # no existing mounts
             ("/sbin/mount", "-t", "nullfs", "-p"): (0, "", ""),
-            (
-                "/sbin/mount",
-                "-t",
-                "nullfs",
-                "-o",
-                "ro",
-                "/a",
-                "/jail/example/b",
-            ): (
-                0,
-                "",
-                "",
-            ),
         },
     )
     jctl = jail_conf.JailControl("example", fake.module)
 
-    mounts = jctl.mount(
+    mounts = jctl.missing_mounts(
         [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
     )
 
@@ -2022,11 +2302,10 @@ def test_jail_control_mount_with_no_existing_mounts():
     ]
     assert fake.argv == [
         ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
-        ["/sbin/mount", "-t", "nullfs", "-o", "ro", "/a", "/jail/example/b"],
     ]
 
 
-def test_jail_control_mount_with_no_conflict(
+def test_jail_control_missing_mounts_with_no_conflict(
     fs: fake_filesystem.FakeFilesystem,
 ):
     fs.create_dir("/a")
@@ -2047,7 +2326,7 @@ def test_jail_control_mount_with_no_conflict(
     )
     jctl = jail_conf.JailControl("example", fake.module)
 
-    mounts = jctl.mount(
+    mounts = jctl.missing_mounts(
         [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
     )
 
@@ -2067,7 +2346,7 @@ def test_jail_control_mount_with_no_conflict(
         pytest.param("/a /jail/example/b nullfs ro 0 0", id="different opts"),
     ],
 )
-def test_jail_control_mount_with_conflict(
+def test_jail_control_missing_mounts_with_conflict(
     live_mounts: str, fs: fake_filesystem.FakeFilesystem
 ):
     fs.create_dir("/a")
@@ -2090,7 +2369,7 @@ def test_jail_control_mount_with_conflict(
     jctl = jail_conf.JailControl("example", fake.module)
 
     with pytest.raises(error.LabError, match=r"destination.*has a conflict"):
-        jctl.mount(
+        jctl.missing_mounts(
             [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE)]
         )
 
@@ -2100,7 +2379,7 @@ def test_jail_control_mount_with_conflict(
     ]
 
 
-def test_jail_control_mount_with_conflict_mounts_nothing(
+def test_jail_control_missing_mounts_with_conflict_and_missing(
     fs: fake_filesystem.FakeFilesystem,
 ):
     fs.create_dir("/c")
@@ -2122,7 +2401,7 @@ def test_jail_control_mount_with_conflict_mounts_nothing(
     jctl = jail_conf.JailControl("example", fake.module)
 
     with pytest.raises(error.LabError, match=r"destination.*has a conflict"):
-        jctl.mount(
+        jctl.missing_mounts(
             [
                 _mount(
                     "/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY
@@ -2139,7 +2418,7 @@ def test_jail_control_mount_with_conflict_mounts_nothing(
     ]
 
 
-def test_jail_control_mount_with_existing_and_missing_mounts(
+def test_jail_control_missing_mounts_with_existing_and_missing_mounts(
     fs: fake_filesystem.FakeFilesystem,
 ):
     fs.create_dir("/a")
@@ -2160,7 +2439,7 @@ def test_jail_control_mount_with_existing_and_missing_mounts(
     )
     jctl = jail_conf.JailControl("example", fake.module)
 
-    mounts = jctl.mount(
+    mounts = jctl.missing_mounts(
         [
             _mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY),
             _mount("/c", "/jail/example/d", jail_conf.Mount.Option.READ_WRITE),
@@ -2173,11 +2452,10 @@ def test_jail_control_mount_with_existing_and_missing_mounts(
     assert fake.argv == [
         ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
         ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
-        ["/sbin/mount", "-t", "nullfs", "-o", "rw", "/c", "/jail/example/d"],
     ]
 
 
-def test_jail_control_mount_with_stacked_mounts_top_matches(
+def test_jail_control_missing_mounts_with_stacked_mounts_top_matches(
     fs: fake_filesystem.FakeFilesystem,
 ):
     fs.create_dir("/a")
@@ -2200,7 +2478,7 @@ def test_jail_control_mount_with_stacked_mounts_top_matches(
     )
     jctl = jail_conf.JailControl("example", fake.module)
 
-    mounts = jctl.mount(
+    mounts = jctl.missing_mounts(
         [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
     )
 
@@ -2211,7 +2489,7 @@ def test_jail_control_mount_with_stacked_mounts_top_matches(
     ]
 
 
-def test_jail_control_mount_with_stacked_mounts_top_conflicts(
+def test_jail_control_missing_mounts_with_stacked_mounts_top_conflicts(
     fs: fake_filesystem.FakeFilesystem,
 ):
     fs.create_dir("/a")
@@ -2235,7 +2513,7 @@ def test_jail_control_mount_with_stacked_mounts_top_conflicts(
     jctl = jail_conf.JailControl("example", fake.module)
 
     with pytest.raises(error.LabError, match=r"destination.*has a conflict"):
-        jctl.mount(
+        jctl.missing_mounts(
             [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
         )
 
@@ -2243,6 +2521,78 @@ def test_jail_control_mount_with_stacked_mounts_top_conflicts(
         ["/sbin/mount", "-t", "nullfs", "-p"],  # list mountpoints
         ["/usr/sbin/jail", "-e", "\x1f"],  # get jail params
     ]
+
+
+def test_jail_control_mount():
+    fake = new_fake(
+        cmd_result={
+            (
+                "/sbin/mount",
+                "-t",
+                "nullfs",
+                "-o",
+                "ro",
+                "/a",
+                "/jail/example/b",
+            ): (
+                0,
+                "",
+                "",
+            ),
+            (
+                "/sbin/mount",
+                "-t",
+                "nullfs",
+                "-o",
+                "rw",
+                "/c",
+                "/jail/example/d",
+            ): (
+                0,
+                "",
+                "",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    jctl.mount(
+        [
+            _mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY),
+            _mount("/c", "/jail/example/d", jail_conf.Mount.Option.READ_WRITE),
+        ]
+    )
+
+    assert fake.argv == [
+        ["/sbin/mount", "-t", "nullfs", "-o", "ro", "/a", "/jail/example/b"],
+        ["/sbin/mount", "-t", "nullfs", "-o", "rw", "/c", "/jail/example/d"],
+    ]
+
+
+def test_jail_control_mount_fails():
+    fake = new_fake(
+        cmd_result={
+            (
+                "/sbin/mount",
+                "-t",
+                "nullfs",
+                "-o",
+                "ro",
+                "/a",
+                "/jail/example/b",
+            ): (
+                1,
+                "",
+                "mount failed",
+            ),
+        },
+    )
+    jctl = jail_conf.JailControl("example", fake.module)
+
+    with pytest.raises(error.LabError, match="mount failed"):
+        jctl.mount(
+            [_mount("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY)]
+        )
 
 
 @pytest.mark.parametrize(
@@ -2589,7 +2939,7 @@ def test_mount_from_jail_param_mount_fail(param: str, match: str):
     [
         pytest.param(
             dict(opts=(jail_conf.Mount.Option.READ_ONLY,)),
-            "/a $path/b nullfs ro 0 0",
+            "/a /jail/example/b nullfs ro 0 0",
             id="one option",
         ),
         pytest.param(
@@ -2599,7 +2949,7 @@ def test_mount_from_jail_param_mount_fail(param: str, match: str):
                     jail_conf.Mount.Option.ASYNC,
                 ),
             ),
-            "/a $path/b nullfs async,ro 0 0",
+            "/a /jail/example/b nullfs async,ro 0 0",
             id="two options",
         ),
     ],
@@ -2621,6 +2971,47 @@ def test_mount_fstab(override: dict[str, typing.Any], want: str):
     )
 
     got = mount.fstab()
+
+    assert got == want
+
+
+@pytest.mark.parametrize(
+    "override,want",
+    [
+        pytest.param(
+            dict(opts=(jail_conf.Mount.Option.READ_ONLY,)),
+            "/a $path/b nullfs ro 0 0",
+            id="one option",
+        ),
+        pytest.param(
+            dict(
+                opts=(
+                    jail_conf.Mount.Option.READ_ONLY,
+                    jail_conf.Mount.Option.ASYNC,
+                ),
+            ),
+            "/a $path/b nullfs async,ro 0 0",
+            id="two options",
+        ),
+    ],
+)
+def test_mount_jail_param_mount(override: dict[str, typing.Any], want: str):
+    spec: dict[str, typing.Any] = (
+        dict(
+            src="/a",
+            dest="/jail/example/b",
+            jail_root="/jail/example",
+        )
+        | override
+    )
+    mount = jail_conf.Mount(
+        src=pathlib.Path(spec["src"]),
+        dest=pathlib.Path(spec["dest"]),
+        opts=frozenset(spec["opts"]),
+        jail_root=pathlib.Path(spec["jail_root"]),
+    )
+
+    got = mount.jail_param_mount()
 
     assert got == want
 
