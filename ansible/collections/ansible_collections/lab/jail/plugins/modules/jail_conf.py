@@ -361,6 +361,13 @@ _DEPEND_RE = re.compile(
     r"\s*;"
 )
 
+_MOUNT_RE = re.compile(
+    r"\s*mount"
+    r"\s*(?P<add>\+?)="
+    r'\s*(?P<quote>["\'])(?P<value>[^"\']+)(?P=quote)'
+    r"\s*;"
+)
+
 # A restrictive jail name to accept only word characters and hyphens, no dots
 # allowed.
 _JAIL_NAME_RE = re.compile(r"[\w-]+")
@@ -400,39 +407,50 @@ class Update(enum.Flag):
     # keep-sorted start
     DEPS = enum.auto()
     FLAGS = enum.auto()
+    MOUNTS = enum.auto()
     # keep-sorted end
 
 
 def update_conf(
-    lines: abc.Sequence[str], flags: dict[Flag, bool], depend: list[str]
+    lines: abc.Sequence[str],
+    *,
+    flags: dict[Flag, bool],
+    depend: list[str],
+    mount: list[Mount],
 ) -> tuple[abc.Sequence[str], Update]:
-    r"""Set flags and dependencies in the configuration lines, ending in '\n'.
+    r"""Set flags, and add dependencies and mounts to the jail's config.
 
-    update_conf normalizes the flags:
+    It normalizes boolean flags to the short form, `<flag>;` to enable and
+    `<noflag>;` to disable, e.g. `allow.mount;` and `allow.nomount;`. Changed
+    flags are inserted either at the `# flags` marker or before the closing
+    brace.
 
-        allow.mount;    # enable
-        allow.nomount;  # disable
-
-    New flags insert either at the "# flags" marker or before the closing brace
-    of the jail block.
-
-    It normalizes dependencies if missing ones are added to one dependency per
-    line:
+    A single missing dependency triggers normalization of all dependencies,
+    one per line, inserted before the closing brace:
 
         depend = "a";
         depend += "b";
 
+    A single missing mount triggers normalization of all mounts, one per line
+    with the destination relative to the jail root, inserted before the
+    closing brace:
+
+        mount = "<src> $path/<rel_dest> nullfs <opts> 0 0";
+        mount += "<src> $path/<rel_dest> nullfs <opts> 0 0";
+
     Args:
-        lines: configuration lines, each ending in '\n'.
+        lines: config lines, each ending in '\n'.
         flags: desired flag states.
         depend: list of jails to add to the jail dependencies.
+        mount: mount points to add.
 
     Returns:
-        The updated lines, or lines unchanged when every flag is already set
-        with its canonical statement and dependencies are present.
+        The updated lines along with the update mask, or lines unchanged with
+        Update.NONE.
 
     Raises:
-        LabError: failed to update flags or dependencies.
+        LabError: failed to parse a config mount, a requested mount conflicts
+          with a config mount, or there is no closing brace to insert at.
     """
     updates = Update.NONE
 
@@ -444,7 +462,11 @@ def update_conf(
     if deps_lines != flags_lines:
         updates |= Update.DEPS
 
-    return deps_lines, updates
+    mount_lines = _update_mounts(deps_lines, mount)
+    if mount_lines != deps_lines:
+        updates |= Update.MOUNTS
+
+    return mount_lines, updates
 
 
 def _update_flags(
@@ -574,6 +596,94 @@ def _unique(items: list[str]) -> list[str]:
         unique.append(item)
         seen.add(item)
     return unique
+
+
+def _update_mounts(
+    lines: abc.Sequence[str], mounts: list[Mount]
+) -> abc.Sequence[str]:
+    """Add missing mounts and return updated or unmodified lines."""
+    if not mounts:
+        return lines
+
+    # The requested mounts are for the same jail. Each mount includes the jail
+    # root.
+    current = _collect_mounts(lines, mounts[0].jail_root)
+
+    changed = _filter_changed_mounts(current, mounts)
+    if not changed:
+        return lines
+
+    mount_block = _gen_mount_block((*current, *changed))
+
+    no_mount_lines = _clean_mounts(lines)
+
+    return _insert_mounts(mount_block, no_mount_lines)
+
+
+def _collect_mounts(
+    lines: abc.Sequence[str], dest_root: pathlib.Path
+) -> list[Mount]:
+    """Collect jail mounts with destinations under dest_root."""
+    mounts = []
+    for line in lines:
+        m = _MOUNT_RE.match(line)
+        if not m:
+            continue
+
+        # _MOUNT_RE matches a single value per line: `=` resets the mounts,
+        # and `+=` appends to them.
+        mount = Mount.from_jail_param_mount(m.group("value"), dest_root)
+        if m.group("add"):
+            mounts.append(mount)
+        else:
+            mounts = [mount]
+
+    return mounts
+
+
+def _filter_changed_mounts(
+    current: list[Mount], mounts: list[Mount]
+) -> list[Mount]:
+    """Return requested mounts missing from current, or raise on conflict."""
+    # A requested mount may share the destination with a current mount, but
+    # differ in source or fstype, or ask for options the current mount lacks.
+    # Treat it as an environment error, and raise to let the operator fix the
+    # setup.
+    changed = []
+
+    current_by_dest = {m.dest: m for m in current}
+    for want in mounts:
+        if (got := current_by_dest.get(want.dest)) is not None:
+            if _mounts_conflict(got, want=want):
+                raise error.LabError(
+                    f"mount destination {want.dest} has a conflict\n"
+                    f"have: {got.fstab()}\n"
+                    f"want: {want.fstab()}"
+                )
+            continue
+        changed.append(want)
+
+    return changed
+
+
+def _gen_mount_block(mounts: abc.Sequence[Mount]) -> list[str]:
+    """Generate mount lines, one mount per line."""
+    return [
+        f'  mount {"+" if i else ""}= "{m.fstab()}";\n'
+        for i, m in enumerate(mounts)
+    ]
+
+
+def _clean_mounts(lines: abc.Sequence[str]) -> list[str]:
+    """Remove mount lines."""
+    return [ln for ln in lines if not _MOUNT_RE.match(ln)]
+
+
+def _insert_mounts(block: list[str], lines: list[str]) -> list[str]:
+    """Insert the mount block before the closing brace."""
+    idx = _find_closing_brace_insert_position(lines)
+
+    return [*lines[:idx], *block, *lines[idx:]]
 
 
 class JailCmd:
@@ -1038,7 +1148,9 @@ def run(module: basic.AnsibleModule) -> dict:
     with open(jctl.conf_file) as f:
         lines = f.readlines()
 
-    new_lines, updates = update_conf(lines, flags, depend)
+    new_lines, updates = update_conf(
+        lines, flags=flags, depend=depend, mount=[]
+    )
     if not updates:
         return {}
 

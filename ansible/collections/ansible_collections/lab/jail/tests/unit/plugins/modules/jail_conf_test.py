@@ -450,7 +450,7 @@ def test_flag_enable(conf: str, want: Want):
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, {jail_conf.Flag._TEST: True}, []
+        lines, flags={jail_conf.Flag._TEST: True}, depend=[], mount=[]
     )
 
     assert got == want.data.splitlines(keepends=True)
@@ -485,7 +485,9 @@ example {{
 """
     lines = conf.splitlines(keepends=True)
 
-    got, updates = jail_conf.update_conf(lines, {flag: True}, [])
+    got, updates = jail_conf.update_conf(
+        lines, flags={flag: True}, depend=[], mount=[]
+    )
 
     assert got == want.splitlines(keepends=True)
     assert updates == jail_conf.Update.FLAGS
@@ -645,7 +647,7 @@ def test_flag_disable(conf: str, want: Want):
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, {jail_conf.Flag._TEST: False}, []
+        lines, flags={jail_conf.Flag._TEST: False}, depend=[], mount=[]
     )
 
     assert got == want.data.splitlines(keepends=True)
@@ -682,7 +684,9 @@ example {{
 """
     lines = conf.splitlines(keepends=True)
 
-    got, updates = jail_conf.update_conf(lines, {flag: False}, [])
+    got, updates = jail_conf.update_conf(
+        lines, flags={flag: False}, depend=[], mount=[]
+    )
 
     assert got == want.splitlines(keepends=True)
     assert updates == jail_conf.Update.FLAGS
@@ -1069,7 +1073,9 @@ example {
 def test_depend(conf: str, depend: list[str], want: Want):
     lines = conf.splitlines(keepends=True)
 
-    got, updates = jail_conf.update_conf(lines, {}, depend)
+    got, updates = jail_conf.update_conf(
+        lines, flags={}, depend=depend, mount=[]
+    )
 
     assert got == want.data.splitlines(keepends=True)
     assert updates == want.updates
@@ -1079,7 +1085,7 @@ def test_depend_no_insert_position():
     lines = ["example;\n"]
 
     with pytest.raises(error.LabError, match="closing brace"):
-        jail_conf.update_conf(lines, {}, ["a"])
+        jail_conf.update_conf(lines, flags={}, depend=["a"], mount=[])
 
 
 def test_flag_and_depend():
@@ -1098,11 +1104,172 @@ example {
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, {jail_conf.Flag._TEST: True}, ["a"]
+        lines, flags={jail_conf.Flag._TEST: True}, depend=["a"], mount=[]
     )
 
     assert got == want.splitlines(keepends=True)
     assert updates == jail_conf.Update.FLAGS | jail_conf.Update.DEPS
+
+
+_TEST_UPDATE_CONF_MOUNT_PARAMS = [
+    pytest.param(
+        """\
+example {
+}
+""",
+        [("/a", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE)],
+        Want(
+            data="""\
+example {
+  mount = "/a $path/b nullfs rw 0 0";
+}
+""",
+            updates=jail_conf.Update.MOUNTS,
+        ),
+        id="add mount",
+    ),
+    pytest.param(
+        """\
+example {
+}
+""",
+        [
+            ("/a", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE),
+            ("/c", "/jail/example/d", jail_conf.Mount.Option.READ_WRITE),
+        ],
+        Want(
+            data="""\
+example {
+  mount = "/a $path/b nullfs rw 0 0";
+  mount += "/c $path/d nullfs rw 0 0";
+}
+""",
+            updates=jail_conf.Update.MOUNTS,
+        ),
+        id="add multiple mounts",
+    ),
+    pytest.param(
+        """\
+example {
+  mount = "/a /jail/example/b nullfs rw 0 0";
+}
+""",
+        [("/a", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE)],
+        Want(
+            data="""\
+example {
+  mount = "/a /jail/example/b nullfs rw 0 0";
+}
+""",
+        ),
+        id="skip existing mount",
+    ),
+    pytest.param(
+        """\
+example {
+  mount = "/a /jail/example/b nullfs rw 0 0";
+}
+""",
+        [("/a", "/jail/example/c", jail_conf.Mount.Option.READ_ONLY)],
+        Want(
+            data="""\
+example {
+  mount = "/a $path/b nullfs rw 0 0";
+  mount += "/a $path/c nullfs ro 0 0";
+}
+""",
+            updates=jail_conf.Update.MOUNTS,
+        ),
+        id="keep and normalize existing mounts on add",
+    ),
+    pytest.param(
+        """\
+example {
+  mount = "/a /jail/example/b nullfs rw 0 0";
+  mount += "/c $path/d nullfs ro 0 0";
+}
+""",
+        [("/a", "/jail/example/e", jail_conf.Mount.Option.READ_ONLY)],
+        Want(
+            data="""\
+example {
+  mount = "/a $path/b nullfs rw 0 0";
+  mount += "/c $path/d nullfs ro 0 0";
+  mount += "/a $path/e nullfs ro 0 0";
+}
+""",
+            updates=jail_conf.Update.MOUNTS,
+        ),
+        id="keep appended mounts on add",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "conf,mounts,want",
+    _TEST_UPDATE_CONF_MOUNT_PARAMS,
+)
+def test_update_conf_mount(
+    conf: str,
+    mounts: list[tuple[str, str, jail_conf.Mount.Option]],
+    want: Want,
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/a")
+    fs.create_dir("/c")
+    fs.create_dir("/jail/example/b")
+    fs.create_dir("/jail/example/d")
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(
+        lines, flags={}, depend=[], mount=[_mount(*m) for m in mounts]
+    )
+
+    assert got == want.data.splitlines(keepends=True)
+    assert updates == want.updates
+
+
+@pytest.mark.parametrize(
+    "mount_args,want",
+    [
+        pytest.param(
+            ("/a", "/jail/example/b", jail_conf.Mount.Option.READ_ONLY),
+            "mount destination /jail/example/b has a conflict\n"
+            "have: /a $path/b nullfs rw 0 0\n"
+            "want: /a $path/b nullfs ro 0 0",
+            id="different opts",
+        ),
+        pytest.param(
+            ("/c", "/jail/example/b", jail_conf.Mount.Option.READ_WRITE),
+            "mount destination /jail/example/b has a conflict\n"
+            "have: /a $path/b nullfs rw 0 0\n"
+            "want: /c $path/b nullfs rw 0 0",
+            id="different source",
+        ),
+    ],
+)
+def test_update_conf_mount_fails(
+    mount_args: tuple[str, str, jail_conf.Mount.Option],
+    want: str,
+    fs: fake_filesystem.FakeFilesystem,
+):
+    fs.create_dir("/a")
+    fs.create_dir("/jail/example/b")
+    conf = """\
+example {
+  mount = "/a /jail/example/b nullfs rw 0 0";
+}
+"""
+
+    with pytest.raises(error.LabError) as exc_info:
+        jail_conf.update_conf(
+            conf.splitlines(keepends=True),
+            flags={},
+            depend=[],
+            mount=[_mount(*mount_args)],
+        )
+
+    assert str(exc_info.value) == want
 
 
 def _call_name(cmd: list[str]) -> str:
@@ -1158,6 +1325,7 @@ def new_fake(
     name: str = "example",
     flags: dict[str, bool | None] | None = None,
     depend: list[str] | None = None,
+    mount: list[dict] | None = None,
     check_mode: bool = False,
     fail: frozenset[str] = frozenset(),
     cmd_result: dict[tuple[str, ...], tuple[int, str, str]] | None = None,
@@ -1168,8 +1336,9 @@ def new_fake(
     return FakeModule(
         params={
             "name": name,
-            "flags": flags or None,
-            "depend": depend or None,
+            "flags": flags,
+            "depend": depend,
+            "mount": mount,
         },
         check_mode=check_mode,
         fail=fail,
