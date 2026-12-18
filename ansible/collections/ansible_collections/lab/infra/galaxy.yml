@@ -27,6 +27,7 @@ dependencies:
   ansible.posix: ">=2.2.2"
   community.crypto: ">=3.5.1"
   community.general: ">=14.0.1"
+  lab.jail: "*"
   # keep-sorted end
 
 tags:
