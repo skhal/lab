@@ -396,7 +396,7 @@ _MOUNT_RE = re.compile(
 _JAIL_NAME_RE = re.compile(r"[\w-]+")
 
 
-def _from_params(params: dict[str, bool | None]) -> dict[Flag, bool]:
+def _flags_from_params(params: dict[str, bool | None]) -> dict[Flag, bool]:
     """Convert the module's flag params to a flag map.
 
     Ansible sets the options missing in the task to None. Such flags are not
@@ -499,20 +499,22 @@ def _update_flags(
     if not flags:
         return lines
 
-    current = _collect_statements(lines)
+    current = _collect_flag_statements(lines)
     changed = {
-        f: v for f, v in flags.items() if current.get(f) != [_statement(f, v)]
+        f: v
+        for f, v in flags.items()
+        if current.get(f) != [_flag_statement(f, v)]
     }
     if not changed:
         return lines
 
     new_lines = [ln for ln in lines if _parse_flag(ln) not in changed]
     idx = _find_flags_insert_position(new_lines)
-    block = [f"  {_statement(f, v)}\n" for f, v in changed.items()]
+    block = [f"  {_flag_statement(f, v)}\n" for f, v in changed.items()]
     return [*new_lines[:idx], *block, *new_lines[idx:]]
 
 
-def _collect_statements(lines: abc.Sequence[str]) -> dict[Flag, list[str]]:
+def _collect_flag_statements(lines: abc.Sequence[str]) -> dict[Flag, list[str]]:
     """Collect the statements of every flag, stripped of whitespace."""
     statements = {}
     for line in lines:
@@ -528,7 +530,7 @@ def _parse_flag(line: str) -> Flag | None:
     return _NAME_TO_FLAG.get(m.group("name")) if m else None
 
 
-def _statement(flag: Flag, enabled: bool) -> str:
+def _flag_statement(flag: Flag, enabled: bool) -> str:
     """Return the canonical statement that sets the flag."""
     return f"{flag if enabled else _negate(flag)};"
 
@@ -1214,7 +1216,7 @@ def run(module: basic.AnsibleModule) -> dict:
     name = module.params["name"]
     _validate_jail_name(name)
 
-    flags = _from_params(module.params["flags"] or {})
+    flags = _flags_from_params(module.params["flags"] or {})
 
     depend = module.params["depend"] or []
     _validate_depend(depend, name)
