@@ -34,7 +34,7 @@
   hosts: jails,!infra
   tags: create-ldap-pam
   roles:
-    - role: openldap_client
+    - role: ldap_client
     - role: pam_ldap
   post_tasks:
     - name: Add jail dependency
@@ -47,12 +47,12 @@
 - name: Configure client
   hosts: nuc.lab.net
   roles:
-    - role: openldap_client
+    - role: ldap_client
   post_tasks:
     - name: Mount user home in clients
       vars:
-        openldap_client_hostnames: >
+        ldap_client_hostnames: >
           {{ query('inventory_hostnames', 'jails,!infra') }}
       ansible.builtin.include_role:
-        name: openldap_client
+        name: ldap_client
         tasks_from: mount_homedir

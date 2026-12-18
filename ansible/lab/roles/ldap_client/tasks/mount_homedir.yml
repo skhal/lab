@@ -6,7 +6,7 @@
 ---
 # Run the task on the server that manages jails.
 - name: Mount user home folders
-  when: openldap_client_hostnames is defined
+  when: ldap_client_hostnames is defined
   block:
     - name: Collect users
       ansible.builtin.shell:
@@ -23,22 +23,22 @@
             | cut -d ' ' -f 2
       changed_when: false
       ignore_errors: true
-      register: openldap_client_list_user_homes_task
+      register: ldap_client_list_user_homes_task
 
     - name: Mount users
       when:
-        - openldap_client_list_user_homes_task is succeeded
-        - openldap_client_list_user_homes_task.stdout_lines | length > 0
+        - ldap_client_list_user_homes_task is succeeded
+        - ldap_client_list_user_homes_task.stdout_lines | length > 0
       vars:
         # Unicode unit separator U+001F splits jail params in `jail -e`.
         _sep: "\x1F"
         # home folders mount read-write at the same path inside the jail.
         _mounts: >-
           {{
-            openldap_client_list_user_homes_task.stdout_lines
+            ldap_client_list_user_homes_task.stdout_lines
               | map('community.general.dict_kv', 'src')
               | zip(
-                  openldap_client_list_user_homes_task.stdout_lines
+                  ldap_client_list_user_homes_task.stdout_lines
                     | map('regex_replace', '^/+', '')
                     | map('community.general.dict_kv', 'dest')
                 )
@@ -52,11 +52,11 @@
               - -e
               - "{{ _sep }}"
           changed_when: false
-          register: openldap_client_jail_params_task
+          register: ldap_client_jail_params_task
 
         # jail_conf requires existing mount destinations.
         - name: Create home folders in jails
-          loop: "{{ openldap_client_hostnames | product(_mounts) }}"
+          loop: "{{ ldap_client_hostnames | product(_mounts) }}"
           loop_control:
             loop_var: _item_jail_mount
             label: "{{ _jail }}:{{ _item_jail_mount[1].src }}"
@@ -64,7 +64,7 @@
             _jail: "{{ _item_jail_mount[0] | split('.') | first }}"
             _jail_path: >-
               {{
-                openldap_client_jail_params_task.stdout_lines
+                ldap_client_jail_params_task.stdout_lines
                   | select('match', 'name=' ~ _jail ~ _sep)
                   | first
                   | split(_sep)
@@ -79,7 +79,7 @@
             mode: "0755"
 
         - name: Mount home folders in jails
-          loop: "{{ openldap_client_hostnames }}"
+          loop: "{{ ldap_client_hostnames }}"
           loop_control:
             loop_var: _item_hostname
           become: true
