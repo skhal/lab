@@ -9,9 +9,10 @@
   tags: create-pkg-repo-jail
   tasks:
     - name: Set jail parameters
-      vars:
-        jail_instance_name: pkgbuild
-        jail_instance_conf:
+      become: true
+      lab.jail.jail_conf:
+        name: pkgbuild
+        flags:
           allow_mlock: true
           allow_mount: true
           allow_mount_devfs: true
@@ -19,11 +20,9 @@
           allow_mount_nullfs: true
           allow_mount_procfs: true
           allow_mount_tmpfs: true
+        param:
           children_max: 100
           enforce_statfs: 1
-      ansible.builtin.include_role:
-        name: lab.jail.jail_instance
-        tasks_from: set_params.yml
 
 - name: Generate certificate
   hosts: pkgbuild.lab.net

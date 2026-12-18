@@ -18,15 +18,11 @@
   tasks:
     - name: Set jail parameters
       loop: "{{ query('inventory_hostnames', 'dev') }}"
-      loop_control:
-        loop_var: _item_hostname
-      vars:
-        jail_instance_name: "{{ _item_hostname | split('.') | first }}"
-        jail_instance_conf:
+      become: true
+      lab.jail.jail_conf:
+        name: "{{ item | split('.') | first }}"
+        flags:
           allow_chflags: true
-      ansible.builtin.include_role:
-        name: lab.jail.jail_instance
-        tasks_from: set_params.yml
 
 - name: Install packages
   hosts: dev
