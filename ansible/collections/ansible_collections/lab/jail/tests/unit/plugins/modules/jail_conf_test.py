@@ -2063,7 +2063,7 @@ example {
 
 @pytest.mark.usefixtures("fake_conf")
 def test_run_param_restarts_running_jail():
-    fake = new_fake(params={"children.max": None, "enforce_statfs": 1})
+    fake = new_fake(params={"children_max": None, "enforce_statfs": 1})
 
     res = jail_conf.run(fake.module)
 
@@ -2087,6 +2087,37 @@ def test_run_param_does_not_start_stopped_jail():
     assert res["changed"]
     assert fake.calls == ["jail", "jls", "atomic_move"]
     assert _read_conf() == _CONF_ENFORCE_STATFS
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_param_converts_name():
+    fake = new_fake(params={"children_max": 2}, fail=frozenset({"jls"}))
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert (
+        _read_conf()
+        == """\
+example {
+  # flags
+  children.max = "2";
+}
+"""
+    )
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_param_unsupported():
+    fake = new_fake(params={"children.max": 2})
+
+    with pytest.raises(
+        error.LabError, match=r"unsupported param children\.max"
+    ):
+        jail_conf.run(fake.module)
+
+    assert fake.calls == []
+    assert _read_conf() == _CONF
 
 
 @pytest.mark.usefixtures("fake_conf")

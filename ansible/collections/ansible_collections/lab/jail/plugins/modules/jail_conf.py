@@ -388,6 +388,9 @@ class Param(enum.StrEnum):
     # keep-sorted end
 
 
+_MODULE_ARG_TO_PARAM = {p.replace(".", "_"): p for p in Param}
+
+
 # A param statement: the name of a supported param, = with one optionally quoted
 # value, followed by the ; terminator.
 _PARAM_VALUE_RE = re.compile(
@@ -1306,12 +1309,18 @@ def _parse_module_arg_param(params: dict[str, int | None]) -> dict[Param, str]:
 
     Returns:
         A map of param to the desired value as a string.
+
+    Raises:
+        LabError: unsupported param name.
     """
     parsed = {}
     for name, val in params.items():
         if val is None:
             continue
-        parsed[Param(name)] = str(val)
+        param = _MODULE_ARG_TO_PARAM.get(name)
+        if param is None:
+            raise error.LabError(f"unsupported param {name}")
+        parsed[param] = str(val)
     return parsed
 
 
@@ -1472,7 +1481,7 @@ def main() -> None:
             ),
             param=dict(
                 type="dict",
-                options={p: dict(type="int") for p in Param},
+                options={p: dict(type="int") for p in _MODULE_ARG_TO_PARAM},
             ),
             # keep-sorted end
         ),

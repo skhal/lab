@@ -114,13 +114,15 @@ DOCUMENTATION:
     param:
       description:
         - Integer jail parameters, such as C(children.max).
+        - The option name is the jail parameter name where dots are replaced by
+          underscores, e.g. C(children.max) becomes O(param.children_max).
         - Replace every statement of a requested parameter with one in canonical
           form, e.g. C(children.max = "1";), unless the configuration already
           sets the value.
         - A change restarts the running jail.
       type: dict
       suboptions:
-        children.max:
+        children_max:
           description:
             - Update C(children.max).
           type: int
@@ -156,5 +158,5 @@ EXAMPLES: |
     lab.jail.jail_conf:
       name: example
       param:
-        children.max: 1
+        children_max: 1
         enforce_statfs: 1
