@@ -29,22 +29,60 @@
       when:
         - openldap_client_list_user_homes_task is succeeded
         - openldap_client_list_user_homes_task.stdout_lines | length > 0
-      loop: "{{ openldap_client_hostnames }}"
-      loop_control:
-        loop_var: _item_hostname
       vars:
-        jail_instance_name: "{{ _item_hostname | split('.') | first }}"
-        jail_instance_mounts: >
+        # Unicode unit separator U+001F splits jail params in `jail -e`.
+        _sep: "\x1F"
+        # home folders mount read-write at the same path inside the jail.
+        _mounts: >-
           {{
-            dict(
-              openldap_client_list_user_homes_task.stdout_lines
-                | zip(
-                    [{}] * (
-                      openldap_client_list_user_homes_task.stdout_lines | length
-                    )
-                  )
-            )
+            openldap_client_list_user_homes_task.stdout_lines
+              | map('community.general.dict_kv', 'src')
+              | zip(
+                  openldap_client_list_user_homes_task.stdout_lines
+                    | map('regex_replace', '^/+', '')
+                    | map('community.general.dict_kv', 'dest')
+                )
+              | map('combine', {'mode': 'rw'})
           }}
-      ansible.builtin.include_role:
-        name: lab.jail.jail_instance
-        tasks_from: add_mounts.yml
+      block:
+        - name: Collect jail params
+          ansible.builtin.command:
+            argv:
+              - jail
+              - -e
+              - "{{ _sep }}"
+          changed_when: false
+          register: openldap_client_jail_params_task
+
+        # jail_conf requires existing mount destinations.
+        - name: Create home folders in jails
+          loop: "{{ openldap_client_hostnames | product(_mounts) }}"
+          loop_control:
+            loop_var: _item_jail_mount
+            label: "{{ _jail }}:{{ _item_jail_mount[1].src }}"
+          vars:
+            _jail: "{{ _item_jail_mount[0] | split('.') | first }}"
+            _jail_path: >-
+              {{
+                openldap_client_jail_params_task.stdout_lines
+                  | select('match', 'name=' ~ _jail ~ _sep)
+                  | first
+                  | split(_sep)
+                  | select('match', 'path=')
+                  | first
+                  | regex_replace('^path=', '')
+              }}
+          become: true
+          ansible.builtin.file:
+            path: "{{ _jail_path }}/{{ _item_jail_mount[1].dest }}"
+            state: directory
+            mode: "0755"
+
+        - name: Mount home folders in jails
+          loop: "{{ openldap_client_hostnames }}"
+          loop_control:
+            loop_var: _item_hostname
+          become: true
+          lab.jail.jail_conf:
+            name: "{{ _item_hostname | split('.') | first }}"
+            mount: "{{ _mounts }}"

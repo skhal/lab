@@ -58,14 +58,6 @@ jail_instance_defaultrouter: ""
 # (see jail(8)).
 jail_instance_enforce_statfs: ""
 
-# jail_instance_mounts maps a folder on the hosting node to the jail (see mount
-# in jail(8)).
-# The keys are source paths. The values are optional with the following
-# structure:
-#   dest  string? target mount path inside the jail (default: `path`)
-#   perm  string? mount permissions (default: rw)
-jail_instance_mounts: "{{ undef(hint='mount points map') }}"
-
 # jail_instance_name is the jail name.
 jail_instance_name: ""
 
