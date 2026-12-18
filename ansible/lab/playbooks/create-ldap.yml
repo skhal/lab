@@ -35,7 +35,7 @@
   tags: create-ldap-pam
   roles:
     - role: lab.infra.ldap_client
-    - role: pam_ldap
+    - role: lab.infra.pam_ldap
   post_tasks:
     - name: Add jail dependency
       become: true
