@@ -75,6 +75,6 @@
     - name: Enable nslcd
       become: true
       community.general.sysrc:
-        path: /usr/local/etc/rc.conf.d/nslcd
+        path: "{{ _rc_file }}"
         name: nslcd_enable
         value: true
