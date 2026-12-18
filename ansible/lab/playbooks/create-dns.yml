@@ -47,13 +47,8 @@
     - name: Add jail dependency
       when:
         - inventory_hostname_short not in ['nuc', 'dns']
-      vars:
-        jail_instance_name: "{{ inventory_hostname_short }}"
-        jail_instance_depend:
-          - dns
-      ansible.builtin.include_role:
-        name: lab.jail.jail_instance
-        tasks_from: add_deps.yml
-      args:
-        apply:
-          delegate_to: nuc.lab.net
+      become: true
+      lab.jail.jail_conf:
+        name: "{{ inventory_hostname_short }}"
+        depend: dns
+      delegate_to: nuc.lab.net

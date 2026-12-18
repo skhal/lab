@@ -37,21 +37,12 @@
     - role: openldap_client
     - role: pam_ldap
   post_tasks:
-    - name: Update jail configuration
-      vars:
-        openldap_client_jail_control_host: nuc.lab.net
-      block:
-        - name: Add jail dependency
-          vars:
-            jail_instance_name: "{{ inventory_hostname_short }}"
-            jail_instance_depend:
-              - ldap
-          ansible.builtin.include_role:
-            name: lab.jail.jail_instance
-            tasks_from: add_deps.yml
-          args:
-            apply:
-              delegate_to: "{{ openldap_client_jail_control_host }}"
+    - name: Add jail dependency
+      become: true
+      lab.jail.jail_conf:
+        name: "{{ inventory_hostname_short }}"
+        depend: ldap
+      delegate_to: nuc.lab.net
 
 - name: Configure client
   hosts: nuc.lab.net

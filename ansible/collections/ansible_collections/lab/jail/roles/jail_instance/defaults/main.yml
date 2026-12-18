@@ -54,10 +54,6 @@ jail_instance_cidr: ""
 # jail_instance_defaultrouter sets the IP of the default route.
 jail_instance_defaultrouter: ""
 
-# jail_instance_depend is a list of jail names that this jail depends on (see
-# jail(8)).
-jail_instance_depend: []
-
 # jail_instance_enforce_statfs controls access to mount points inside the jail
 # (see jail(8)).
 jail_instance_enforce_statfs: ""
