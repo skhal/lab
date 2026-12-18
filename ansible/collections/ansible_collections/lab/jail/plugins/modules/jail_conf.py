@@ -3,20 +3,23 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-"""Updates boolean flags, dependencies, and mounts of a jail(8).
+"""Updates boolean flags, integer params, dependencies, and mounts of a jail(8).
 
-jail_conf manages flags, such as allow.mount, dependencies, and nullfs mounts in
-/etc/jail.conf.d/<name>.conf:
+jail_conf manages flags, such as allow.mount, integer params, such as
+children.max, dependencies, and nullfs mounts in /etc/jail.conf.d/<name>.conf:
 
 - normalize every statement of a managed flag to a canonical one, e.g.
   "allow.mount;" or "allow.nomount;".
+- normalize every statement of a managed param to a canonical one when its
+  value changes, e.g. 'children.max = "1";'.
 - normalize depend statements when missing dependencies are added:
   'depend = "a";' and 'depend += "b";'
 - normalize mount statements when missing mounts are added, with the
   destination relative to the jail path: 'mount = "/a $path/b nullfs ro 0 0";'
 - validate the updated configuration with jail(8) before replacing the file.
-- restart the jail if any of the flags change and the jail is running: stop the
-  jail with the old config and start the jail with the new config.
+- restart the jail if any of the flags or params change and the jail is
+  running: stop the jail with the old config and start the jail with the new
+  config.
 - mount the missing mounts in the running jail with mount(8), unless the
   restart mounts them from the new config.
 - fail on a mount conflict in the config or in the running jail before any
@@ -375,6 +378,25 @@ _PARAM_TO_FLAG = {f.replace(".", "_"): f for f in Flag if f is not Flag._TEST}
 # A parameter statement: the name, an optional value, and the ";" terminator.
 _PARAM_RE = re.compile(r"\s*(?P<name>[\w.]+)\s*(?:=[^;]*)?;")
 
+
+class Param(enum.StrEnum):
+    """Enumerates supported integer jail(8) params."""
+
+    # keep-sorted start
+    CHILDREN_MAX = "children.max"
+    ENFORCE_STATFS = enum.auto()
+    # keep-sorted end
+
+
+# A param statement: the name of a supported param, = with one optionally quoted
+# value, followed by the ; terminator.
+_PARAM_VALUE_RE = re.compile(
+    r"\s*(?P<name>(?:" + "|".join(re.escape(p) for p in Param) + "))"
+    r"\s*="
+    r'\s*(?P<quote>["\']?)(?P<value>[^"\']+)(?P=quote)'
+    r"\s*;"
+)
+
 # A depend statement: = or += with one optionally quoted value, followed by the
 # ; terminator. The value can be a comma-separated list for =.
 _DEPEND_RE = re.compile(
@@ -431,6 +453,7 @@ class Update(enum.Flag):
     DEPS = enum.auto()
     FLAGS = enum.auto()
     MOUNTS = enum.auto()
+    PARAMS = enum.auto()
     # keep-sorted end
 
 
@@ -440,8 +463,9 @@ def update_conf(
     flags: dict[Flag, bool],
     depend: list[str],
     mount: list[Mount],
+    params: dict[Param, str],
 ) -> tuple[abc.Sequence[str], Update]:
-    r"""Set flags, and add dependencies and mounts to the jail's config.
+    r"""Set flags and params, and add dependencies and mounts to the config.
 
     It normalizes boolean flags to the short form, `<flag>;` to enable and
     `<noflag>;` to disable, e.g. `allow.mount;` and `allow.nomount;`. Changed
@@ -461,11 +485,17 @@ def update_conf(
         mount = "<src> $path/<rel_dest> nullfs <opts> 0 0";
         mount += "<src> $path/<rel_dest> nullfs <opts> 0 0";
 
+    A param with a new value replaces every statement of the param with a
+    canonical one, inserted before the closing brace:
+
+        children.max = "1";
+
     Args:
         lines: config lines, each ending in '\n'.
         flags: desired flag states.
         depend: list of jails to add to the jail dependencies.
         mount: mount points to add.
+        params: desired param values.
 
     Returns:
         The updated lines along with the update mask, or lines unchanged with
@@ -489,7 +519,11 @@ def update_conf(
     if mount_lines != deps_lines:
         updates |= Update.MOUNTS
 
-    return mount_lines, updates
+    params_lines = _update_params(mount_lines, params)
+    if params_lines != mount_lines:
+        updates |= Update.PARAMS
+
+    return params_lines, updates
 
 
 def _update_flags(
@@ -709,6 +743,73 @@ def _insert_mounts(block: list[str], lines: list[str]) -> list[str]:
     idx = _find_closing_brace_insert_position(lines)
 
     return [*lines[:idx], *block, *lines[idx:]]
+
+
+def _update_params(
+    lines: abc.Sequence[str], params: dict[Param, str]
+) -> abc.Sequence[str]:
+    """Set params to the desired values and return updated or unmodified lines.
+
+    A param is up to date if the last statement of the param in the config has
+    the desired value. Otherwise, all statements of the param are removed and
+    a canonical one is inserted before the closing brace.
+
+    Args:
+        lines: config lines.
+        params: desired param values.
+
+    Returns:
+        The updated lines, or lines unchanged if all params are up to date.
+
+    Raises:
+        LabError: there is no closing brace to insert at.
+    """
+    if not params:
+        return lines
+
+    current = _collect_params(lines)
+    changed = {p: v for p, v in params.items() if current.get(p) != v}
+    if not changed:
+        return lines
+
+    def keep(ln: str) -> bool:
+        pv = _parse_param(ln)
+        if pv is None:
+            return True
+        name, _ = pv
+        return name not in changed
+
+    new_lines = [ln for ln in lines if keep(ln)]
+    idx = _find_closing_brace_insert_position(new_lines)
+    block = [f"  {_param_statement(p, v)}\n" for p, v in changed.items()]
+    return [*new_lines[:idx], *block, *new_lines[idx:]]
+
+
+def _collect_params(
+    lines: abc.Sequence[str],
+) -> dict[Param, str]:
+    """Collect the value of every param from its last statement."""
+    params = {}
+    for line in lines:
+        pv = _parse_param(line)
+        if pv is None:
+            continue
+        name, value = pv
+        params[name] = value
+    return params
+
+
+def _param_statement(param: Param, value: str) -> str:
+    """Return the canonical statement that sets the param."""
+    return f'{param} = "{value}";'
+
+
+def _parse_param(line: str) -> tuple[Param, str] | None:
+    """Return the param and its stripped value that the line sets, or None."""
+    m = _PARAM_VALUE_RE.match(line)
+    if m is None:
+        return None
+    return Param(m.group("name")), m.group("value").strip()
 
 
 class JailCmd:
@@ -1194,12 +1295,33 @@ def _parse_module_param_mounts(
     return mounts
 
 
+def _parse_module_arg_param(params: dict[str, int | None]) -> dict[Param, str]:
+    """Convert the module's param option to a param map.
+
+    Ansible sets the options missing in the task to None. Such params are not
+    managed and are left out of the map.
+
+    Args:
+        params: map of param name to desired value.
+
+    Returns:
+        A map of param to the desired value as a string.
+    """
+    parsed = {}
+    for name, val in params.items():
+        if val is None:
+            continue
+        parsed[Param(name)] = str(val)
+    return parsed
+
+
 def run(module: basic.AnsibleModule) -> dict:
     """Run the module to update the configuration and mounts of the jail.
 
     It updates the configuration first and restarts the running jail if flags
-    change. Then it mounts the missing mounts in the running jail. It checks
-    the running jail for mount conflicts before it updates the configuration.
+    or params change. Then it mounts the missing mounts in the running jail. It
+    checks the running jail for mount conflicts before it updates the
+    configuration.
 
     Args:
         module: Ansible module with the task params.
@@ -1226,7 +1348,11 @@ def run(module: basic.AnsibleModule) -> dict:
     if mount_params := module.params.get("mount"):
         mounts = _parse_module_param_mounts(mount_params, jctl.jail_path)
 
-    if not flags and not depend and not mounts:
+    params = {}
+    if arg := module.params.get("param"):
+        params = _parse_module_arg_param(arg)
+
+    if not flags and not depend and not mounts and not params:
         return {}
 
     running = bool(mounts) and jctl.is_running()
@@ -1236,7 +1362,7 @@ def run(module: basic.AnsibleModule) -> dict:
         jctl.missing_mounts(mounts)
 
     result = _update_config(
-        module, jctl, flags=flags, depend=depend, mount=mounts
+        module, jctl, flags=flags, depend=depend, mount=mounts, params=params
     )
     if not running:
         return result
@@ -1272,8 +1398,9 @@ def _update_config(
     flags: dict[Flag, bool],
     depend: list[str],
     mount: list[Mount],
+    params: dict[Param, str],
 ) -> dict[str, typing.Any]:
-    """Update the jail config and restart the jail if flags change.
+    """Update the jail config and restart the jail if flags or params change.
 
     Args:
         module: Ansible module with the task params.
@@ -1281,6 +1408,7 @@ def _update_config(
         flags: desired flag states.
         depend: list of jails to add to the jail dependencies.
         mount: mount points to add.
+        params: desired param values.
 
     Returns:
         The module state change and diff, or an empty dict if the config is
@@ -1294,7 +1422,7 @@ def _update_config(
         lines = f.readlines()
 
     new_lines, updates = update_conf(
-        lines, flags=flags, depend=depend, mount=mount
+        lines, flags=flags, depend=depend, mount=mount, params=params
     )
     if not updates:
         return {}
@@ -1312,7 +1440,9 @@ def _update_config(
         return result
 
     try:
-        jctl.write_config(new_lines, Update.FLAGS in updates)
+        jctl.write_config(
+            new_lines, Update.FLAGS in updates or Update.PARAMS in updates
+        )
     except JailStartError as err:
         err.set_result(result)
         raise
@@ -1339,6 +1469,10 @@ def main() -> None:
                     dest=dict(type="str", required=True),
                     mode=dict(type="str", choices=["ro", "rw"], required=True),
                 ),
+            ),
+            param=dict(
+                type="dict",
+                options={p: dict(type="int") for p in Param},
             ),
             # keep-sorted end
         ),

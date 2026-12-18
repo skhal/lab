@@ -83,7 +83,8 @@ DOCUMENTATION:
           file, one per line, with the destination relative to the jail path,
           e.g. C(mount += "/src $path/dest nullfs ro 0 0";).
         - Mount the missing mounts in a running jail with mount(8), unless a
-          change in O(flags) restarts the jail, which mounts them on start.
+          change in O(flags) or O(param) restarts the jail, which mounts them on
+          start.
         - Fail if two mounts share a destination, or a mount conflicts with one
           at the same destination in the configuration file or in the running
           jail. Mounts conflict if their sources differ, or the existing mount
@@ -110,6 +111,23 @@ DOCUMENTATION:
             - ro
             - rw
           required: true
+    param:
+      description:
+        - Integer jail parameters, such as C(children.max).
+        - Replace every statement of a requested parameter with one in canonical
+          form, e.g. C(children.max = "1";), unless the configuration already
+          sets the value.
+        - A change restarts the running jail.
+      type: dict
+      suboptions:
+        children.max:
+          description:
+            - Update C(children.max).
+          type: int
+        enforce_statfs:
+          description:
+            - Update C(enforce_statfs).
+          type: int
   requirements:
     - jail configuration file must exist at /etc/jail.conf.d/<name>.conf
     - /usr/sbin/jail (pkg: FreeBSD-jail)
@@ -132,3 +150,11 @@ EXAMPLES: |
         - src: /usr/ports/distfiles
           dest: usr/ports/distfiles
           mode: ro
+
+  # Set integer jail params in the "example" jail.
+  - name: Allow child jails
+    lab.jail.jail_conf:
+      name: example
+      param:
+        children.max: 1
+        enforce_statfs: 1

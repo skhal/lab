@@ -450,7 +450,11 @@ def test_flag_enable(conf: str, want: Want):
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={jail_conf.Flag._TEST: True}, depend=[], mount=[]
+        lines,
+        flags={jail_conf.Flag._TEST: True},
+        depend=[],
+        mount=[],
+        params={},
     )
 
     assert got == want.data.splitlines(keepends=True)
@@ -486,7 +490,7 @@ example {{
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={flag: True}, depend=[], mount=[]
+        lines, flags={flag: True}, depend=[], mount=[], params={}
     )
 
     assert got == want.splitlines(keepends=True)
@@ -647,7 +651,11 @@ def test_flag_disable(conf: str, want: Want):
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={jail_conf.Flag._TEST: False}, depend=[], mount=[]
+        lines,
+        flags={jail_conf.Flag._TEST: False},
+        depend=[],
+        mount=[],
+        params={},
     )
 
     assert got == want.data.splitlines(keepends=True)
@@ -685,7 +693,7 @@ example {{
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={flag: False}, depend=[], mount=[]
+        lines, flags={flag: False}, depend=[], mount=[], params={}
     )
 
     assert got == want.splitlines(keepends=True)
@@ -1074,7 +1082,7 @@ def test_depend(conf: str, depend: list[str], want: Want):
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={}, depend=depend, mount=[]
+        lines, flags={}, depend=depend, mount=[], params={}
     )
 
     assert got == want.data.splitlines(keepends=True)
@@ -1085,7 +1093,9 @@ def test_depend_no_insert_position():
     lines = ["example;\n"]
 
     with pytest.raises(error.LabError, match="closing brace"):
-        jail_conf.update_conf(lines, flags={}, depend=["a"], mount=[])
+        jail_conf.update_conf(
+            lines, flags={}, depend=["a"], mount=[], params={}
+        )
 
 
 def test_flag_and_depend():
@@ -1104,7 +1114,11 @@ example {
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={jail_conf.Flag._TEST: True}, depend=["a"], mount=[]
+        lines,
+        flags={jail_conf.Flag._TEST: True},
+        depend=["a"],
+        mount=[],
+        params={},
     )
 
     assert got == want.splitlines(keepends=True)
@@ -1222,7 +1236,11 @@ def test_update_conf_mount(
     lines = conf.splitlines(keepends=True)
 
     got, updates = jail_conf.update_conf(
-        lines, flags={}, depend=[], mount=[_mount(*m) for m in mounts]
+        lines,
+        flags={},
+        depend=[],
+        mount=[_mount(*m) for m in mounts],
+        params={},
     )
 
     assert got == want.data.splitlines(keepends=True)
@@ -1267,9 +1285,253 @@ example {
             flags={},
             depend=[],
             mount=[_mount(*mount_args)],
+            params={},
         )
 
     assert str(exc_info.value) == want
+
+
+_STATFS = jail_conf.Param.ENFORCE_STATFS
+_CHILDREN = jail_conf.Param.CHILDREN_MAX
+
+_TEST_UPDATE_CONF_PARAM_PARAMS = [
+    pytest.param(
+        """\
+example {
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = "1";
+}
+""",
+            updates=jail_conf.Update.PARAMS,
+        ),
+        id="add param",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = "2";
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = "1";
+}
+""",
+            updates=jail_conf.Update.PARAMS,
+        ),
+        id="change value",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = 2;
+  path = "/jail/example";
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  path = "/jail/example";
+  enforce_statfs = "1";
+}
+""",
+            updates=jail_conf.Update.PARAMS,
+        ),
+        id="move changed param before closing brace",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = "0";
+  enforce_statfs = '2';
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = "1";
+}
+""",
+            updates=jail_conf.Update.PARAMS,
+        ),
+        id="replace duplicates",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = "1";
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = "1";
+}
+""",
+        ),
+        id="same value double quoted",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = '1';
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = '1';
+}
+""",
+        ),
+        id="same value single quoted",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = 1;
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = 1;
+}
+""",
+        ),
+        id="same value unquoted",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs=1 ;
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs=1 ;
+}
+""",
+        ),
+        id="same value with whitespace",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = "0";
+  enforce_statfs = "1";
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = "0";
+  enforce_statfs = "1";
+}
+""",
+        ),
+        id="same value in last duplicate",
+    ),
+    pytest.param(
+        """\
+example {
+  enforce_statfs = "1";
+  children.max = "2";
+}
+""",
+        {_CHILDREN: "2", _STATFS: "1"},
+        Want(
+            data="""\
+example {
+  enforce_statfs = "1";
+  children.max = "2";
+}
+""",
+        ),
+        id="same values in different order",
+    ),
+    pytest.param(
+        """\
+example {
+  children.max = "2";
+}
+""",
+        {_STATFS: "1"},
+        Want(
+            data="""\
+example {
+  children.max = "2";
+  enforce_statfs = "1";
+}
+""",
+            updates=jail_conf.Update.PARAMS,
+        ),
+        id="keep unmanaged param",
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "conf,params,want",
+    _TEST_UPDATE_CONF_PARAM_PARAMS,
+)
+def test_update_conf_param(
+    conf: str, params: dict[jail_conf.Param, str], want: Want
+):
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(
+        lines, flags={}, depend=[], mount=[], params=params
+    )
+
+    assert got == want.data.splitlines(keepends=True)
+    assert updates == want.updates
+
+
+def test_update_conf_param_no_insert_position():
+    lines = ["example;\n"]
+
+    with pytest.raises(error.LabError, match="closing brace"):
+        jail_conf.update_conf(
+            lines, flags={}, depend=[], mount=[], params={_STATFS: "1"}
+        )
+
+
+def test_update_conf_depend_keeps_param():
+    conf = """\
+example {
+  enforce_statfs = "1";
+}
+"""
+    want = """\
+example {
+  enforce_statfs = "1";
+  depend = "a";
+}
+"""
+    lines = conf.splitlines(keepends=True)
+
+    got, updates = jail_conf.update_conf(
+        lines, flags={}, depend=["a"], mount=[], params={_STATFS: "1"}
+    )
+
+    assert got == want.splitlines(keepends=True)
+    assert updates == jail_conf.Update.DEPS
 
 
 _CmdResult = tuple[int, str, str] | list[tuple[int, str, str]]
@@ -1333,6 +1595,7 @@ def new_fake(
     flags: dict[str, bool | None] | None = None,
     depend: list[str] | None = None,
     mount: list[dict] | None = None,
+    params: dict[str, int | None] | None = None,
     check_mode: bool = False,
     fail: frozenset[str] = frozenset(),
     cmd_result: dict[tuple[str, ...], _CmdResult] | None = None,
@@ -1346,6 +1609,7 @@ def new_fake(
             "flags": flags,
             "depend": depend,
             "mount": mount,
+            "param": params,
         },
         check_mode=check_mode,
         fail=fail,
@@ -1787,6 +2051,89 @@ example {
 }
 """
     )
+
+
+_CONF_ENFORCE_STATFS = """\
+example {
+  # flags
+  enforce_statfs = "1";
+}
+"""
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_param_restarts_running_jail():
+    fake = new_fake(params={"children.max": None, "enforce_statfs": 1})
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == [
+        "jail",
+        "jls",
+        "service onestop",
+        "atomic_move",
+        "service onestart",
+    ]
+    assert _read_conf() == _CONF_ENFORCE_STATFS
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_param_does_not_start_stopped_jail():
+    fake = new_fake(params={"enforce_statfs": 1}, fail=frozenset({"jls"}))
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert fake.calls == ["jail", "jls", "atomic_move"]
+    assert _read_conf() == _CONF_ENFORCE_STATFS
+
+
+@pytest.mark.usefixtures("fake_conf")
+def test_run_param_check_mode():
+    fake = new_fake(params={"enforce_statfs": 1}, check_mode=True)
+
+    res = jail_conf.run(fake.module)
+
+    assert res["changed"]
+    assert res["diff"] == _conf_diff(_CONF, _CONF_ENFORCE_STATFS)
+    assert fake.calls == []
+    assert _read_conf() == _CONF
+
+
+@pytest.mark.parametrize(
+    "fake_conf",
+    [
+        pytest.param(_CONF_ENFORCE_STATFS),
+    ],
+    indirect=True,
+)
+def test_run_param_noop(fake_conf: str):
+    fake = new_fake(params={"enforce_statfs": 1})
+
+    res = jail_conf.run(fake.module)
+
+    assert res == {}
+    assert fake.calls == []
+    assert _read_conf() == fake_conf
+
+
+@pytest.mark.usefixtures("fake_conf")
+@pytest.mark.parametrize(
+    "params",
+    [
+        pytest.param({}, id="param omitted"),
+        pytest.param({"enforce_statfs": None}, id="param unset"),
+    ],
+)
+def test_run_no_params(params: dict[str, int | None]):
+    fake = new_fake(params=params)
+
+    res = jail_conf.run(fake.module)
+
+    assert res == {}
+    assert fake.calls == []
+    assert _read_conf() == _CONF
 
 
 _JAIL_EXHIBIT = ("/usr/sbin/jail", "-e", "\x1f")
