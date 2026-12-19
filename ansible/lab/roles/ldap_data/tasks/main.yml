@@ -16,7 +16,25 @@
         state: present
 
 - name: Add entries
-  ansible.builtin.include_tasks: _add_entry.yml
+  become: true # to start TLS
+  vars:
+    _reserved: ["dn", "objectClass"]
+  community.general.ldap_entry:
+    server_uri: "{{ ldap_data_uri }}"
+    bind_dn: "{{ ldap_data_bind_dn }}"
+    bind_pw: "{{ ldap_data_bind_pw }}"
+    start_tls: true
+    validate_certs: true
+    # --- record
+    dn: "{{ _entry.dn }}"
+    objectClass: "{{ _entry.objectClass }}"
+    attributes: >-
+      {{
+        _entry
+          | dict2items
+          | rejectattr('key', 'in', _reserved)
+          | items2dict
+      }}
   loop: "{{ ldap_data_entries }}"
   loop_control:
     loop_var: _entry
