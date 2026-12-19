@@ -4,13 +4,6 @@
 # license that can be found in the LICENSE file.
 
 ---
-- name: "Start jail"
-  become: true
-  ansible.builtin.service:
-    name: jail
-    state: started
-  listen: "start_jail"
-
 - name: "Snapshot dataset"
   vars:
     _snapshot: "{{ jail_template_zfs_dataset }}@{{ '%Y-%m-%d-%T' | strftime }}"
