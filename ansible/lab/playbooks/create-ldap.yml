@@ -30,7 +30,7 @@
   hosts: ldap.lab.net
   tags: create-ldap-db
   roles:
-    - role: ldap_data
+    - role: lab.infra.ldap_data
 
 - name: Configure PAM with LDAP
   hosts: jails,!infra
