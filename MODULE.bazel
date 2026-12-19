@@ -35,9 +35,9 @@ single_version_override(
     module_name = "rules_java",
     patch_strip = 1,
     patches = [
-        "//third_party/patch/rules_java/9.9.0:0001-exclude-man-pages-from-jdk-lib.patch",
+        "//third_party/patch/rules_java/10.0.0:0001-exclude-man-pages-from-jdk-lib.patch",
     ],
-    version = "9.9.0",
+    version = "10.0.0",
 )
 
 # Lab runs Bazel in a FreeBSD jail using Linux Binary Compatibility:
