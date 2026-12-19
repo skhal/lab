@@ -1400,7 +1400,8 @@ def run(module: basic.AnsibleModule) -> dict:
     return dict(changed=True, diff=diffs)
 
 
-def _update_config(
+# Keyword-only args carry the desired config state.
+def _update_config(  # noqa: PLR0913
     module: basic.AnsibleModule,
     jctl: JailControl,
     *,
