@@ -46,12 +46,6 @@
         depend: ldap
       delegate_to: nuc.lab.net
 
-- name: Configure client
-  hosts: nuc.lab.net
-  tags: create-ldap-client
-  roles:
-    - role: lab.infra.ldap_client
-
 # Search LDAP on the LDAP server to keep LDAP tools off the jail host.
 - name: Set up LDAP user home folders
   hosts: nuc.lab.net
