@@ -52,49 +52,49 @@
   roles:
     - role: lab.infra.ldap_client
 
-# Search LDAP after ldap_client configures the host for it.
+# Search LDAP on the LDAP server to keep LDAP tools off the jail host.
 - name: Set up LDAP user home folders
   hosts: nuc.lab.net
   tags: create-ldap-homedir
   vars:
     # ldap_users maps LDAP user names to their uid, gid, and home folder.
     ldap_users: >-
-      {{
-        (ldap_users_task.stdout | from_yaml or {})
-        if ldap_users_task is succeeded
-        else {}
-      }}
+      {%- set users = {} -%}
+      {%- for user in ldap_users_task.results -%}
+      {%-   set _ = users.update({user.uid: {
+              'uid': user.uidNumber | int,
+              'gid': user.gidNumber | int,
+              'homedir': user.homeDirectory,
+            }}) -%}
+      {%- endfor -%}
+      {{ users }}
   pre_tasks:
-    # Print one YAML line per user: `<name>: {uid, gid, homedir}`.
-    - name: Collect users
-      ansible.builtin.shell:
-        cmd: |
-          set -eo pipefail
-          ldapsearch \
-              -x \
-              -ZZ \
-              -b 'ou=people,dc=lab,dc=net' \
-              -LLL \
-              -o ldif-wrap=no \
-              '(&(homedirectory=*)(!(uid={{ ansible_user }})))' \
-              uid uidNumber gidNumber homeDirectory \
-            | awk -F ': ' '
-                function emit() {
-                  if (uid != "")
-                    printf "%s: {uid: %s, gid: %s, homedir: \"%s\"}\n",
-                      uid, uidn, gidn, home
-                  uid = uidn = gidn = home = ""
-                }
-                $1 == "uid" { uid = $2 }
-                $1 == "uidNumber" { uidn = $2 }
-                $1 == "gidNumber" { gidn = $2 }
-                $1 == "homeDirectory" { home = $2 }
-                /^$/ { emit() }
-                END { emit() }
-              '
-      changed_when: false
-      ignore_errors: true
-      register: ldap_users_task
+    - name: Search users
+      delegate_to: ldap.lab.net
+      vars:
+        _pkg:
+          - py312-python-ldap
+      block:
+        - name: Install {{ _pkg | join(',') }}
+          become: true
+          community.general.pkgng:
+            name: "{{ _pkg }}"
+            state: present
+
+        # Bind anonymously over the local socket: no TLS or credentials.
+        - name: Collect users
+          community.general.ldap_search:
+            server_uri: ldapi://%2Fvar%2Frun%2Fopenldap%2Fldapi
+            bind_dn: ""
+            dn: ou=people,dc=lab,dc=net
+            scope: children
+            filter: (&(homeDirectory=*)(!(uid={{ ansible_user }})))
+            attrs:
+              - uid
+              - uidNumber
+              - gidNumber
+              - homeDirectory
+          register: ldap_users_task
   roles:
     - role: lab.zfs.zfs_homedir
       vars:
