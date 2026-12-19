@@ -45,34 +45,3 @@
         name: sshd_enable
         value: true
         path: "{{ jail_template_zfs_dset_task.mountpoint }}/etc/rc.conf"
-
-- name: Configure jail service
-  vars:
-    _conf_file: /etc/jail.conf
-    _rc_file: /etc/rc.conf.d/jail
-  block:
-    - name: Create {{ _conf_file }}
-      become: true
-      vars:
-        _jailbase: "{{ jail_template_zfs_dset_task.mountpoint | dirname }}"
-      ansible.builtin.template:
-        src: "{{ _conf_file | relpath('/') }}.j2"
-        dest: "{{ _conf_file }}"
-        owner: root
-        group: wheel
-        mode: u=rw,g=r,o=r
-        validate: /usr/sbin/jail -f %s -e ' '
-
-    - name: Enable jail service
-      become: true
-      community.general.sysrc:
-        name: jail_enable
-        value: true
-        path: "{{ _rc_file }}"
-
-    - name: Stop jails in reverse order
-      become: true
-      community.general.sysrc:
-        name: jail_reverse_stop
-        value: true
-        path: "{{ _rc_file }}"

@@ -1,0 +1,9 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# jail_service_jail_dir is the folder that holds the jails, one subfolder per
+# jail. jail.conf sets each jail path to <jail_service_jail_dir>/<name>.
+jail_service_jail_dir: "{{ undef(hint='jails parent folder') }}"

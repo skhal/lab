@@ -19,7 +19,7 @@ exec.stop = "/bin/sh /etc/rc.shutdown";
 host.hostname = "${name}.lab.net";
 mount = "/home/{{ ansible_user }} $path/home/{{ ansible_user }} nullfs rw 0 0";
 mount.devfs;
-path = "{{ _jailbase }}/${name}";
+path = "{{ jail_service_jail_dir }}/${name}";
 vnet;
 {# keep-sorted end #}
 
