@@ -12,12 +12,14 @@ on:
     - '.github/actions/setup-poetry/**'
     - '.github/workflows/ansible_lint_ci.yml'
     - 'ansible/**'
+    - 'home/ansible/lab-siblings'
   pull_request:
     branches: ["main"]
     paths:
     - '.github/actions/setup-poetry/**'
     - '.github/workflows/ansible_lint_ci.yml'
     - 'ansible/**'
+    - 'home/ansible/lab-siblings'
   schedule:
   # Everyday Monday at 6:00 UTC
   - cron: '0 6 * * MON'
@@ -96,18 +98,20 @@ jobs:
         key: >-
           collections-${{ matrix.path }}-${{ hashFiles(
           format('{0}/requirements.yml', matrix.path),
-          'ansible/collections/ansible_collections/lab/*/galaxy.yml') }}
+          'ansible/collections/ansible_collections/lab/*/galaxy.yml',
+          'home/ansible/lab-siblings') }}
 
     # A collection installs the dependencies from its galaxy.yml, with only
     # .collections on the path, see its ansible.cfg. It passes the sibling
     # lab.* dependencies as folders, or ansible-galaxy looks them up on Galaxy.
-    # A project installs its requirements.yml. With a cache hit, it finds them
-    # installed and returns.
+    # home/ansible/lab-siblings lists them with indirect dependencies, such as
+    # lab.general from lab.jail. A project installs its requirements.yml. With
+    # a cache hit, it finds them installed and returns.
     - name: Install Collections
       working-directory: ${{ matrix.path }}
       run: |
         if [ -f galaxy.yml ]; then
-          siblings=$(sed -n 's,^ *lab\.\([a-z_]*\):.*,../\1,p' galaxy.yml)
+          siblings=$(sh "${GITHUB_WORKSPACE}/home/ansible/lab-siblings" .)
           # shellcheck disable=SC2086 # split siblings into arguments
           ANSIBLE_COLLECTIONS_PATH=.collections poetry run \
             ansible-galaxy collection install . ${siblings} -p .collections

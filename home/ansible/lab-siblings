@@ -1,0 +1,51 @@
+#!/bin/sh
+#
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+#
+# lab-siblings prints the folders of the sibling lab.* collections that the
+# collection at <path> depends on in galaxy.yml, directly or indirectly, one
+# per line. ansible-galaxy installs them from these folders, or it looks them
+# up on Galaxy.
+
+set -eu
+
+if [ $# -ne 1 ]; then
+  echo "usage: lab-siblings <path>" >&2
+  exit 2
+fi
+
+root=$(cd "$1/.." && pwd)
+name=$(basename "$(cd "$1" && pwd)")
+
+# deps prints the names of the lab.* dependencies of the collection $1.
+deps() {
+  galaxy=${root}/$1/galaxy.yml
+  if [ ! -f "${galaxy}" ]; then
+    echo "lab-siblings: ${galaxy}: no such file" >&2
+    exit 1
+  fi
+  sed -n 's,^ *lab\.\([a-z_]*\):.*,\1,p' "${galaxy}"
+}
+
+siblings=
+queue=$(deps "${name}")
+while :; do
+  # shellcheck disable=SC2086 # split queue into names
+  set -- ${queue}
+  [ $# -gt 0 ] || break
+  dep=$1
+  shift
+  queue=$*
+  case " ${siblings} " in
+    *" ${dep} "*) continue ;;
+  esac
+  siblings="${siblings} ${dep}"
+  queue="${queue} $(deps "${dep}")"
+done
+
+for dep in ${siblings}; do
+  echo "${root}/${dep}"
+done

@@ -75,10 +75,10 @@ INSTALL_COLLECTION: .NOTMAIN .USE
 	@touch ${.TARGET}
 
 # SIBLINGS.<target> lists the folders of the sibling lab.* collections from
-# galaxy.yml. Their galaxy.yml files are sources to install their dependencies.
+# galaxy.yml, with indirect dependencies, such as lab.general from lab.jail.
+# Their galaxy.yml files are sources to install their dependencies.
 .for collection in ${INSTALL_COLLECTIONS}
-SIBLINGS.${collection} != sed -n \
-	's,^ *lab\.\([a-z_]*\):.*,${collection:H:H}/\1,p' ${collection:H}/galaxy.yml
+SIBLINGS.${collection} != sh ${.PARSEDIR}/lab-siblings ${collection:H}
 ${collection}: ${GALAXY} ${SIBLINGS.${collection}:@s@$s/galaxy.yml@} \
 	INSTALL_COLLECTION
 .endfor
