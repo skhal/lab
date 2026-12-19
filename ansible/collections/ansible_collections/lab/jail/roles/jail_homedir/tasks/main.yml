@@ -1,0 +1,66 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# Run the role on the host that manages jails.
+---
+- name: Mount home folders
+  when: jail_homedir_paths | length > 0
+  vars:
+    # Unicode unit separator U+001F splits jail params in `jail -e`.
+    _sep: "\x1F"
+    # home folders mount read-write at the same path inside the jail.
+    _mounts: >-
+      {{
+        jail_homedir_paths
+          | map('community.general.dict_kv', 'src')
+          | zip(
+              jail_homedir_paths
+                | map('regex_replace', '^/+', '')
+                | map('community.general.dict_kv', 'dest')
+            )
+          | map('combine', {'mode': 'rw'})
+      }}
+  block:
+    - name: Collect jail params
+      ansible.builtin.command:
+        argv:
+          - jail
+          - -e
+          - "{{ _sep }}"
+      changed_when: false
+      register: jail_homedir_jail_params_task
+
+    # jail_conf requires existing mount destinations.
+    - name: Create home folders in jails
+      loop: "{{ jail_homedir_hostnames | product(_mounts) }}"
+      loop_control:
+        loop_var: _item_jail_mount
+        label: "{{ _jail }}:{{ _item_jail_mount[1].src }}"
+      vars:
+        _jail: "{{ _item_jail_mount[0] | split('.') | first }}"
+        _jail_path: >-
+          {{
+            jail_homedir_jail_params_task.stdout_lines
+              | select('match', 'name=' ~ _jail ~ _sep)
+              | first
+              | split(_sep)
+              | select('match', 'path=')
+              | first
+              | regex_replace('^path=', '')
+          }}
+      become: true
+      ansible.builtin.file:
+        path: "{{ _jail_path }}/{{ _item_jail_mount[1].dest }}"
+        state: directory
+        mode: "0755"
+
+    - name: Configure jail mounts
+      loop: "{{ jail_homedir_hostnames }}"
+      loop_control:
+        loop_var: _item_hostname
+      become: true
+      lab.jail.jail_conf:
+        name: "{{ _item_hostname | split('.') | first }}"
+        mount: "{{ _mounts }}"

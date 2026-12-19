@@ -1,0 +1,14 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+# keep-sorted start newline_separated=yes
+# jail_homedir_hostnames lists the jails to mount the home folders in.
+jail_homedir_hostnames: []
+
+# jail_homedir_paths lists the home folders to mount in each jail at the same
+# path.
+jail_homedir_paths: []
+# keep-sorted end

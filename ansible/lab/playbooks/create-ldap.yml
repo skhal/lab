@@ -4,18 +4,20 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-ldap • setup OpenLDAP server
+#   create-ldap • set up an OpenLDAP server
 #
 # SYNOPSIS
 #   ansible-playbook ./playbooks/create-ldap.yml
 #
 # DESCRIPTION
 #   create-ldap sets up an OpenLDAP server with TLS and integrates PAM with
-#   LDAP on cluster.
+#   LDAP on the cluster.
 #
 #   Run `lab.infra.ldap_server` role to install OpenLDAP and create
 #   `ldap:ldap` user before `lab.infra.pki_cert` role to generate a TLS
 #   certificate owned by `ldap:ldap` user.
+#
+#   Mount LDAP user home folders in jails on the jail host.
 ---
 - name: Create LDAP server
   hosts: ldap.lab.net
@@ -46,13 +48,39 @@
 
 - name: Configure client
   hosts: nuc.lab.net
+  tags: create-ldap-client
   roles:
     - role: lab.infra.ldap_client
-  post_tasks:
-    - name: Mount user home in clients
+
+# Search LDAP after ldap_client configures the host for it.
+- name: Mount LDAP user home folders in jails
+  hosts: nuc.lab.net
+  tags: create-ldap-homedir
+  pre_tasks:
+    - name: Collect user home folders
+      ansible.builtin.shell:
+        cmd: |
+          set -eo pipefail
+          ldapsearch \
+              -x \
+              -ZZ \
+              -b 'ou=people,dc=lab,dc=net' \
+              -LLL \
+              '(&(homedirectory=*)(!(uid={{ ansible_user }})))' \
+              homedirectory \
+            | grep homeDirectory: \
+            | cut -d ' ' -f 2
+      changed_when: false
+      ignore_errors: true
+      register: ldap_user_homes_task
+  roles:
+    - role: lab.jail.jail_homedir
       vars:
-        ldap_client_hostnames: >
+        jail_homedir_hostnames: >
           {{ query('inventory_hostnames', 'jails,!infra') }}
-      ansible.builtin.include_role:
-        name: lab.infra.ldap_client
-        tasks_from: mount_homedir
+        jail_homedir_paths: >-
+          {{
+            ldap_user_homes_task.stdout_lines
+            if ldap_user_homes_task is succeeded
+            else []
+          }}
