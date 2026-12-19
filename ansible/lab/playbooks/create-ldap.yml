@@ -17,7 +17,7 @@
 #   `ldap:ldap` user before `lab.infra.pki_cert` role to generate a TLS
 #   certificate owned by `ldap:ldap` user.
 #
-#   Mount LDAP user home folders in jails on the jail host.
+#   Create LDAP user home folders on the jail host and mount them in jails.
 ---
 - name: Create LDAP server
   hosts: ldap.lab.net
@@ -53,11 +53,20 @@
     - role: lab.infra.ldap_client
 
 # Search LDAP after ldap_client configures the host for it.
-- name: Mount LDAP user home folders in jails
+- name: Set up LDAP user home folders
   hosts: nuc.lab.net
   tags: create-ldap-homedir
+  vars:
+    # ldap_users maps LDAP user names to their uid, gid, and home folder.
+    ldap_users: >-
+      {{
+        (ldap_users_task.stdout | from_yaml or {})
+        if ldap_users_task is succeeded
+        else {}
+      }}
   pre_tasks:
-    - name: Collect user home folders
+    # Print one YAML line per user: `<name>: {uid, gid, homedir}`.
+    - name: Collect users
       ansible.builtin.shell:
         cmd: |
           set -eo pipefail
@@ -66,21 +75,33 @@
               -ZZ \
               -b 'ou=people,dc=lab,dc=net' \
               -LLL \
+              -o ldif-wrap=no \
               '(&(homedirectory=*)(!(uid={{ ansible_user }})))' \
-              homedirectory \
-            | grep homeDirectory: \
-            | cut -d ' ' -f 2
+              uid uidNumber gidNumber homeDirectory \
+            | awk -F ': ' '
+                function emit() {
+                  if (uid != "")
+                    printf "%s: {uid: %s, gid: %s, homedir: \"%s\"}\n",
+                      uid, uidn, gidn, home
+                  uid = uidn = gidn = home = ""
+                }
+                $1 == "uid" { uid = $2 }
+                $1 == "uidNumber" { uidn = $2 }
+                $1 == "gidNumber" { gidn = $2 }
+                $1 == "homeDirectory" { home = $2 }
+                /^$/ { emit() }
+                END { emit() }
+              '
       changed_when: false
       ignore_errors: true
-      register: ldap_user_homes_task
+      register: ldap_users_task
   roles:
+    - role: lab.zfs.zfs_homedir
+      vars:
+        zfs_homedir_spec: "{{ ldap_users }}"
     - role: lab.jail.jail_homedir
       vars:
         jail_homedir_hostnames: >
           {{ query('inventory_hostnames', 'jails,!infra') }}
         jail_homedir_paths: >-
-          {{
-            ldap_user_homes_task.stdout_lines
-            if ldap_user_homes_task is succeeded
-            else []
-          }}
+          {{ ldap_users.values() | map(attribute='homedir') | list }}
