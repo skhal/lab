@@ -4,8 +4,10 @@
 # license that can be found in the LICENSE file.
 
 ---
-- name: Add {{ _entry.name }}
+- name: Add entry
   become: true # to start TLS
+  vars:
+    _reserved: ["dn", "objectClass"]
   community.general.ldap_entry:
     server_uri: "{{ ldap_data_uri }}"
     bind_dn: "{{ ldap_data_bind_dn }}"
@@ -15,18 +17,10 @@
     # --- record
     dn: "{{ _entry.dn }}"
     objectClass: "{{ _entry.objectClass }}"
-    attributes:
-      # keep-sorted start
-      cn: "{{ _entry.cn | default(omit) }}"
-      dc: "{{ _entry.dc | default(omit) }}"
-      description: "{{ _entry.description | default(omit) }}"
-      gecos: "{{ _entry.gecos | default(omit) }}"
-      gidNumber: "{{ _entry.gidNumber | default(omit) }}"
-      homeDirectory: "{{ _entry.homeDirectory | default(omit) }}"
-      loginShell: "{{ _entry.loginShell | default(omit) }}"
-      memberUid: "{{ _entry.memberUid | default(omit) }}"
-      o: "{{ _entry.o | default(omit) }}"
-      ou: "{{ _entry.ou | default(omit) }}"
-      uid: "{{ _entry.uid | default(omit) }}"
-      uidNumber: "{{ _entry.uidNumber | default(omit) }}"
-      # keep-sorted end
+    attributes: >-
+      {{
+        _entry
+          | dict2items
+          | rejectattr('key', 'in', _reserved)
+          | items2dict
+      }}

@@ -5,34 +5,29 @@
 
 ---
 ldap_data_entries:
-  - name: root node
-    dn: dc=lab,dc=net
+  - dn: dc=lab,dc=net
     dc: lab
     objectClass:
       - dcObject
       - organization
     description: Research & Development lab
     o: Research Lab
-  - name: people tree
-    dn: ou=people,dc=lab,dc=net
+  - dn: ou=people,dc=lab,dc=net
     ou: people
     objectClass: organizationalUnit
     description: people in the lab
-  - name: groups tree
-    dn: ou=groups,dc=lab,dc=net
+  - dn: ou=groups,dc=lab,dc=net
     ou: groups
     objectClass: organizationalUnit
     description: groups in the lab
-  - name: op group
-    dn: cn=op,ou=groups,dc=lab,dc=net
+  - dn: cn=op,ou=groups,dc=lab,dc=net
     cn: op
     objectClass:
       - top
       - posixGroup
     gidNumber: 1001
     memberUid: op
-  - name: op user
-    dn: uid=op,ou=people,dc=lab,dc=net
+  - dn: uid=op,ou=people,dc=lab,dc=net
     cn: op
     objectClass:
       - top
@@ -45,16 +40,14 @@ ldap_data_entries:
     loginShell: /bin/tcsh
     gecos: Operator
     description: Operator
-  - name: skhalatyan group
-    dn: cn=skhalatyan,ou=groups,dc=lab,dc=net
+  - dn: cn=skhalatyan,ou=groups,dc=lab,dc=net
     cn: skhalatyan
     objectClass:
       - top
       - posixGroup
     gidNumber: 10001
     memberUid: skhalatyan
-  - name: skhalatyan user
-    dn: uid=skhalatyan,ou=people,dc=lab,dc=net
+  - dn: uid=skhalatyan,ou=people,dc=lab,dc=net
     cn: skhalatyan
     objectClass:
       - top
@@ -66,8 +59,7 @@ ldap_data_entries:
     homeDirectory: /home/skhalatyan
     loginShell: /bin/tcsh
     description: Samvel Khalatyan account
-  - name: ssh group
-    dn: cn=ssh,ou=groups,dc=lab,dc=net
+  - dn: cn=ssh,ou=groups,dc=lab,dc=net
     cn: ssh
     objectClass:
       - top
