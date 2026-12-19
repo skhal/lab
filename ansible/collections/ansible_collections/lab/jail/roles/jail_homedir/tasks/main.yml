@@ -6,7 +6,9 @@
 # Run the role on the host that manages jails.
 ---
 - name: Mount home folders
-  when: jail_homedir_paths | length > 0
+  when:
+    - jail_homedir_hostnames | length > 0
+    - jail_homedir_paths | length > 0
   vars:
     # Unicode unit separator U+001F splits jail params in `jail -e`.
     _sep: "\x1F"
@@ -31,6 +33,25 @@
           - "{{ _sep }}"
       changed_when: false
       register: jail_homedir_jail_params_task
+
+    - name: Jails must exist
+      vars:
+        _jails: >-
+          {{ jail_homedir_hostnames | map('split', '.') | map('first') }}
+        _known_jails: >-
+          {{
+            jail_homedir_jail_params_task.stdout_lines
+              | map('split', _sep)
+              | map('first')
+              | map('regex_replace', '^name=', '')
+          }}
+        _missing_jails: "{{ _jails | difference(_known_jails) }}"
+      ansible.builtin.assert:
+        that: _missing_jails | length == 0
+        fail_msg: >-
+          jails are missing from `jail -e`:
+          {{ _missing_jails | join(', ') }}
+        quiet: true
 
     # jail_conf requires existing mount destinations.
     - name: Create home folders in jails
