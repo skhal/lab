@@ -94,3 +94,30 @@ Use empty collections as default values.
 
 **Undef**: use `role_var: "{{ undef(hint='...') }}"` to mark required variables,
 such as `resolver_ip` (the `resolver` role must set a nameserver).
+
+## Dependencies
+
+Use `import_role` tasks instead of `meta/main.yml` dependencies.
+
+```yaml
+# roles/pf/tasks/main.yml
+- name: Enable routing gateway
+  ansible.builtin.import_role:
+    name: lab.general.routing
+  vars:
+    routing_gateway_enable: true
+
+- name: Enable PF log
+  ansible.builtin.import_role:
+    name: lab.general.pflog
+  vars:
+    pflog_enable: true
+```
+
+`meta/` is another flow, parallel to `tasks/`, and is easy to skip when
+reviewing the role.
+
+`import_role` shows where in the role's tasks the dependency runs.
+
+Ansible also silently skips a repeated meta dependency if it has the same
+parameters, whereas explicit imports don't.
