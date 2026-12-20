@@ -121,3 +121,20 @@ reviewing the role.
 
 Ansible also silently skips a repeated meta dependency if it has the same
 parameters, whereas explicit imports don't.
+
+## Composite role
+
+A composite role brings a group of roles to the host. It only imports component
+roles. It may have fixed variables on its `import_role` tasks, but has no
+variables, handlers, or meta dependencies of its own.
+
+Name composite roles with the `profile_` prefix instead of the domain name
+prefix to visually separate the composite and component roles:
+`lab.general.profile_base` instead of `lab.general.general_base`.
+
+```console
+% ls ./roles
+moused
+ntp
+profile_base
+```
