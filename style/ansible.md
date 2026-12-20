@@ -11,15 +11,58 @@
 
 # DESCRIPTION
 
-Ansible code lives under `ansible/`: projects, such as `ansible/lab/`, and
-the `lab.*` collections under `ansible/collections/`. This document lists
-the repository conventions. `ansible-lint` enforces most of the rest.
+Ansible code lives under `ansible/`. `lab.*` collections reside under
+`ansible/collections/`, and projects in the other folders, e.g. `ansible/lab/`.
 
-## Roles
+This document lists the repository conventions, and `ansible-lint` enforces
+most of the rest.
 
-A role is an aspect of the host: a function the host serves or a property
-it has, like a skill of an AI agent. The `roles` list of a play describes
-the host, not the steps to configure it:
+## Role
+
+A role is an aspect of the host. It is a function the host serves or a property
+it has, e.g. `lab.general.pf` or `lab.zfs.zfs_scrub`.
+
+**Noun**: name a role with a *noun* to complete one of the two sentences:
+
+- *the host is a ...*: name a function - `ldap_server`, `pki_ca`.
+
+- *the host has ...*: name a property - `ntp`, `timezone`, `zfs_scrub`.
+
+Read it as a statement about the host:
+
+- the host is an LDAP server.
+- the host has ZFS scrub enabled.
+- the host has a jail (not the host creates a jail).
+
+Do not name a role with a verb such as `create`, `install`, etc. The host has a
+jail; it does not create a jail.
+
+The action belongs in a task or a module. These are steps to bring the host to
+a desired state.
+
+**Singular**: a role covers a whole aspect, not a single item. Keep the name
+singular.
+
+**Unique**: a role name must be unique across all `lab.*` collections. Prefix
+it with its domain because Ansible does not scope variables by collection:
+`lab.zfs.zfs_service`, not `lab.zfs.service`. The latter would cause a variable
+collision with `lab.jail.service`.
+
+Tips:
+
+- Use full words that the domain uses, e.g. `service` as in `service(8)`,
+  not `svc`. Keep established abbreviations, e.g. `pkg`, `pki`, `dns`.
+
+- Do not name a role after the domain alone, e.g. `lab.zfs.zfs`. Its
+  `zfs_` prefix would cover the prefixes of the other roles in the domain:
+  `zfs_scrub_x` could belong to `zfs` or to `zfs_scrub`.
+
+- Do not skip `var-naming[no-role-prefix]` to keep a short role name: the
+  collision comes back.
+
+## Play
+
+A play describes the host, the properties it has or what it serves:
 
 ```yaml
 - name: Configure NUC
@@ -29,44 +72,25 @@ the host, not the steps to configure it:
     - role: lab.zfs.zfs_scrub
 ```
 
-The play reads: `nuc.lab.net` is a PKI CA and has ZFS scrub. The tasks
-inside a role are how the host gets there.
+It reads: `nuc.lab.net` is a PKI CA and has ZFS scrub.
 
-## Role names
+The play lists the roles, without `loop` and `include_role`.
 
-Name a role with a noun that completes "the host is a ..." or "the host
-has ...":
+## Variables
 
-- *is* names a function: `ldap_server`, `pki_ca`.
-- *has* names a property: `ntp`, `timezone`, `zfs_scrub`, `zfs_service`.
+Variables belong to roles. Tasks and templates use them.
 
-Do not name a role with a verb, e.g. `create` or `install`: an action
-belongs in a module or a task. Read the name as a statement about the host
-in `hosts`: a role that runs on a jail host and creates a jail says what
-the jail host has; it does not say that the host is a jail.
+List all variables in the role's `defaults/` with a short description in the
+attached comment. Give variables meaningful default values if possible.
 
-A role covers a whole aspect, not one item of it. Keep the name singular,
-take the items in a `<role>_spec` map keyed by the item name, and loop over
-the map inside the role, e.g. `zfs_dataset` with `zfs_dataset_spec`. The
-play stays a list of roles, without `include_role` and `loop`, and the spec
-can live in the inventory or in the play. Pass a one-entry map to configure
-a single item.
+Define or override variables in the inventory or in the play.
 
-The name must be unique across all `lab.*` collections. Prefix it with its
-domain, even when the domain repeats the collection name:
-`lab.zfs.zfs_service`, not `lab.zfs.service`.
+**Prefix**: prefix variable names with the role name `<role>_`.
 
-The role name is also the prefix of its variables: `zfs_service_*`, as
-ansible-lint `var-naming[no-role-prefix]` requires. Ansible does not scope
-variables by collection. Role defaults and vars share the play's namespace,
-so two roles named `service` in different collections would both use the
-`service_` prefix, and their variables would collide in a play that runs
-both. A unique role name keeps the prefix unique.
+**Spec**: to make the role singular, place the items in `<role>_spec` and loop
+over it in the tasks to process each item.
 
-- Use full words that the domain uses, e.g. `service` as in `service(8)`,
-  not `svc`. Keep established abbreviations, e.g. `pkg`, `pki`, `dns`.
-- Do not name a role after the domain alone, e.g. `lab.zfs.zfs`. Its
-  `zfs_` prefix would cover the prefixes of the other roles in the domain:
-  `zfs_scrub_x` could belong to `zfs` or to `zfs_scrub`.
-- Do not skip `var-naming[no-role-prefix]` to keep a short role name: the
-  collision comes back.
+Use empty collections as default values.
+
+**Undef**: use `role_var: "{{ undef(hint='...') }}"` to mark required variables,
+such as `resolver_ip` (the `resolver` role must set a nameserver).
