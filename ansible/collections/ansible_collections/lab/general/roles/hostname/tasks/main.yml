@@ -7,6 +7,7 @@
 - name: Configure hostname
   vars:
     _rc_file: /etc/rc.conf.d/hostname
+  notify: hostname_reload
   block:
     - name: Remove hostname from /etc/rc.conf
       become: true
