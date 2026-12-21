@@ -46,11 +46,11 @@
       ansible.builtin.wait_for_connection:
         timeout: 60
 
-- name: Configure firewall
+- name: Set up gateway profile
   hosts: nuc.lab.net
-  tags: init-nuc-firewall
+  tags: init-nuc-gateway
   roles:
-    - role: lab.general.pf
+    - role: lab.general.profile_gateway
   post_tasks:
     - name: Check Ansible access
       ansible.builtin.wait_for_connection:
