@@ -38,13 +38,12 @@
       become: true
       ansible.builtin.ping:
 
-- name: Configure network
+- name: Set up network profile
   hosts: base.lab.net
   tags: init-base-network
   roles:
     - role: lab.general.resolver
-    - role: lab.general.routing
-    - role: lab.general.netif
+    - role: lab.general.profile_network
   post_tasks:
     - name: Check Ansible access
       ansible.builtin.wait_for_connection:
