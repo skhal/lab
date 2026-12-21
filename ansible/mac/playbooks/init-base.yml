@@ -51,3 +51,22 @@
     - name: Verify SSH access and privilege escalation
       become: true
       ansible.builtin.ping:
+
+- name: Reboot
+  hosts: base.lab.net
+  tags: init-base-reboot
+  tasks:
+    - name: Check reboot request
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+        # keep-sorted start
+        get_attributes: false
+        get_checksum: false
+        get_mime: false
+        # keep-sorted end
+      register: stat_reboot_required_task
+
+    - name: Reboot base
+      when: stat_reboot_required_task.stat.exists
+      become: true
+      ansible.builtin.reboot:
