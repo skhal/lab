@@ -150,3 +150,9 @@ If the change only takes effect at boot, leave the marker file
 A playbook checks for the marker in a separate last play and reboots the host
 when present. The marker automatically goes away because the system clears
 `/var/run` at boot.
+
+Roles that change the network, firewall, or privilege escalation can cut off
+Ansible access to the host. Flush the handlers and check that Ansible still
+connects with `wait_for_connection`, or escalates privileges with `ping` and
+`become: true`. A failed check stops the play on that host, close to the change
+that caused it.
