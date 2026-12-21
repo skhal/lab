@@ -62,7 +62,6 @@
 - name: Reboot
   hosts: nuc.lab.net
   tags: init-nuc-reboot
-  become: true
   tasks:
     - name: Check reboot request
       ansible.builtin.stat:
@@ -76,4 +75,5 @@
 
     - name: Reboot NUC
       when: stat_reboot_required_task.stat.exists
+      become: true
       ansible.builtin.reboot:
