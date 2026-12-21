@@ -3,7 +3,8 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
-- name: Set systcl state
+---
+- name: Set sysctl state
   when: sysctl_state is defined
   vars:
     _conf_file: /etc/sysctl.conf
@@ -15,3 +16,4 @@
     owner: root
     group: wheel
     mode: u=rw,g=r,o=r
+  notify: sysctl_reload
