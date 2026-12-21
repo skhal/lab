@@ -14,8 +14,8 @@
 - name: Reload PF config
   listen: pf_reload_conf
   become: true
-  ansible.builtin.shell:
-    cmd: "((sleep 1; nohup pfctl -f /etc/pf.conf) & )"
+  ansible.builtin.command:
+    cmd: /sbin/pfctl -f /etc/pf.conf
   async: 5
   poll: 0
   register: pf_reload_conf_task
