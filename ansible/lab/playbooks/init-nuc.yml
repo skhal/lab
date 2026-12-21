@@ -13,33 +13,12 @@
 #   init-nuc performs minimal configuration of NUC with a fresh installation
 #   of FreeBSD OS.
 ---
-- name: Configure sysctl
+- name: Set up system profile
   hosts: nuc.lab.net
-  tags: init-nuc-sysctl
+  tags: init-nuc-system
   roles:
-    - role: lab.general.sysctl
-
-- name: Configure loader
-  hosts: nuc.lab.net
-  tags: init-nuc-loader
-  roles:
-    - role: lab.general.autoboot
-
-- name: Configure services
-  hosts: nuc.lab.net
-  tags: init-nuc-rc
-  roles:
-    # keep-sorted start
-    - role: lab.general.hostname
-    - role: lab.general.moused
-    - role: lab.general.ntp
-    - role: lab.general.periodic
-    - role: lab.general.pkg
+    - role: lab.general.profile_system
     - role: lab.general.powerd
-    - role: lab.general.rc
-    - role: lab.general.syslog
-    - role: lab.general.timezone
-    # keep-sorted end
 
 - name: Configure ZFS
   hosts: nuc.lab.net
@@ -48,11 +27,10 @@
     - role: lab.zfs.zfs_service
     - role: lab.zfs.zfs_scrub
 
-- name: Bootstrap users
+- name: Bootstrap doas
   hosts: nuc.lab.net
-  tags: init-nuc-user
+  tags: init-nuc-doas
   roles:
-    - role: lab.general.user
     - role: lab.general.doas
   post_tasks:
     - name: Verify privilege escalation

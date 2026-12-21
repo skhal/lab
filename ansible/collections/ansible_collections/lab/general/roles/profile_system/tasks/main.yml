@@ -1,0 +1,49 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+- name: Configure sysctl
+  ansible.builtin.import_role:
+    name: lab.general.sysctl
+
+- name: Configure loader
+  ansible.builtin.import_role:
+    name: lab.general.autoboot
+
+- name: Configure hostname
+  ansible.builtin.import_role:
+    name: lab.general.hostname
+
+- name: Configure moused
+  ansible.builtin.import_role:
+    name: lab.general.moused
+
+- name: Configure network time
+  ansible.builtin.import_role:
+    name: lab.general.ntp
+
+- name: Configure periodic
+  ansible.builtin.import_role:
+    name: lab.general.periodic
+
+- name: Configure pkg
+  ansible.builtin.import_role:
+    name: lab.general.pkg
+
+- name: Configure rc
+  ansible.builtin.import_role:
+    name: lab.general.rc
+
+- name: Configure syslog
+  ansible.builtin.import_role:
+    name: lab.general.syslog
+
+- name: Configure timezone
+  ansible.builtin.import_role:
+    name: lab.general.timezone
+
+- name: Configure users
+  ansible.builtin.import_role:
+    name: lab.general.user

@@ -16,32 +16,11 @@
         path: "{{ _debug_path }}"
         state: absent
 
-- name: Configure sysctl
+- name: Set up system profile
   hosts: base.lab.net
-  tags: init-base-sysctl
+  tags: init-base-system
   roles:
-    - role: lab.general.sysctl
-
-- name: Configure Loader
-  hosts: base.lab.net
-  tags: init-base-loader
-  roles:
-    - role: lab.general.autoboot
-
-- name: Configure services
-  hosts: base.lab.net
-  tags: init-base-rc
-  roles:
-    # keep-sorted start
-    - role: lab.general.hostname
-    - role: lab.general.moused
-    - role: lab.general.ntp
-    - role: lab.general.periodic
-    - role: lab.general.pkg
-    - role: lab.general.rc
-    - role: lab.general.syslog
-    - role: lab.general.timezone
-    # keep-sorted end
+    - role: lab.general.profile_system
 
 - name: Configure ZFS
   hosts: base.lab.net
@@ -50,11 +29,10 @@
     - role: lab.zfs.zfs_service
     - role: lab.zfs.zfs_scrub
 
-- name: Bootstrap users
+- name: Bootstrap doas
   hosts: base.lab.net
-  tags: init-base-user
+  tags: init-base-doas
   roles:
-    - role: lab.general.user
     - role: lab.general.doas
   post_tasks:
     - name: Verify privilege escalation
