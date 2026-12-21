@@ -56,6 +56,10 @@
   roles:
     - role: lab.general.user
     - role: lab.general.doas
+  post_tasks:
+    - name: Verify privilege escalation
+      become: true
+      ansible.builtin.ping:
 
 - name: Configure network
   hosts: base.lab.net
