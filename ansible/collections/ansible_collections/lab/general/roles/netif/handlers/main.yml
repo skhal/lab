@@ -16,6 +16,7 @@
 
 - name: "Wait for network to restart"
   listen: "netif_restart_service"
+  become: true
   ansible.builtin.async_status:
     jid: "{{ netif_restart_service_task.ansible_job_id }}"
   retries: 10
