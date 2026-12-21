@@ -1,0 +1,13 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+- name: Request reboot
+  listen: autoboot_require_reboot
+  become: true
+  ansible.builtin.file:
+    path: /var/run/reboot-required
+    state: touch
+    mode: u=rw,g=r,o=r

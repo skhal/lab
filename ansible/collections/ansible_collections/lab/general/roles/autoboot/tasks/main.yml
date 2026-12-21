@@ -10,3 +10,4 @@
     name: autoboot_delay
     value: "{{ autoboot_delay_sec }}"
     path: /boot/loader.conf
+  notify: autoboot_require_reboot
