@@ -26,16 +26,6 @@
   roles:
     - role: lab.zfs.profile_zfs
 
-- name: Bootstrap doas
-  hosts: nuc.lab.net
-  tags: init-nuc-doas
-  roles:
-    - role: lab.general.doas
-  post_tasks:
-    - name: Verify privilege escalation
-      become: true
-      ansible.builtin.ping:
-
 - name: Set up network profile
   hosts: nuc.lab.net
   tags: init-nuc-network
@@ -56,11 +46,18 @@
       ansible.builtin.wait_for_connection:
         timeout: 60
 
-- name: Configure remote access
+- name: Set up access profile
   hosts: nuc.lab.net
   tags: init-nuc-access
   roles:
-    - role: lab.general.ssh
+    - role: lab.general.profile_access
+  post_tasks:
+    - name: Reset SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Verify SSH access and privilege escalation
+      become: true
+      ansible.builtin.ping:
 
 - name: Reboot
   hosts: nuc.lab.net

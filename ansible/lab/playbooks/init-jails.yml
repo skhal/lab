@@ -39,14 +39,16 @@
   tags: init-jail-user
   roles:
     - role: lab.general.user
-    - role: lab.general.doas
-  post_tasks:
-    - name: Verify privilege escalation
-      become: true
-      ansible.builtin.ping:
 
-- name: Configure remote access
+- name: Set up access profile
   hosts: jails
   tags: init-jail-access
   roles:
-    - role: lab.general.ssh
+    - role: lab.general.profile_access
+  post_tasks:
+    - name: Reset SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Verify SSH access and privilege escalation
+      become: true
+      ansible.builtin.ping:

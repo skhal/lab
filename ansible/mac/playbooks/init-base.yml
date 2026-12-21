@@ -28,16 +28,6 @@
   roles:
     - role: lab.zfs.profile_zfs
 
-- name: Bootstrap doas
-  hosts: base.lab.net
-  tags: init-base-doas
-  roles:
-    - role: lab.general.doas
-  post_tasks:
-    - name: Verify privilege escalation
-      become: true
-      ansible.builtin.ping:
-
 - name: Set up network profile
   hosts: base.lab.net
   tags: init-base-network
@@ -49,8 +39,15 @@
       ansible.builtin.wait_for_connection:
         timeout: 60
 
-- name: Configure remote access
+- name: Set up access profile
   hosts: base.lab.net
   tags: init-base-access
   roles:
-    - role: lab.general.ssh
+    - role: lab.general.profile_access
+  post_tasks:
+    - name: Reset SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Verify SSH access and privilege escalation
+      become: true
+      ansible.builtin.ping:
