@@ -138,3 +138,15 @@ reviewing the role.
 
 Ansible also silently skips a repeated meta dependency if it has the same
 parameters, whereas explicit imports don't.
+
+## Handler
+
+Component roles change configuration and other files in tasks, and use
+handlers to restart services or reload the configuration.
+
+If the change only takes effect at boot, leave the marker file
+`/var/run/reboot-required` in a handler. Do not reboot the host in the role.
+
+A playbook checks for the marker in a separate last play and reboots the host
+when present. The marker automatically goes away because the system clears
+`/var/run` at boot.
