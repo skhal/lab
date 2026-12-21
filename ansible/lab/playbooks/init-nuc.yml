@@ -71,6 +71,10 @@
   tags: init-nuc-firewall
   roles:
     - role: lab.general.pf
+  post_tasks:
+    - name: Check Ansible access
+      ansible.builtin.wait_for_connection:
+        timeout: 60
 
 - name: Configure remote access
   hosts: nuc.lab.net
