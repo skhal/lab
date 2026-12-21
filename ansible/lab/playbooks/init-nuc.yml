@@ -61,6 +61,10 @@
   roles:
     - role: lab.general.routing
     - role: lab.general.netif
+  post_tasks:
+    - name: Check Ansible access
+      ansible.builtin.wait_for_connection:
+        timeout: 60
 
 - name: Configure firewall
   hosts: nuc.lab.net

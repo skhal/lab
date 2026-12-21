@@ -10,7 +10,6 @@
   vars:
     _debug_path: /usr/lib/debug
   tasks:
-    # ref: https://github.com/FreeBSDFoundation/blog/blob/93200ac1fc55def67092277aa8d7e7a953b2f6a1/three-ways-to-try-freebsd-in-under-five-minutes/configure.yml
     - name: Remove {{ _debug_path }}
       become: true
       ansible.builtin.file:
@@ -65,6 +64,10 @@
     - role: lab.general.resolver
     - role: lab.general.routing
     - role: lab.general.netif
+  post_tasks:
+    - name: Check Ansible access
+      ansible.builtin.wait_for_connection:
+        timeout: 60
 
 - name: Configure remote access
   hosts: base.lab.net
