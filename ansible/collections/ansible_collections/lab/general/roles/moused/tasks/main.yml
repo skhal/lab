@@ -8,6 +8,7 @@
   vars:
     _rc_var: moused_nondefault_enable
     _rc_file: /etc/rc.conf.d/moused
+  notify: moused_stop
   block:
     - name: Clean /etc/rc.conf
       become: true
