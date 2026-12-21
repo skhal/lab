@@ -22,12 +22,11 @@
   roles:
     - role: lab.general.profile_system
 
-- name: Configure ZFS
+- name: Set up ZFS profile
   hosts: base.lab.net
   tags: init-base-zfs
   roles:
-    - role: lab.zfs.zfs_service
-    - role: lab.zfs.zfs_scrub
+    - role: lab.zfs.profile_zfs
 
 - name: Bootstrap doas
   hosts: base.lab.net

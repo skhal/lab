@@ -20,12 +20,11 @@
     - role: lab.general.profile_system
     - role: lab.general.powerd
 
-- name: Configure ZFS
+- name: Set up ZFS profile
   hosts: nuc.lab.net
   tags: init-nuc-zfs
   roles:
-    - role: lab.zfs.zfs_service
-    - role: lab.zfs.zfs_scrub
+    - role: lab.zfs.profile_zfs
 
 - name: Bootstrap doas
   hosts: nuc.lab.net

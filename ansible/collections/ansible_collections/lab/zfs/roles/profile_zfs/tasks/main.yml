@@ -1,0 +1,13 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+- name: Configure ZFS service
+  ansible.builtin.import_role:
+    name: lab.zfs.zfs_service
+
+- name: Configure ZFS scrub
+  ansible.builtin.import_role:
+    name: lab.zfs.zfs_scrub
