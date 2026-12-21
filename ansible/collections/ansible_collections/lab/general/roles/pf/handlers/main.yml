@@ -22,6 +22,7 @@
 
 - name: Wait for PF to reload config
   listen: pf_reload_conf
+  become: true
   ansible.builtin.async_status:
     jid: "{{ pf_reload_conf_task.ansible_job_id }}"
   retries: 10
