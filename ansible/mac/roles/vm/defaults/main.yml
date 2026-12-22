@@ -9,6 +9,7 @@
 # structure:
 #   url     string  image URL
 #   sha256  string  SHA 256 sum of the image
+#   osinfo  string  the guest OS name, e.g. freebsd15.2
 vm_base_image: "{{ undef(hint='base image') }}"
 
 # vm_cloud_init triggers image configuration such as add users, set hostname,

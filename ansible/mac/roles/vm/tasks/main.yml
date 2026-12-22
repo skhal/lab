@@ -27,7 +27,7 @@
       gic.version: 3
     # virt-install needs to know the guest OS
     osinfo:
-      name: freebsd15.1
+      name: "{{ vm_base_image.osinfo }}"
     vcpus: 2
     memory: 2048
     force_disk: "{{ vm_force_disk }}"
