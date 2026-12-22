@@ -3,6 +3,11 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+# NAME
+#   bootstrap-base - create a base VM
+#
+# SYNOPSIS
+#   ansible-playbook ./playbooks/bootstrap-base.yml [-e vm_force_disk=true]
 ---
 - name: Bootstrap Base
   hosts: localhost
