@@ -7,9 +7,13 @@
 # keep-sorted start
 vm_base_image:
   url:
-    https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-zfs.raw.xz
-  # source: https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256
-  sha256: 907ca57e12503124cc48da5d698da139459c60afa023aa12e82729d655e8e15b
+    https://download.freebsd.org/releases/VM-IMAGES/15.2-RELEASE/aarch64/Latest/FreeBSD-15.2-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-zfs.raw.xz
+  sha256: daecade9c70651afee5bf0e7ba952e3badddfb52510332e5eee3c1d4bb4bad8b
+  # libvirt uses this information to pick up default params. It does now know
+  # about freebsd15.2 yet:
+  #   % virt-install --osinfo list | grep freebsd15
+  #   freebsd15.1
+  #   freebsd15.0
   osinfo: freebsd15.1
 vm_cloud_init:
   meta_data: |
