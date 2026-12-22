@@ -5,11 +5,11 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# vm_base defines base image to use to create the VM. It has the following
+# vm_base_image defines base image to use to create the VM. It has the following
 # structure:
 #   url     string  image URL
 #   sha256  string  SHA 256 sum of the image
-vm_base: "{{ undef(hint='base image') }}"
+vm_base_image: "{{ undef(hint='base image') }}"
 
 # vm_cloud_init triggers image configuration such as add users, set hostname,
 # etc. when set. FreeBSD uses nuageinit(7).
@@ -36,5 +36,5 @@ vm_log_path: "{{ undef(hint='path to console logs') }}"
 
 # vm_ssh_port is the loopback port that will be forwarded to guest's sshd
 # running on standard port.
-vm_ssh_port: "{{ undef(hint='loopback port to forward to ssh server in guest') }}"
+vm_ssh_port: "{{ undef(hint='loopback port forwarded to guest\\'s sshd') }}"
 # keep-sorted end

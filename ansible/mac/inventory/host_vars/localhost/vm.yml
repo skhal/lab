@@ -5,8 +5,10 @@
 
 ---
 # keep-sorted start
-vm_base:
-  url: https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-zfs.raw.xz
+vm_base_image:
+  url:
+    https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/FreeBSD-15.1-RELEASE-arm64-aarch64-BASIC-CLOUDINIT-zfs.raw.xz
+  # source: https://download.freebsd.org/releases/VM-IMAGES/15.1-RELEASE/aarch64/Latest/CHECKSUM.SHA256
   sha256: 907ca57e12503124cc48da5d698da139459c60afa023aa12e82729d655e8e15b
 vm_cloud_init:
   meta_data: |
