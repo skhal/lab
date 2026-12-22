@@ -35,7 +35,13 @@ vm_image_cache_path: "{{ undef(hint='path to cache dir') }}"
 # vm_log_path is the location of VM logs.
 vm_log_path: "{{ undef(hint='path to console logs') }}"
 
+# vm_memory_mib is the amount of memory to give to the vm.
+vm_memory_mib: 1024
+
 # vm_ssh_port is the loopback port that will be forwarded to guest's sshd
 # running on standard port.
 vm_ssh_port: "{{ undef(hint='loopback port forwarded to guest\\'s sshd') }}"
+
+# vm_cpu is the number of virtual CPUs in the guest.
+vm_vcpus: 1
 # keep-sorted end

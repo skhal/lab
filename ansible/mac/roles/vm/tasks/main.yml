@@ -28,8 +28,8 @@
     # virt-install needs to know the guest OS
     osinfo:
       name: "{{ vm_base_image.osinfo }}"
-    vcpus: 2
-    memory: 2048
+    vcpus: "{{ vm_vcpus }}"
+    memory: "{{ vm_memory_mib }}"
     force_disk: "{{ vm_force_disk }}"
     disks:
       - path: "{{ vm_disk_path }}/{{ vm_hostname }}.raw"
