@@ -4,25 +4,27 @@
 # license that can be found in the LICENSE file.
 
 ---
+- name: Create ZFS dataset
+  become: true
+  lab.zfs.create:
+    name: "{{ jail_template_zfs_dataset }}"
+    props:
+      canmount: "on"
+      readonly: "off"
+    parent_props:
+      canmount: "off"
+      readonly: "on"
+  register: jail_template_zfs_dset_task
+
 - name: Create template
   notify: "jail_template_snapshot"
+  vars:
+    _jail_root: "{{ jail_template_zfs_dset_task.mountpoint }}"
   block:
-    - name: Create ZFS dataset
-      become: true
-      lab.zfs.create:
-        name: "{{ jail_template_zfs_dataset }}"
-        props:
-          canmount: "on"
-          readonly: "off"
-        parent_props:
-          canmount: "off"
-          readonly: "on"
-      register: jail_template_zfs_dset_task
-
     - name: Bootstrap jail
       become: true
       lab.jail.pkg_bootstrap:
-        path: "{{ jail_template_zfs_dset_task.mountpoint }}"
+        path: "{{ _jail_root }}"
         packages: >
           {{
             jail_template_default_packages
@@ -37,11 +39,11 @@
             jail_template_migrate_users_default
               | union(jail_template_migrate_users | default([]))
           }}
-        dest: "{{ jail_template_zfs_dset_task.mountpoint }}"
+        dest: "{{ _jail_root }}"
 
     - name: Configure remote access
       become: true
       community.general.sysrc:
         name: sshd_enable
         value: true
-        path: "{{ jail_template_zfs_dset_task.mountpoint }}/etc/rc.conf"
+        path: "{{ _jail_root }}/etc/rc.conf"
