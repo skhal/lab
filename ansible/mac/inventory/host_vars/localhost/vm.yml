@@ -32,6 +32,10 @@ vm_cloud_init:
       - doas # for Ansible privilege escalation
       - python315 # for Ansible
       # keep-sorted end
+    runcmd:
+      # Make rc(8) reboot the host at the end of the first boot after all
+      # nuageinit parts run.
+      - touch /firstboot-reboot
     users:
       - name: op
         gecos: Operator
