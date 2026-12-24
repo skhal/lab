@@ -25,3 +25,16 @@
       become: true
       community.general.pkgng:
         name: "{{ _pkg_not_python }}"
+
+    # Doas pkg does not install /usr/local/etc/doas.conf.
+    - name: Configure doas
+      when: "'doas' in _pkg_not_python"
+      vars:
+        _conf_file: "/usr/local/etc/doas.conf"
+      become: true
+      ansible.builtin.template:
+        src: "{{ _conf_file | relpath('/') }}.j2"
+        dest: "{{ _conf_file }}"
+        group: wheel
+        owner: root
+        mode: "u=rw,g=r"
