@@ -7,9 +7,14 @@
 - name: "Restart network"
   listen: "netif_restart_service"
   become: true
-  ansible.builtin.service:
-    name: netif
-    state: restarted
+  # Network restart drops default route because the route binds to the IP
+  # address and netif re-creates the IPs. Therefore we want to restart the
+  # network followed by the routing service to restore the default route.
+  #
+  # We can't accomplish this in two handlers because Ansible won't be able to
+  # find a route to the host to run the second handler if only network restarts.
+  ansible.builtin.shell: # noqa: command-instead-of-module
+    cmd: service netif restart && service routing restart
   async: 30
   poll: 0
   register: netif_restart_service_task
