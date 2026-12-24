@@ -22,7 +22,7 @@ Installed: v0028
 
 # Upgrade
 
-The upgrade runs for about 5 minutes. Some versions of BIOS (579.0030) may
+The upgrade runs for about 5 minutes. Some versions of BIOS (579.0033) may
 reject to upgrade components like thunderbolt when the monitor is connected
 via USB Type-C - connect the monitor on HDMI port.
 
@@ -32,12 +32,12 @@ via USB Type-C - connect the monitor on HDMI port.
 Verify the checksum:
 
 ```console
-$ sha256 ./CRARL579.0030.zip > /tmp/bios.checksum
+$ sha256 ./CRARL579.0033.zip > /tmp/bios.checksum
 
 # update the checksum in /tmp/bios.checksum
 
 $ shasum -c /tmp/bios.checksum --ignore-missing
-./CRARL579.0030.zip: OK
+./CRARL579.0033.zip: OK
 ```
 
 3. Copy capsule file (`.cap`) from "Capsule File for BIOS Flash through F7" folder to the USB drive.
