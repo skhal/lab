@@ -38,43 +38,43 @@ DOCUMENTATION = """
   author: Samvel Khalatyan
 """
 
-EXAMPLES = """
-  # Setup: a hostname foo.example.com runs a jail bar with hostname
-  # bar.example.com.
+EXAMPLES = r"""
+# Setup: a hostname foo.example.com runs a jail bar with hostname
+# bar.example.com.
 
-  # Run ping module inside the jail using `doas jexec -U {{ ansible_user }}`
-  - name: Example
-    hosts: bar.example.com
-    connection: lab.jail.jexec_over_ssh
-    vars:
-      ansible_ssh_host: foo.example.com
-      ansible_jexec_over_ssh_jail_name: bar
-      ansible_jexec_over_ssh_escalator: doas
-    tasks:
-      - name: Ping the jail
-        ansible.builtin.ping:
+# Run ping module inside the jail using `doas jexec -U {{ ansible_user }}`
+- name: Example
+hosts: bar.example.com
+connection: lab.jail.jexec_over_ssh
+vars:
+  ansible_ssh_host: foo.example.com
+  ansible_jexec_over_ssh_jail_name: bar
+  ansible_jexec_over_ssh_escalator: doas
+tasks:
+  - name: Ping the jail
+    ansible.builtin.ping:
 
-  # Run ping module inside the jail with operator-user using
-  # `doas jexec -U operator`
-  - name: Example
-    hosts: bar.example.com
-    connection: lab.jail.jexec_over_ssh
-    vars:
-      ansible_ssh_host: foo.example.com
-      ansible_jexec_over_ssh_jail_name: bar
-      ansible_jexec_over_ssh_jail_user: operator
-      ansible_jexec_over_ssh_escalator: doas
-    tasks:
-      - name: Ping the jail
-        ansible.builtin.ping:
+# Run ping module inside the jail with operator-user using
+# `doas jexec -U operator`
+- name: Example
+hosts: bar.example.com
+connection: lab.jail.jexec_over_ssh
+vars:
+  ansible_ssh_host: foo.example.com
+  ansible_jexec_over_ssh_jail_name: bar
+  ansible_jexec_over_ssh_jail_user: operator
+  ansible_jexec_over_ssh_escalator: doas
+tasks:
+  - name: Ping the jail
+    ansible.builtin.ping:
 
-  # Same but using Ansible CLI:
-  #   ansible foo.example.com \
-  #       -c lab.jail.jexec_over_ssh \
-  #       -e ansible_ssh_host=foo.example.com \
-  #       -e ansible_jexec_over_ssh_jail_name=bar \
-  #       -e ansible_jexec_over_ssh_escalator=doas \
-  #       -m ping
+# Same but using Ansible CLI:
+#   ansible foo.example.com \
+#       -c lab.jail.jexec_over_ssh \
+#       -e ansible_ssh_host=foo.example.com \
+#       -e ansible_jexec_over_ssh_jail_name=bar \
+#       -e ansible_jexec_over_ssh_escalator=doas \
+#       -m ping
 """
 
 """It provides access to a jail via a hosting node using ssh and jexec.
