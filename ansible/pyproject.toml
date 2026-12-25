@@ -14,6 +14,9 @@ requires-python = ">=3.14,<4.0"
 license = "BSD-3-Clause"
 authors = [{ name = "Samvel Khalatyan", email = "sn.khalatyan@gmail.com" }]
 
+[dependency-groups]
+dev = ["types-pyyaml (>=6.0.12.20261223,<7.0.0.0)"]
+
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
@@ -31,13 +34,16 @@ lxml = { version = "^6.2.1", markers = "sys_platform == 'darwin'" }
 pyfakefs = ">=6.3.2"
 pytest = ">=9.2.0"
 pytest-cov = "^7.1.0"
+pyyaml = "^6.0.5"
 
 [tool.poetry.requires-plugins]
 poetry-plugin-patch = { path = "../poetry/plugin/patch", develop = true }
 
 [[tool.poetry-plugin-patch.spec]]
 package = "yamllint"
-patches = ["../third_party/patch/yamllint/1.38.0/0001-Apply-directives-to-comment-lines.patch"]
+patches = [
+  "../third_party/patch/yamllint/1.38.0/0001-Apply-directives-to-comment-lines.patch"
+]
 
 [tool.pyrefly]
 project-includes = ["."]

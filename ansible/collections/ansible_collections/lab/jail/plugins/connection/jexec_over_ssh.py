@@ -3,6 +3,80 @@
 # Use of this source code is governed by a BSD-style
 # license that can be found in the LICENSE file.
 
+# ruff: noqa: D100 [undocumented-public-module]
+# ruff: noqa: E402 [module-import-not-at-top-of-file
+
+from __future__ import annotations
+
+DOCUMENTATION = """
+  name: jexec_over_ssh
+  short_description: Run tasks using jexec on the remote host.
+  description:
+    - Run commands or put/fetch files to a jail on the remote host using jexec.
+  options:
+    jail_name:
+      description:
+        - Jail name to connect to.
+      type: str
+      required: true
+      vars:
+        - name: ansible_jexec_over_ssh_jail_name
+    jail_user:
+      description:
+        - Jail user to run commands as using jexec(8) -U flag.
+      type: str
+      vars:
+        - name: ansible_user
+        - name: ansible_jexec_over_ssh_jail_user
+    escalator:
+      description:
+        - Method used to escalate jexec(8) privileges.
+      type: str
+      choices: [doas, sudo]
+      vars:
+        - name: ansible_jexec_over_ssh_escalator
+  author: Samvel Khalatyan
+"""
+
+EXAMPLES = """
+  # Setup: a hostname foo.example.com runs a jail bar with hostname
+  # bar.example.com.
+
+  # Run ping module inside the jail using `doas jexec -U {{ ansible_user }}`
+  - name: Example
+    hosts: bar.example.com
+    connection: lab.jail.jexec_over_ssh
+    vars:
+      ansible_ssh_host: foo.example.com
+      ansible_jexec_over_ssh_jail_name: bar
+      ansible_jexec_over_ssh_escalator: doas
+    tasks:
+      - name: Ping the jail
+        ansible.builtin.ping:
+
+  # Run ping module inside the jail with operator-user using
+  # `doas jexec -U operator`
+  - name: Example
+    hosts: bar.example.com
+    connection: lab.jail.jexec_over_ssh
+    vars:
+      ansible_ssh_host: foo.example.com
+      ansible_jexec_over_ssh_jail_name: bar
+      ansible_jexec_over_ssh_jail_user: operator
+      ansible_jexec_over_ssh_escalator: doas
+    tasks:
+      - name: Ping the jail
+        ansible.builtin.ping:
+
+  # Same but using Ansible CLI:
+  #   ansible foo.example.com \
+  #       -c lab.jail.jexec_over_ssh \
+  #       -e ansible_ssh_host=foo.example.com \
+  #       -e ansible_jexec_over_ssh_jail_name=bar \
+  #       -e ansible_jexec_over_ssh_escalator=doas \
+  #       -m ping
+"""
+
 """It provides access to a jail via a hosting node using ssh and jexec.
 
 jexec_over_ssh connection plugin uses ssh(1) to connect to a remote host and
@@ -16,10 +90,41 @@ import os
 import shlex
 from typing import override
 
+import yaml
 from ansible.module_utils.common.text import converters
 from ansible.plugins.connection import ssh
 
 from ansible import errors
+
+
+def _merge_doc_options(src: str, dst: str) -> str:
+    """Merge documentation options from the source to destination.
+
+    It uses `dict.update()` to merge documentation options from the source
+    to destination.
+
+    Args:
+        src: source DOCUMENTATION.
+        dst: destination DOCUMENTATION.
+
+    Returns:
+        Merged DOCUMENTATION.
+    """
+    src_doc = yaml.safe_load(src) or {}
+    src_doc_opts = src_doc.get("options", {})
+
+    dst_doc = yaml.safe_load(dst) or {}
+    dst_doc_opts = dst_doc.get("options", {})
+
+    dst_doc_opts.update(src_doc_opts)
+    dst_doc["options"] = dst_doc_opts
+
+    return yaml.safe_dump(dst_doc)
+
+
+globals().update(
+    DOCUMENTATION=_merge_doc_options(ssh.DOCUMENTATION, DOCUMENTATION)
+)
 
 # keep-sorted start
 _CAT_CMD = "/bin/cat"
