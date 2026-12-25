@@ -9,33 +9,33 @@
 from __future__ import annotations
 
 DOCUMENTATION = """
-  name: jexec_over_ssh
-  short_description: Run tasks using jexec on the remote host.
-  description:
-    - Run commands or put/fetch files to a jail on the remote host using jexec.
-  options:
-    jail_name:
-      description:
-        - Jail name to connect to.
-      type: str
-      required: true
-      vars:
-        - name: ansible_jexec_over_ssh_jail_name
-    jail_user:
-      description:
-        - Jail user to run commands as using jexec(8) -U flag.
-      type: str
-      vars:
-        - name: ansible_user
-        - name: ansible_jexec_over_ssh_jail_user
-    escalator:
-      description:
-        - Method used to escalate jexec(8) privileges.
-      type: str
-      choices: [doas, sudo]
-      vars:
-        - name: ansible_jexec_over_ssh_escalator
-  author: Samvel Khalatyan
+name: jexec_over_ssh
+short_description: Run tasks using jexec on the remote host.
+description:
+  - Run commands or put/fetch files to a jail on the remote host using jexec.
+options:
+  jail_name:
+    description:
+      - Jail name to connect to.
+    type: str
+    required: true
+    vars:
+      - name: ansible_jexec_over_ssh_jail_name
+  jail_user:
+    description:
+      - Jail user to run commands as using jexec(8) -U flag.
+    type: str
+    vars:
+      - name: ansible_user
+      - name: ansible_jexec_over_ssh_jail_user
+  escalator:
+    description:
+      - Method used to escalate jexec(8) privileges.
+    type: str
+    choices: [doas, sudo]
+    vars:
+      - name: ansible_jexec_over_ssh_escalator
+author: Samvel Khalatyan
 """
 
 EXAMPLES = r"""
@@ -44,29 +44,29 @@ EXAMPLES = r"""
 
 # Run ping module inside the jail using `doas jexec -U {{ ansible_user }}`
 - name: Example
-hosts: bar.example.com
-connection: lab.jail.jexec_over_ssh
-vars:
-  ansible_ssh_host: foo.example.com
-  ansible_jexec_over_ssh_jail_name: bar
-  ansible_jexec_over_ssh_escalator: doas
-tasks:
-  - name: Ping the jail
-    ansible.builtin.ping:
+  hosts: bar.example.com
+  connection: lab.jail.jexec_over_ssh
+  vars:
+    ansible_ssh_host: foo.example.com
+    ansible_jexec_over_ssh_jail_name: bar
+    ansible_jexec_over_ssh_escalator: doas
+  tasks:
+    - name: Ping the jail
+      ansible.builtin.ping:
 
 # Run ping module inside the jail with operator-user using
 # `doas jexec -U operator`
 - name: Example
-hosts: bar.example.com
-connection: lab.jail.jexec_over_ssh
-vars:
-  ansible_ssh_host: foo.example.com
-  ansible_jexec_over_ssh_jail_name: bar
-  ansible_jexec_over_ssh_jail_user: operator
-  ansible_jexec_over_ssh_escalator: doas
-tasks:
-  - name: Ping the jail
-    ansible.builtin.ping:
+  hosts: bar.example.com
+  connection: lab.jail.jexec_over_ssh
+  vars:
+    ansible_ssh_host: foo.example.com
+    ansible_jexec_over_ssh_jail_name: bar
+    ansible_jexec_over_ssh_jail_user: operator
+    ansible_jexec_over_ssh_escalator: doas
+  tasks:
+    - name: Ping the jail
+      ansible.builtin.ping:
 
 # Same but using Ansible CLI:
 #   ansible foo.example.com \
