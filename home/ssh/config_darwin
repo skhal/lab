@@ -1,0 +1,31 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+Host nuc.lab.net
+  # keep-sorted start
+  IdentityFile ~/.ssh/id_op
+  User op
+  # keep-sorted end
+
+Host base.lab.net
+  # keep-sorted start
+  HostKeyAlias base.lab.net
+  HostName 127.0.0.1
+  IdentitiesOnly yes
+  Port 2222
+  # keep-sorted end
+
+Host !base.lab.net !nuc.lab.net *.lab.net
+  ProxyJump nuc.lab.net
+
+Host !base.lab.net !nuc.lab.net !bsd.lab.net *.lab.net
+  User op
+
+Host *.lab.net
+  # keep-sorted start
+  AddKeysToAgent yes
+  ForwardAgent yes
+  IdentityFile ~/.ssh/id_lab
+  # keep-sorted end

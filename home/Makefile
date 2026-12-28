@@ -6,7 +6,7 @@
 # Flavor: FreeBSD
 
 .if ${.MAKE.OS} == "Darwin"
-PACKAGES = brew
+PACKAGES = brew ssh
 
 # Following paths use binaries that the OS package manager installs: go,
 # npm, git for nvim plugins, python for poetry, and cargo.
