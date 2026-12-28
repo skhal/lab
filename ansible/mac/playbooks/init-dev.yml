@@ -8,55 +8,69 @@
   hosts: base.lab.net
   tags: init-dev-user
   vars:
-    user:
-      name: skhalatyan
-      uid: 10001
-      gid: 10001
-      shell: /bin/tcsh
-      home: /home/skhalatyan
-      passwd: !vault |
-        $ANSIBLE_VAULT;1.1;AES256
-        38653738326436393733623538313261343864366230393131633935646533616639336
-        3613036656334363666653233333833636233303163663339393966300a626135353232
-        31386530623134383362623439653833633530636432353062383638643237653430616
-        6623065393231633038623231656236313965663961610a303430633536383037626331
-        36636433663332343430366234616333366130653630623539616431643939323837653
-        56639646637666436396137383261663136376539656634623138613638643135343464
-        34336462656665636232386531613661333761306539343431623939653135313463623
-        66430633966376532393839613936666538656332363539623562656463343166396364
-        62346438363436666437623338373735346634663762333231663965633563313734373
-        561323862623435363566326237666536313334616465666239313532323463633131
+    group_spec:
+      - name: skhalatyan
+        gid: 10001
+      - name: ssh
+        gid: 1002
+    user_spec:
+      - name: skhalatyan
+        uid: 10001
+        gid: 10001
+        groups: ssh
+        shell: /bin/tcsh
+        home: /home/skhalatyan
+        passwd: !vault |
+          $ANSIBLE_VAULT;1.1;AES256
+          38653738326436393733623538313261343864366230393131633935646533616639336
+          3613036656334363666653233333833636233303163663339393966300a626135353232
+          31386530623134383362623439653833633530636432353062383638643237653430616
+          6623065393231633038623231656236313965663961610a303430633536383037626331
+          36636433663332343430366234616333366130653630623539616431643939323837653
+          56639646637666436396137383261663136376539656634623138613638643135343464
+          34336462656665636232386531613661333761306539343431623939653135313463623
+          66430633966376532393839613936666538656332363539623562656463343166396364
+          62346438363436666437623338373735346634663762333231663965633563313734373
+          561323862623435363566326237666536313334616465666239313532323463633131
   pre_tasks:
-    - name: Create group {{ user.name }}
+    - name: Create groups
+      loop: "{{ group_spec }}"
+      loop_control:
+        loop_var: _item_group
       become: true
       ansible.builtin.group:
-        name: "{{ user.name }}"
-        gid: "{{ user.gid }}"
+        name: "{{ _item_group.name }}"
+        gid: "{{ _item_group.gid }}"
         state: present
 
-    - name: Create user {{ user.name }}
+    - name: Create users
+      loop: "{{ user_spec }}"
+      loop_control:
+        loop_var: _item_user
       become: true
       ansible.builtin.user:
-        name: "{{ user.name }}"
-        uid: "{{ user.uid }}"
-        group: "{{ user.name }}"
-        home: "{{ user.home }}"
-        shell: "{{ user.shell }}"
-        password: "{{ user.passwd }}"
+        name: "{{ _item_user.name }}"
+        uid: "{{ _item_user.uid }}"
+        group: "{{ _item_user.name }}"
+        groups: "{{ _item_user.groups | default(omit) }}"
+        home: "{{ _item_user.home }}"
+        shell: "{{ _item_user.shell }}"
+        password: "{{ _item_user.passwd }}"
   roles:
     - role: lab.zfs.zfs_homedir
       vars:
         zfs_homedir_spec: >-
-          {{
-            {
-              user.name: {
-                'uid': user.uid,
-                'gid': user.gid,
-                'homedir': user.home
-              }
+          {%- set users = {} -%}
+          {%- for user in user_spec -%}
+          {%- set _ = users.update({
+            user.name: {
+              'uid': user.uid | int,
+              'gid': user.gid | int,
+              'homedir': user.home,
             }
-          }}
-
+          }) -%}
+          {%- endfor -%}
+          {{ users }}
 - name: Install packages
   hosts: base.lab.net
   tags: init-dev-pkg
