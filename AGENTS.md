@@ -17,10 +17,14 @@ tooling runs inside jails.
 
 ## Boundaries
 
-- Stay inside the project.
-- Do not read, create, modify, or delete files outside the repository root.
-- This includes user dotfiles, system configuration, and other repositories.
-- If a task seems to require it, stop and ask first.
+Stay inside the project. Ask for permission to access, create, modify, or delete
+files outside the repository root, even if a task requires it - stop and ask for
+permission first.
+
+Do not change anything on the filesystem until the user explicitly asks to
+implement or change the code. A request to review an issue, investigate,
+explain, or plan is read-only. It always starts with a brainstorm, a
+discussion of the issue at hand. When in doubt, ask.
 
 ## Architecture
 
