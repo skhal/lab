@@ -8,11 +8,20 @@
 
 ---
 collections:
-  # keep-sorted start
-  - name: ansible.posix
-    version: 2.2.2
-  - name: community.general
-    version: 14.0.1
-  - name: community.libvirt
-    version: 2.4.0
-  # keep-sorted end
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
+
+  # A community.general collection's dependency.
+  - name:
+      https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
+
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: bfe334c57c3962b6660bfdad1b589cc04223e58a # 14.0.1
+
+  - name: https://github.com/ansible-collections/community.libvirt.git
+    type: git
+    version: fe210d5a8e61e1d37ee137b24439c9d5455007fe # 2.4.0
