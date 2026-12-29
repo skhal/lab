@@ -53,9 +53,12 @@ vm_cloud_init:
         # create after the users are created and packages are installed
         defer: true
 vm_disk_path: "{{ libvirt_share_path }}"
+vm_disk_size_gib: 15
 vm_hostname: base.lab.net
 vm_image_cache_path: "{{ libvirt_cache_path }}/image"
 vm_log_path: "{{ libvirt_state_path }}/log"
+vm_memory_mib: 2048
 vm_op_ssh_pubkey: "{{ lookup('ansible.builtin.env', 'HOME') }}/.ssh/id_op.pub"
 vm_ssh_port: 2222
+vm_vcpus: 2
 # keep-sorted end
