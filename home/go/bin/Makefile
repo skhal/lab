@@ -25,9 +25,15 @@ GO_INSTALL_OPTS =
 
 # Packages for every OS, then for this OS if the list exists.
 PACKAGES_FILES = packages.txt
+
+.if exists(packages.${.MAKE.OS}.${MACHINE_ARCH}.txt)
+PACKAGES_FILES += packages.${.MAKE.OS}.${MACHINE_ARCH}.txt
+.endif
+
 .if exists(packages.${.MAKE.OS}.txt)
 PACKAGES_FILES += packages.${.MAKE.OS}.txt
 .endif
+
 # Package line in packages.txt:
 #		package [flags]
 #
