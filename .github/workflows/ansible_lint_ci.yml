@@ -107,11 +107,12 @@ jobs:
     # even if the collections are installed.
     #
     # A collection then installs itself to check that the pinned versions
-    # satisfy its galaxy.yml, with only .collections on the path, see its
-    # ansible.cfg. ansible-galaxy looks up on Galaxy any dependency that
-    # requirements.yml misses. Pass the sibling lab.* dependencies as folders,
-    # or it looks them up too. home/ansible/lab-siblings lists them with
-    # indirect dependencies, such as lab.general from lab.jail.
+    # satisfy its galaxy.yml. Put only .collections on the path, or
+    # ansible-galaxy finds the collection in the repository and skips its
+    # dependencies. It looks up on Galaxy any dependency that requirements.yml
+    # misses. Pass the sibling lab.* dependencies as folders, or it looks them
+    # up too. home/ansible/lab-siblings lists them with indirect dependencies,
+    # such as lab.general from lab.jail.
     - name: Install Collections
       if: steps.cache-collections.outputs.cache-hit != 'true'
       working-directory: ${{ matrix.path }}

@@ -50,35 +50,14 @@ ${ANSIBLE_VAULT_PATH}::
 # runs ansible-galaxy on every run.
 REQUIREMENTS = ${.TARGET:H:S,$,/requirements.yml,}
 
-INSTALL_PROJECT: .NOTMAIN .USE
+INSTALL_REQUIREMENTS: .NOTMAIN .USE
 	@echo ".. install ${REQUIREMENTS} to ${.TARGET}"
 	@${HOME}/.local/bin/poetry  -C ${.TARGET:H} run \
 		ansible-galaxy collection install -r ${REQUIREMENTS} -p ${.TARGET}
 	@touch ${.TARGET}
 
-.for project in ${INSTALL_PROJECTS}
-${project}: ${REQUIREMENTS} INSTALL_PROJECT
-.endfor
-
-GALAXY = ${.TARGET:H:S,$,/galaxy.yml,}
-
-# Install the dependencies from galaxy.yml. Put only the target on the path,
-# or ansible-galaxy finds the collection in the repository and skips them.
-# Pass the sibling lab.* dependencies as folders, or ansible-galaxy looks
-# them up on Galaxy.
-INSTALL_COLLECTION: .NOTMAIN .USE
-	@echo ".. install ${GALAXY} dependencies to ${.TARGET}"
-	@ANSIBLE_COLLECTIONS_PATH=${.TARGET} ${HOME}/.local/bin/poetry \
-		-C ${.TARGET:H} run \
-		ansible-galaxy collection install ${.TARGET:H} \
-		${SIBLINGS.${.TARGET}} -p ${.TARGET}
-	@touch ${.TARGET}
-
-# SIBLINGS.<target> lists the folders of the sibling lab.* collections from
-# galaxy.yml, with indirect dependencies, such as lab.general from lab.jail.
-# Their galaxy.yml files are sources to install their dependencies.
-.for collection in ${INSTALL_COLLECTIONS}
-SIBLINGS.${collection} != sh ${.PARSEDIR}/lab-siblings ${collection:H}
-${collection}: ${GALAXY} ${SIBLINGS.${collection}:@s@$s/galaxy.yml@} \
-	INSTALL_COLLECTION
+# The collections install only the third-party collections. ansible.cfg finds
+# the sibling lab.* collections in the working copy.
+.for path in ${INSTALL_PROJECTS} ${INSTALL_COLLECTIONS}
+${path}: ${REQUIREMENTS} INSTALL_REQUIREMENTS
 .endfor

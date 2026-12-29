@@ -112,10 +112,11 @@ hand:
     -r requirements.yml -p .collections
 ```
 
-The `lab.*` collections under `ansible/collections` install the dependencies
-from their `galaxy.yml` into their own `.collections` folder, see the
-collection `ansible.cfg`. `make -C home` does it too. Run `ansible-lint` from
-the project or collection folder.
+The `lab.*` collections under `ansible/collections` declare their dependencies
+in `galaxy.yml` and pin them for development and CI in `requirements.yml`.
+Install the pins into the collection's own `.collections` folder the same way.
+`make -C home` does it too. Keep the pins at the minimum versions from
+`galaxy.yml`. Run `ansible-lint` from the project or collection folder.
 
 ### pre-commit
 
