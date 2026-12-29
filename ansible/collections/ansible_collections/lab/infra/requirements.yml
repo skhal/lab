@@ -1,0 +1,42 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+# SYNOPSIS
+#
+#   env ANSIBLE_COLLECTIONS_PATH=.collections \
+#     poetry run ansible-galaxy collection install \
+#       -r requirements.yml -p .collections
+#
+# DESCRIPTION
+#
+# galaxy.yml declares what the collection needs and version requirements such as
+# the minimal version of a dependency.
+#
+# Projects pin the versions in their own requirements.yml.
+#
+# This requirements.yml is a development pin that is used in CI/CD and Ansible
+# LSP in NeoVim to edit the collection.
+#
+# Keep the versions at the minimum from galaxy.yml.
+
+---
+collections:
+  # A community.general collection's dependency.
+  - name:
+      https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
+
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: bfe334c57c3962b6660bfdad1b589cc04223e58a # 14.0.1
+
+  - name: https://github.com/ansible-collections/community.crypto.git
+    type: git
+    version: 6a39540b661690a8a986499045fbe9ffab29ad21 # 3.5.1
+
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
