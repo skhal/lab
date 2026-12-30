@@ -81,6 +81,7 @@
       - git
       - go126
       - npm
+      - py312-packaging # pre-commit: install hooks
       - py312-pre-commit
       - py315-sqlite3 # coverage, pytest-cov store data in SQLite
       - python315

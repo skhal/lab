@@ -28,6 +28,7 @@ pkg_install:
   - npm
   - protobuf
   - protobuf-go
+  - py312-packaging # pre-commit: install hooks
   - py312-pre-commit
   - py312-pyrefly # Python type checker and LSP
   - py315-sqlite3 # coverage, pytest-cov store data in SQLite
