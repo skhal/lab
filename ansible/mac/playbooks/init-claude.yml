@@ -1,0 +1,23 @@
+# Copyright 2026 Samvel Khalatyan. All rights reserved.
+#
+# Use of this source code is governed by a BSD-style
+# license that can be found in the LICENSE file.
+
+---
+- name: Enable Linux emulation
+  hosts: base.lab.net
+  tags: init-claude-linux
+  roles:
+    - lab.general.linux
+
+- name: Install Claude Code
+  hosts: base.lab.net
+  tags: init-claude-pkg
+  vars:
+    pkg_install:
+      # keep-sorted start
+      - claude-code
+      - gh
+      # keep-sorted end
+  roles:
+    - lab.general.pkg

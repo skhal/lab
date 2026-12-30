@@ -17,3 +17,6 @@
 
 - name: Setup Development Environment
   ansible.builtin.import_playbook: playbooks/init-dev.yml
+
+- name: Setup Claude
+  ansible.builtin.import_playbook: playbooks/init-claude.yml
