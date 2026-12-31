@@ -16,7 +16,7 @@
 // simple mistakes, you can break connectivity for affected parties,
 // or cause huge amounts of useless Internet traffic.
 
-{% if dns_bind_tls is defined %}
+{% if dns_bind_tls %}
 tls {{ dns_bind_tls.name }} {
 	cert-file "{{ dns_bind_tls.cert }}";
 	key-file "{{ dns_bind_tls.key }}";
