@@ -42,6 +42,6 @@ vm_memory_mib: 1024
 # running on standard port.
 vm_ssh_port: "{{ undef(hint='loopback port forwarded to guest\\'s sshd') }}"
 
-# vm_cpu is the number of virtual CPUs in the guest.
+# vm_vcpus is the number of virtual CPUs in the guest.
 vm_vcpus: 1
 # keep-sorted end
