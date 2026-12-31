@@ -24,5 +24,5 @@ dns_bind_package: bind920
 dns_bind_tls: {}
 
 # dns_bind_zones lists zone names to configure.
-dns_bind_zones: "{{ undef(hint='a list of zone names to configure') }}"
+dns_bind_zones: []
 # keep-sorted end

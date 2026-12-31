@@ -398,6 +398,6 @@ zone "1.168.192.in-addr.arpa" {
 	};
 };
 */
-{% for zone in dns_bind_zones | default([]) %}
+{% for zone in dns_bind_zones %}
 include "/usr/local/etc/namedb/zones.conf.d/{{ zone }}.conf";
 {% endfor %}

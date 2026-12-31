@@ -36,7 +36,6 @@
   notify: "dns_bind_restart"
   block:
     - name: "Copy zone files"
-      when: dns_bind_zones is defined
       ansible.builtin.include_tasks: "copy_zone.yml"
       loop: "{{ dns_bind_zones }}"
       loop_control:
