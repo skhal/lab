@@ -6,8 +6,9 @@
 ---
 # keep-sorted start newline_separated=yes
 # jail_template_migrate_users lists users to migrate from the server into the
-# jail, e.g. ansible_user. See the lab.jail.user_migrate module for details.
-jail_template_migrate_users: "{{ undef(hint='a list of users to migrate') }}"
+# jail. The `ansible_user` is always migrated. See the lab.jail.user_migrate
+# module for details.
+jail_template_migrate_users: []
 
 # jail_template_packages lists packages to install. These are packages to be
 # installed alongside the default ones from

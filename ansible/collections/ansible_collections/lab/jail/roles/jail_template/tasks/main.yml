@@ -37,7 +37,7 @@
         name: >
           {{
             jail_template_migrate_users_default
-              | union(jail_template_migrate_users | default([]))
+              | union(jail_template_migrate_users)
           }}
         dest: "{{ _jail_root }}"
 
