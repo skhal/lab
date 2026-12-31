@@ -39,7 +39,7 @@ stub-zone:
 	stub-tls-upstream: yes
 {% endif %}
 {% endfor %}
-{%- for zone in dns_unbound_forward_zones | default([]) %}
+{%- for zone in dns_unbound_forward_zones %}
 
 forward-zone:
 	name: "{{ zone.name }}"

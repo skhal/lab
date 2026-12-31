@@ -12,7 +12,7 @@
 #   addr  string  IP address of the server to forward to.
 #
 # ref list: https://github.com/trinib/AdGuard-WireGuard-Unbound-DNScrypt/blob/00139af587bf2ff35b9614768b4f5967cd7c5401/unbound.conf#L163-L209
-dns_unbound_forward_zones: "{{ undef(hint='a list of forward zones') }}"
+dns_unbound_forward_zones: []
 
 # dns_unbound_stub_zones create stub zones (see local-unbound.conf(5)). Each
 # zone has the following structure:
