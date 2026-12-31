@@ -10,10 +10,9 @@
 # module for details.
 jail_template_migrate_users: []
 
-# jail_template_packages lists packages to install. These are packages to be
-# installed alongside the default ones from
-# vars/jail_template_default_packages.
-jail_template_packages: "{{ undef(hint='a list of packages to install') }}"
+# jail_template_packages lists packages to install alongside the default ones
+# from vars/jail_template_default_packages.
+jail_template_packages: []
 
 # jail_template_zfs_dataset is the ZFS dataset with the jail template.
 jail_template_zfs_dataset: ""

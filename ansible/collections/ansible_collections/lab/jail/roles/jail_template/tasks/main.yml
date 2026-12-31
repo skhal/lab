@@ -26,10 +26,7 @@
       lab.jail.pkg_bootstrap:
         path: "{{ _jail_root }}"
         packages: >
-          {{
-            jail_template_default_packages
-              | union(jail_template_packages | default([]))
-          }}
+          {{ jail_template_default_packages | union(jail_template_packages) }}
 
     - name: Migrate users
       become: true
