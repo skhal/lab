@@ -10,5 +10,5 @@
 pkg_aliases: "{{ undef(hint='pkg-alias commands') }}"
 
 # pkg_install lists packages to install.
-pkg_install: "{{ undef(hint='a list of packages to install') }}"
+pkg_install: []
 # keep-sorted end

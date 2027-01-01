@@ -39,7 +39,7 @@
         line: '    {{ item.key }} = "{{ item.value }}";'
 
 - name: "Install packages"
-  when: pkg_install is defined
+  when: pkg_install | length > 0
   become: true
   community.general.pkgng:
     name: "{{ pkg_install }}"
