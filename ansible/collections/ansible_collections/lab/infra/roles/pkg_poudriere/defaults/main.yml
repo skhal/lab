@@ -54,7 +54,7 @@ pkg_poudriere_conf_parallel_jobs: "{{ none }}"
 
 # pkg_poudriere_conf_zfs_dset configures poudriere with ZFS. It is the name of
 # dataset to store /usr/local/poudriere data in.
-pkg_poudriere_conf_zfs_dset: "{{ undef(hint='ZFS dataset') }}"
+pkg_poudriere_conf_zfs_dset: ""
 
 # pkg_poudriere_hook_plugins maps hook plugin to plugin's environment. The keys
 # identify plugins to be installed. The environment is a map of variable name
