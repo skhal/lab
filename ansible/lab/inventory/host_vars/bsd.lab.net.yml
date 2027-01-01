@@ -8,7 +8,8 @@
 ansible_jexec_over_ssh_jail_name: bsd
 doas_conf:
   - rule: permit nopass :wheel
-    description: Permit members of the wheel group to perform actions as root without password.
+    description: Permit members of the wheel group to perform actions as root
+      without password.
   - rule: permit skhalatyan as root cmd poudriere
     description: Permit user skhalatyan to run poudriere.
   - rule: permit setenv { PORTSDIR } skhalatyan as root  cmd make args makesum
@@ -21,8 +22,8 @@ pkg_install:
   - neovim
   # keep-sorted end
 pkg_poudriere_conf_allow_make_jobs: true
-pkg_poudriere_conf_package_fetch:
-  url: pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
+pkg_poudriere_conf_package_fetch_url: >-
+  pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
 pkg_poudriere_conf_zfs_dset: zroot/usr/jail/bsd/poudriere
 pkg_poudriere_hook_plugins:
   ca_cert:

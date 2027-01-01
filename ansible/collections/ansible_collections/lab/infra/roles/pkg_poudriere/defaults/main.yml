@@ -44,10 +44,9 @@ pkg_poudriere_cert_key: "{{ undef(hint='nginx TLS certificate private key') }}"
 # run multi-job make inside a poudriere build jail.
 pkg_poudriere_conf_allow_make_jobs_packages: []
 
-# pkg_poudriere_conf_package_fetch enables fetch of packages or dependencies
-# when enabled. It has the following structure:
-#   url string  pkg repository, e.g. pkg+https://pkg.FreeBSD.org/\${ABI}
-pkg_poudriere_conf_package_fetch: "{{ undef(hint='fetch pre-built packages') }}"
+# pkg_poudriere_conf_package_fetch_url enables fetch of packages or dependencies
+# from the provided URL, e.g. pkg+https://pkg.FreeBSD.org/\${ABI}.
+pkg_poudriere_conf_package_fetch_url: "{{ none }}"
 
 # pkg_poudriere_conf_parallel_jobs limits the number of parallel poudriere
 # builder jails.

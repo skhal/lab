@@ -14,8 +14,8 @@ pkg_poudriere_bootstrap:
 pkg_poudriere_cert: /usr/local/etc/nginx/ssl/poudriere.crt
 pkg_poudriere_cert_key: /usr/local/etc/nginx/ssl/private/poudriere.key
 pkg_poudriere_conf_allow_make_jobs: true
-pkg_poudriere_conf_package_fetch:
-  url: pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
+pkg_poudriere_conf_package_fetch_url: >-
+  pkg+https://freebsd-ports.pkg.lab.net/\${ABI}
 pkg_poudriere_conf_zfs_dset: zroot/usr/jail/pkgbuild/poudriere
 pkg_poudriere_hook_plugins:
   ca_cert:

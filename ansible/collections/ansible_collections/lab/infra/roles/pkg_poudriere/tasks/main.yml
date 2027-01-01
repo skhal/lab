@@ -91,14 +91,12 @@
               }}"
 
         - name: Allow package fetch
-          when: pkg_poudriere_conf_package_fetch is defined
-          block:
-            - name: Set package fetch url
-              become: true
-              ansible.builtin.lineinfile:
-                path: "{{ _conf_file }}"
-                regexp: "^#\\s*PACKAGE_FETCH_URL=.*$"
-                line: "PACKAGE_FETCH_URL={{ pkg_poudriere_conf_package_fetch.url }}"
+          when: pkg_poudriere_conf_package_fetch_url is not none
+          become: true
+          ansible.builtin.lineinfile:
+            path: "{{ _conf_file }}"
+            regexp: "^#\\s*PACKAGE_FETCH_URL=.*$"
+            line: "PACKAGE_FETCH_URL={{ pkg_poudriere_conf_package_fetch_url }}"
 
         - name: Setup ZFS
           when: pkg_poudriere_conf_zfs_dset is defined
