@@ -10,7 +10,7 @@
     cmd: |
       poudriere bulk \
         -j {{ pkg_build_jail }} \
-        {% if pkg_build_overlay is defined %}
+        {% if pkg_build_overlay %}
           -O {{ pkg_build_overlay }} \
         {% endif %}
         {{ _port }}
@@ -18,4 +18,5 @@
   failed_when: pkg_build_build_port_task.rc != 0
   vars:
     _regex: "Built ports:.*{{ _port }}"
-  changed_when: pkg_build_build_port_task.stdout | regex_search(_regex) is not none
+  changed_when: pkg_build_build_port_task.stdout | regex_search(_regex) is not
+    none
