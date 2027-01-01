@@ -124,7 +124,6 @@
                 line: "ZROOTFS={{ _zrootfs }}"
 
 - name: Install hook plugins
-  when: pkg_poudriere_hook_plugins is defined
   loop: "{{ pkg_poudriere_hook_plugins | dict2items }}"
   loop_control:
     loop_var: _item_plugin
