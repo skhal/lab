@@ -63,7 +63,8 @@
 
         - name: Allow make jobs
           become: true
-          when: pkg_poudriere_conf_allow_make_jobs is defined and pkg_poudriere_conf_allow_make_jobs
+          when: pkg_poudriere_conf_allow_make_jobs is defined and
+            pkg_poudriere_conf_allow_make_jobs
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(ALLOW_MAKE_JOBS=.*)$"
@@ -84,7 +85,8 @@
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(ALLOW_MAKE_JOBS_PACKAGES=.*)$"
-            line: "ALLOW_MAKE_JOBS_PACKAGES=\"{{ pkg_poudriere_conf_allow_make_jobs_packages | join(' ') }}\""
+            line: "ALLOW_MAKE_JOBS_PACKAGES=\"{{ pkg_poudriere_conf_allow_make_jobs_packages
+              | join(' ') }}\""
 
         - name: Allow package fetch
           when: pkg_poudriere_conf_package_fetch is defined
@@ -100,7 +102,8 @@
           when: pkg_poudriere_conf_zfs_dset is defined
           vars:
             _zpool: "{{ pkg_poudriere_conf_zfs_dset | split('/') | first }}"
-            _zrootfs: "{{ (pkg_poudriere_conf_zfs_dset | split('/'))[1:] | path_join }}"
+            _zrootfs: "{{ (pkg_poudriere_conf_zfs_dset | split('/'))[1:] | path_join
+              }}"
           block:
             - name: Set ZFS pool
               become: true
@@ -161,7 +164,7 @@
   ansible.builtin.include_tasks: _create_jail.yml
 
 - name: Setup web access
-  when: pkg_poudriere_web_access is defined
+  when: pkg_poudriere_web_access | length > 0
   ansible.builtin.include_tasks: _setup_web_access.yml
 
 - name: Bootstrap repository catalogue

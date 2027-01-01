@@ -42,7 +42,8 @@ pkg_poudriere_cert_key: "{{ undef(hint='nginx TLS certificate private key') }}"
 
 # pkg_poudriere_conf_allow_make_jobs_packages lists packages that are allowed to
 # run multi-job make inside a poudriere build jail.
-pkg_poudriere_conf_allow_make_jobs_packages: "{{ undef(hint='list of packages with multi-job make') }}"
+pkg_poudriere_conf_allow_make_jobs_packages: "{{ undef(hint='list of packages with
+  multi-job make') }}"
 
 # pkg_poudriere_conf_package_fetch enables fetch of packages or dependencies
 # when enabled. It has the following structure:
@@ -85,5 +86,5 @@ pkg_poudriere_port_trees: []
 # pkg_poudriere_web_access configures https://localhost to poudriere builds when
 # set. It must have the following structure:
 #   addr  string  listen IP address for Nginx server
-pkg_poudriere_web_access: "{{ undef(hint='configure poudriere web access') }}"
+pkg_poudriere_web_access: {}
 # keep-sorted end
