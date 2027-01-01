@@ -5,7 +5,7 @@
 
 ---
 - name: Set sysctl state
-  when: sysctl_state is defined
+  when: sysctl_state | length > 0
   vars:
     _conf_file: /etc/sysctl.conf
   become: true
