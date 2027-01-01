@@ -19,13 +19,13 @@
     - role: lab.jail.jail_service
     - role: lab.jail.jail_template
 
-- name: Create jail SSL
+- name: Create jail CA
   hosts: nuc.lab.net
-  tags: create-jail-ssl
+  tags: create-jail-ca
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.4/24
-    jail_instance_name: ssl
+    jail_instance_name: ca
     # keep-sorted end
   roles:
     - role: lab.jail.jail_instance

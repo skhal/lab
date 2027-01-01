@@ -154,7 +154,7 @@ Many tools will have man(1) pages available in `foo-doc` package, e.g.:
 Copy CA certificate to the jail:
 
 ```console
-# cp /usr/jail/ssl/usr/local/share/certs/ca.crt /usr/jail/alpine/usr/local/share/ca-certificates/
+# cp /usr/jail/ca/usr/local/share/certs/ca.crt /usr/jail/alpine/usr/local/share/ca-certificates/
 # chroot /usr/jail/alpine env PS1='alpine # ' /bin/sh
 alpine # sha256sum /etc/ssl/certs/ca-certificates.crt
 766392c21c0baf5fa722cb309dc576b89d9fb3323dd32aa45a939dd575db6d1c  /etc/ssl/certs/ca-certificates.crt

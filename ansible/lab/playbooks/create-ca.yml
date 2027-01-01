@@ -14,14 +14,14 @@
 #   (CA) and distributes it to all nodes in the cluster.
 ---
 - name: Create Central Authority
-  hosts: ssl.lab.net
+  hosts: ca.lab.net
   tags: create-ca
   roles:
     - role: lab.infra.pki_ca
 
 - name: Distribute CA certificate
   # every node on the cluster except the CA host
-  hosts: all:!ssl.lab.net
+  hosts: all:!ca.lab.net
   tags: ca
   roles:
     - role: lab.infra.pki_trust

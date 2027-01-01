@@ -11,27 +11,27 @@ jails:
   hosts:
     # keep-sorted start
     bsd.lab.net:
+    ca.lab.net:
     dns.lab.net:
     ldap.lab.net:
     pkg.lab.net:
     pkgbuild.lab.net:
-    ssl.lab.net:
     # keep-sorted end
 infra:
   hosts:
     # keep-sorted start
+    ca.lab.net:
     dns.lab.net:
     ldap.lab.net:
     pkg.lab.net:
     pkgbuild.lab.net:
-    ssl.lab.net:
     # keep-sorted end
 dev:
   hosts:
     bsd.lab.net:
 ssl:
   hosts:
-    ssl.lab.net: # CA cert
+    ca.lab.net: # CA cert
     dns.lab.net: # DNS cert
     ldap.lab.net: # OpenLDAP cert
     pkg.lab.net: # PKG server cert

@@ -29,7 +29,8 @@ dns_unbound_stub_zones:
     type: always_transparent
 doas_conf:
   - rule: permit nopass :wheel
-    description: Permit members of the wheel group to perform actions as root without password.
+    description: Permit members of the wheel group to perform actions as root
+      without password.
 pkg_aliases:
   # keep-sorted start
   outdated: "version -vRL="
@@ -42,7 +43,7 @@ pkg_install:
   - neovim
   # keep-sorted end
 pkg_repos_hostname: pkg.lab.net
-pki_ca_host: ssl.lab.net
+pki_ca_host: ca.lab.net
 ssh_allow_users:
   - "{{ ansible_user }}"
 timezone_name: America/Chicago
