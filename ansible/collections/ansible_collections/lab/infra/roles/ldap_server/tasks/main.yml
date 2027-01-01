@@ -126,13 +126,13 @@
 
     - name: Set flags
       become: true
+      vars:
+        _url_list:
+          - "ldapi://%2Fvar%2Frun%2Fopenldap%2Fldapi"
+          - "ldap://{{ ldap_server_addr }}"
       community.general.sysrc:
         name: slapd_flags
-        # noqa jinja[spacing]
-        value: >-
-          -h 'ldapi://%2Fvar%2Frun%2Fopenldap%2Fldapi
-          {%- if ldap_server_addr %} ldap://{{ ldap_server_addr }}{% endif -%}
-          ' -s 256
+        value: "-h '{{ _url_list | join(' ') }}' -s 256"
         path: "{{ _rc_file }}"
 
     - name: Set CN config
