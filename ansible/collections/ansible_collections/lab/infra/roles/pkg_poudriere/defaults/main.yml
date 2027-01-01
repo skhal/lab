@@ -42,8 +42,7 @@ pkg_poudriere_cert_key: "{{ undef(hint='nginx TLS certificate private key') }}"
 
 # pkg_poudriere_conf_allow_make_jobs_packages lists packages that are allowed to
 # run multi-job make inside a poudriere build jail.
-pkg_poudriere_conf_allow_make_jobs_packages: "{{ undef(hint='list of packages with
-  multi-job make') }}"
+pkg_poudriere_conf_allow_make_jobs_packages: []
 
 # pkg_poudriere_conf_package_fetch enables fetch of packages or dependencies
 # when enabled. It has the following structure:

@@ -81,12 +81,14 @@
 
         - name: Allow parallel make
           become: true
-          when: pkg_poudriere_conf_allow_make_jobs_packages is defined
+          when: pkg_poudriere_conf_allow_make_jobs_packages | length > 0
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(ALLOW_MAKE_JOBS_PACKAGES=.*)$"
-            line: "ALLOW_MAKE_JOBS_PACKAGES=\"{{ pkg_poudriere_conf_allow_make_jobs_packages
-              | join(' ') }}\""
+            line: >-
+              ALLOW_MAKE_JOBS_PACKAGES="{{
+                pkg_poudriere_conf_allow_make_jobs_packages | join(' ')
+              }}"
 
         - name: Allow package fetch
           when: pkg_poudriere_conf_package_fetch is defined
