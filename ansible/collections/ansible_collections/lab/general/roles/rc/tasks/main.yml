@@ -12,7 +12,7 @@
     value: "{{ rc_info }}"
 
 - name: "Configure RC debug"
-  when: rc_debug is defined
+  when: rc_debug is not none
   become: true
   community.general.sysrc:
     name: rc_debug
