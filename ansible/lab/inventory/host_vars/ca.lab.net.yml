@@ -6,7 +6,7 @@
 ---
 # keep-sorted start
 ansible_jexec_over_ssh_jail_name: ca
-pki_ca_common_name: ca.ssl.lab.net
+pki_ca_common_name: "lab.net Root CA 1"
 pki_ca_crt_file: /usr/local/share/certs/ca.crt
 pki_ca_key_file: /usr/local/share/certs/private/ca.key
 pki_ca_organization: Lab

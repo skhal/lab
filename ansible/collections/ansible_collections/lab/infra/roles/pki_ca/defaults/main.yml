@@ -5,7 +5,7 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# pki_ca_common_name is the CA identifier, use FQDN.
+# pki_ca_common_name is the CA identifier.
 pki_ca_common_name: ""
 
 # pki_ca_crt_file is the path to the CA certificate.

@@ -52,7 +52,7 @@ Generate a CA certificate:
     -nodes \
     -out /usr/local/share/certs/ca.crt \
     -x509
-... # fqdn: ca.ssl.lab.net
+... # "lab.net Root CA 1"
 
 # certctl rehash
 ```
