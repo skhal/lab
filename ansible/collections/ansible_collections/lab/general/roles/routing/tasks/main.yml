@@ -24,7 +24,7 @@
       notify: "routing_restart_service"
 
 - name: Control gateway
-  when: routing_gateway_enable is defined
+  when: routing_gateway_enable is not none
   become: true
   community.general.sysrc:
     name: gateway_enable
