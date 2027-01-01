@@ -171,7 +171,7 @@
   ansible.builtin.include_tasks: _setup_web_access.yml
 
 - name: Bootstrap repository catalogue
-  when: pkg_poudriere_bootstrap is defined
+  when: pkg_poudriere_bootstrap | length > 0
   become: true
   ansible.builtin.shell:
     cmd: |

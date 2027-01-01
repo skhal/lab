@@ -27,12 +27,12 @@ pkg_poudriere_abi_link: {}
 # pkg_poudriere_basefs is the location of POUDRIERE_DATA
 pkg_poudriere_basefs: /usr/local/poudriere
 
-# pkg_poudriere_bootstrap bootstraps a repository catalog using provided overlay
-# and a package. It has the following structure:
+# pkg_poudriere_bootstrap bootstraps a repository catalog using the provided
+# overlay and a package. It has the following structure:
 #   overlay string  overlay ports tree name (must be available in
 #                   `poudriere-ports -l`)
 #   package string  package to build
-pkg_poudriere_bootstrap: "{{ undef(hint='create packages catalog when set') }}"
+pkg_poudriere_bootstrap: {}
 
 # pkg_poudriere_cert is the path to TLS certificate for Nginx.
 pkg_poudriere_cert: "{{ undef(hint='nginx TLS certificate') }}"
