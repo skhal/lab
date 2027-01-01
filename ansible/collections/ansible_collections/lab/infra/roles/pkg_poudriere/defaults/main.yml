@@ -40,6 +40,10 @@ pkg_poudriere_cert: "{{ undef(hint='nginx TLS certificate') }}"
 # pkg_poudriere_cert_key is the path to TLS certificate private key for Nginx.
 pkg_poudriere_cert_key: "{{ undef(hint='nginx TLS certificate private key') }}"
 
+# pkg_poudriere_conf_allow_make_jobs enables ALLOW_MAKE_JOBS to allow multi-job
+# make inside each build jail.
+pkg_poudriere_conf_allow_make_jobs: false
+
 # pkg_poudriere_conf_allow_make_jobs_packages lists packages that are allowed to
 # run multi-job make inside a poudriere build jail.
 pkg_poudriere_conf_allow_make_jobs_packages: []
