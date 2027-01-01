@@ -50,7 +50,7 @@ pkg_poudriere_conf_package_fetch_url: "{{ none }}"
 
 # pkg_poudriere_conf_parallel_jobs limits the number of parallel poudriere
 # builder jails.
-pkg_poudriere_conf_parallel_jobs: "{{ undef(hint='number of builders') }}"
+pkg_poudriere_conf_parallel_jobs: "{{ none }}"
 
 # pkg_poudriere_conf_zfs_dset configures poudriere with ZFS. It is the name of
 # dataset to store /usr/local/poudriere data in.

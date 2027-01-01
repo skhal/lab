@@ -73,7 +73,7 @@
 
         - name: Limit the number of workers
           become: true
-          when: pkg_poudriere_conf_parallel_jobs is defined
+          when: pkg_poudriere_conf_parallel_jobs is not none
           ansible.builtin.lineinfile:
             path: "{{ _conf_file }}"
             regexp: "^#\\s*(PARALLEL_JOBS=.*)$"
