@@ -5,9 +5,8 @@
 
 ---
 # keep-sorted start newline_separated=true
-# pkg_aliases maps pkg-alias(8) to a pkg(8) command where keys are alias names
-# and values are aliased commands.
-pkg_aliases: "{{ undef(hint='pkg-alias commands') }}"
+# pkg_aliases maps a pkg-alias(8) to a pkg(8) command.
+pkg_aliases: {}
 
 # pkg_install lists packages to install.
 pkg_install: []

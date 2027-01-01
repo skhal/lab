@@ -27,16 +27,13 @@
         mode: u=rw,g=r,o=r
 
 - name: Configure aliases
-  when: pkg_aliases is defined
-  block:
-    - name: Add aliases
-      loop: "{{ pkg_aliases | dict2items }}"
-      become: true
-      ansible.builtin.lineinfile:
-        path: /usr/local/etc/pkg.conf
-        regexp: "^\\s+{{ item.key }} = "
-        insertafter: "^ALIAS {"
-        line: '    {{ item.key }} = "{{ item.value }}";'
+  loop: "{{ pkg_aliases | dict2items }}"
+  become: true
+  ansible.builtin.lineinfile:
+    path: /usr/local/etc/pkg.conf
+    regexp: "^\\s+{{ item.key }} = "
+    insertafter: "^ALIAS {"
+    line: '    {{ item.key }} = "{{ item.value }}";'
 
 - name: "Install packages"
   when: pkg_install | length > 0
