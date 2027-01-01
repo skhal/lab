@@ -183,7 +183,7 @@
   changed_when: pkg_poudriere_bootstrap_repo_catalogue_task is succeeded
 
 - name: Link ABI
-  when: pkg_poudriere_abi_link is defined
+  when: pkg_poudriere_abi_link | length > 0
   become: true
   vars:
     _prefix: "{{ (pkg_poudriere_basefs, 'data', 'packages') | path_join }}"

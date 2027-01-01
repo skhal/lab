@@ -5,7 +5,7 @@
 
 ---
 # keep-sorted start newline_separated=yes
-# pkg_poudriere_abi_link creates a symbol link for ABI under
+# pkg_poudriere_abi_link creates a symbolic link for ABI under
 # /usr/local/poudriere/data/packages/.
 #
 # This is helpful when poudriere jail includes FreeBSD minor OS version in the
@@ -14,15 +14,15 @@
 # The caching pkg server must translate repository ${ABI} into a path. The ABI
 # only includes the major number of the version, e.g. `FreeBSD:15:amd64`.
 #
-# This link resolves the translation ambiguity of ABI `FreeBSD:15:amd64 to
+# This link resolves the translation ambiguity of ABI `FreeBSD:15:amd64` to
 # jail name `151amd64` by creating an explicit link under
 # /usr/local/poudriere/data/packages/:
-#   15amd64 -> 151amd64
+#   15amd64-default -> 151amd64-default
 #
 # The variable has the following structure:
-#   src string  link source basename
-#   dst string  link target basename
-pkg_poudriere_abi_link: "{{ undef(hint='link package APIs') }}"
+#   src string  source folder
+#   dst string  target name
+pkg_poudriere_abi_link: {}
 
 # pkg_poudriere_basefs is the location of POUDRIERE_DATA
 pkg_poudriere_basefs: /usr/local/poudriere
