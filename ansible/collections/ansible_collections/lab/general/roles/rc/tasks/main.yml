@@ -5,7 +5,7 @@
 
 ---
 - name: "Configure RC info"
-  when: rc_info is defined
+  when: rc_info is not none
   become: true
   community.general.sysrc:
     name: rc_info

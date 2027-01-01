@@ -9,5 +9,5 @@
 rc_debug: "{{ none }}"
 
 # rc_info enables info logging in rc-scripts when set to true.
-rc_info: "{{ undef(hint='enables info log in rc-scripts when set to true') }}"
+rc_info: "{{ none }}"
 # keep-sorted end
