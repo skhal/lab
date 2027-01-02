@@ -4,24 +4,25 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-jails • create a jail template and instantiate jails
+#   jail - create and configure jails.
 #
 # SYNOPSIS
-#   ansible-playbook ./playbooks/create-jails.yml
+#   ansible-playbook ./playbooks/jail.yml
 #
 # DESCRIPTION
-#   create-jails creates a jail template and instantiates jails from it.
+#   jail.yml creates a jail template, instantiates jails from it, and configures
+#   basic services in the jails.
 ---
 - name: Create jail template
   hosts: nuc.lab.net
-  tags: create-jail-template
+  tags: jail-create-template
   roles:
     - role: lab.jail.jail_service
     - role: lab.jail.jail_template
 
 - name: Create jail CA
   hosts: nuc.lab.net
-  tags: create-jail-ca
+  tags: jail-create-ca
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.4/24
@@ -32,7 +33,7 @@
 
 - name: Create jail DNS
   hosts: nuc.lab.net
-  tags: create-jail-dns
+  tags: jail-create-dns
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.2/24
@@ -43,7 +44,7 @@
 
 - name: Create jail PKG
   hosts: nuc.lab.net
-  tags: create-jail-pkg
+  tags: jail-create-pkg
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.5/24
@@ -54,7 +55,7 @@
 
 - name: Create jail LDAP
   hosts: nuc.lab.net
-  tags: create-jail-ldap
+  tags: jail-create-ldap
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.3/24
@@ -65,7 +66,7 @@
 
 - name: Create jail PKG builder
   hosts: nuc.lab.net
-  tags: create-jail-pkgbuild
+  tags: jail-create-pkgbuild
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.6/24
@@ -76,7 +77,7 @@
 
 - name: Create jail BSD
   hosts: nuc.lab.net
-  tags: create-jail-bsd
+  tags: jail-create-bsd
   vars:
     # keep-sorted start
     jail_instance_cidr: 10.0.0.101/24
@@ -84,3 +85,38 @@
     # keep-sorted end
   roles:
     - role: lab.jail.jail_instance
+
+- name: Configure sysctl
+  hosts: dev
+  tags: jail-sysctl
+  roles:
+    - role: lab.general.sysctl
+
+- name: Configure services
+  hosts: jails
+  tags: jail-rc
+  roles:
+    # keep-sorted start
+    - role: lab.general.pkg
+    - role: lab.general.syslog
+    - role: lab.general.timezone
+    # keep-sorted end
+
+- name: Bootstrap users
+  hosts: jails
+  tags: jail-user
+  roles:
+    - role: lab.general.user
+
+- name: Set up access profile
+  hosts: jails
+  tags: jail-access
+  roles:
+    - role: lab.general.profile_access
+  post_tasks:
+    - name: Reset SSH connection
+      ansible.builtin.meta: reset_connection
+
+    - name: Verify SSH access and privilege escalation
+      become: true
+      ansible.builtin.ping:

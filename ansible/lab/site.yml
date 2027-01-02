@@ -23,16 +23,9 @@
   tags: nuc
   ansible.builtin.import_playbook: playbooks/nuc.yml
 
-# create-jails creates a jail template and adds bare thick jails with a FreeBSD
-# environment.
-- name: Create jails
-  tags: create-jails
-  ansible.builtin.import_playbook: playbooks/create-jails.yml
-
-# init-jails configures jail basic services such as network, etc.
-- name: Initialize jails
-  tags: init-jails
-  ansible.builtin.import_playbook: playbooks/init-jails.yml
+- name: Create and configure jails
+  tags: jail
+  ansible.builtin.import_playbook: playbooks/jail.yml
 
 # create-ca creates a local Central Authority to sign certificates.
 - name: Create Certificate Authority (CA)
