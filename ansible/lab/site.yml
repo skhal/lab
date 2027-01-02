@@ -31,10 +31,9 @@
   tags: ca
   ansible.builtin.import_playbook: playbooks/ca.yml
 
-# create-dns creates an authoritative and caching servers.
-- name: Create Domain Name System (DNS)
-  tags: create-dns
-  ansible.builtin.import_playbook: playbooks/create-dns.yml
+- name: Configure Domain Name System (DNS)
+  tags: dns
+  ansible.builtin.import_playbook: playbooks/dns.yml
 
 # create-pkg-cache adds a caching PKG server.
 - name: Create PKG cache

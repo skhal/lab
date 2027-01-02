@@ -4,16 +4,15 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-dns • setup authoritative and caching DNS servers
+#   dns - set up authoritative and caching DNS servers
 #
 # SYNOPSIS
-#   ansible-playbook ./playbooks/create-dns.yml
+#   ansible-playbook ./playbooks/dns.yml
 #
 # DESCRIPTION
-#   create-dns sets up an authoritative name server with TLS.
-#
-#   Then, it adds a caching name server on every node in the cluster with
-#   redirects to the authoritative name server for `*.lab.net` zone.
+#   dns.yml sets up an authoritative name server with TLS. It also configures a
+#   caching DNS server on every node of the cluster. The caching server has a
+#   stub zone to send lab.net queries to the authoritative server.
 #
 #   User `bind:bind` owns TLS certificate. The user does not exist until
 #   `dns_bind` role installs the package `bind`. Run it before
@@ -24,14 +23,14 @@
 ---
 - name: Create authoritative name server
   hosts: dns.lab.net
-  tags: create-dns-auth
+  tags: dns-authoritative
   roles:
     - role: lab.infra.dns_bind
     - role: lab.infra.pki_cert
 
 - name: Configure caching name server
   hosts: all
-  tags: create-dns-cache
+  tags: dns-caching
   roles:
     - role: lab.infra.dns_unbound
   post_tasks:

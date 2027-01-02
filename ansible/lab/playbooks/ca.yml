@@ -4,7 +4,7 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   ca - create a Certificate Authority and install the CA certificate on the cluster.
+#   ca - create a CA and install the CA certificate on the cluster.
 #
 # SYNOPSIS
 #   ansible-playbook ./playbooks/ca.yml
