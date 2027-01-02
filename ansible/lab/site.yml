@@ -4,7 +4,7 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   site • master playbook to set up Lab cluster.
+#   site - master playbook to set up Lab cluster.
 #
 # SYNOPSIS
 #   ansible-playbook ./site.yml
@@ -40,10 +40,9 @@
   tags: create-pkg-cache
   ansible.builtin.import_playbook: playbooks/create-pkg-cache.yml
 
-# create-ldap creates an LDAP server.
-- name: Create LDAP
-  tags: create-ldap
-  ansible.builtin.import_playbook: playbooks/create-ldap.yml
+- name: Configure LDAP
+  tags: ldap
+  ansible.builtin.import_playbook: playbooks/ldap.yml
 
 # TODO(https://github.com/skhal/lab/issues/503): re-enable
 # create-pkg-repo creates Lab pkg(8) repository.

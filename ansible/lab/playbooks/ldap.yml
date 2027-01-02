@@ -4,14 +4,14 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-ldap • set up an OpenLDAP server
+#   ldap - set up an OpenLDAP server and clients
 #
 # SYNOPSIS
-#   ansible-playbook ./playbooks/create-ldap.yml
+#   ansible-playbook ./playbooks/ldap.yml
 #
 # DESCRIPTION
-#   create-ldap sets up an OpenLDAP server with TLS and integrates PAM with
-#   LDAP on the cluster.
+#   ldap.yml sets up an OpenLDAP server with TLS and integrates PAM with
+#   LDAP on the non-infra jails.
 #
 #   Run `lab.infra.ldap_server` role to install OpenLDAP and create
 #   `ldap:ldap` user before `lab.infra.pki_cert` role to generate a TLS
@@ -21,20 +21,20 @@
 ---
 - name: Create LDAP server
   hosts: ldap.lab.net
-  tags: create-ldap-server
+  tags: ldap-server
   roles:
     - role: lab.infra.ldap_server
     - role: lab.infra.pki_cert
 
 - name: Add LDAP entries
   hosts: ldap.lab.net
-  tags: create-ldap-db
+  tags: ldap-data
   roles:
     - role: lab.infra.ldap_data
 
-- name: Configure PAM with LDAP
+- name: Configure LDAP clients
   hosts: jails,!infra
-  tags: create-ldap-pam
+  tags: ldap-client
   roles:
     - role: lab.infra.ldap_client
     - role: lab.infra.pam_ldap
@@ -49,7 +49,7 @@
 # Search LDAP on the LDAP server to keep LDAP tools off the jail host.
 - name: Set up LDAP user home folders
   hosts: nuc.lab.net
-  tags: create-ldap-homedir
+  tags: ldap-homedir
   vars:
     # ldap_users maps LDAP user names to their uid, gid, and home folder.
     ldap_users: >-
