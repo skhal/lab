@@ -4,14 +4,14 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   setup-lab • master playbook to setup Lab cluster.
+#   site • master playbook to set up Lab cluster.
 #
 # SYNOPSIS
-#   ansible-playbook -K ./setup-lab.yml
+#   ansible-playbook -K ./site.yml
 #
 # DESCRIPTION
-#   setup-lab configures Lab cluster, starting with the host node (a NUC
-#   machine), and then proceed to virtual machines setup.
+#   site.yml configures Lab cluster, starting with the host node (a NUC
+#   machine), and then proceeds to virtual machine setup.
 #
 #   It lists plays in the expected order of execution, i.e. the N-th play
 #   expects upstream plays, 0 to N-1, to be run before.
