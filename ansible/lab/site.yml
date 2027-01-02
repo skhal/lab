@@ -35,10 +35,9 @@
   tags: dns
   ansible.builtin.import_playbook: playbooks/dns.yml
 
-# create-pkg-cache adds a caching PKG server.
 - name: Create PKG cache
-  tags: create-pkg-cache
-  ansible.builtin.import_playbook: playbooks/create-pkg-cache.yml
+  tags: pkg_cache
+  ansible.builtin.import_playbook: playbooks/pkg_cache.yml
 
 - name: Configure LDAP
   tags: ldap

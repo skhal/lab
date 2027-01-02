@@ -4,31 +4,31 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-pkg-cache • create a caching PKG server
+#   pkg_cache - create a PKG cache
 #
 # SYNOPSIS
-#   ansible-playbook ./playbooks/create-pkg-cache.yml
+#   ansible-playbook ./playbooks/pkg_cache.yml
 #
 # DESCRIPTION
-#   create-pkg-cache creates a caching PKG server for FreeBSD repositories
+#   pkg_cache.yml creates a caching PKG server for FreeBSD repositories
 #   (base, Kernel modules, ports) and configures the cluster to use it instead
-#   of FreeBSD repos.
+#   of canonical FreeBSD repos.
 ---
 - name: Generate certificate
   hosts: pkg.lab.net
-  tags: create-pkg-cache-cert
+  tags: pkg_cache-cert
   roles:
     - role: lab.infra.pki_cert
 
 - name: Create caching PKG server
   hosts: pkg.lab.net
-  tags: create-pkg-cache-server
+  tags: pkg_cache-server
   roles:
     - role: lab.infra.pkg_cache
 
 - name: Configure PKG repos
   hosts: all
-  tags: create-pkg-cache-repos
+  tags: pkg_cache-repos
   vars:
     pkg_repos_spec:
       # keep-sorted start
