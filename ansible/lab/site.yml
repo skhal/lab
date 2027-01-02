@@ -7,7 +7,7 @@
 #   site • master playbook to set up Lab cluster.
 #
 # SYNOPSIS
-#   ansible-playbook -K ./site.yml
+#   ansible-playbook ./site.yml
 #
 # DESCRIPTION
 #   site.yml configures Lab cluster, starting with the host node (a NUC
@@ -18,15 +18,7 @@
 #
 #   Every play has a tag with name matching the imported play name without .yml
 #   suffix.
-#
-#   See playbooks/bootstrap-nuc.yml for reasons to use --ask-become-pass (-K)
-#   Ansible flag.
 ---
-# bootstrap-nuc sets up bare OS for Ansible.
-- name: Bootstrap NUC
-  tags: bootstrap-nuc
-  ansible.builtin.import_playbook: playbooks/bootstrap-nuc.yml
-
 - name: Configure NUC
   tags: nuc
   ansible.builtin.import_playbook: playbooks/nuc.yml

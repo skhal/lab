@@ -8,7 +8,48 @@
 #
 # SYNOPSIS
 #   ansible-playbook ./playbooks/nuc.yml
+#
+# DESCRIPTION
+#   nuc.yml may ask for the root@nuc.lab.net password to bootstrap NUC with
+#   Python and doas(1), which are used to run the playbook.
 ---
+# Ansible uses Python to manage remote hosts. Lab configures Ansible to use
+# doas(1) for privilege escalation.
+#
+# This play ensures that:
+# - Python is available.
+# - doas(1) is installed and `ansible_user` can escalate privileges without a
+#   password.
+#
+# It uses `ansible.builtin.raw` to run the check via shell, bypassing Python.
+#
+# If the check fails, the play asks for the root password to bootstrap NUC
+# with Python and doas(1) using su(1).
+- name: Bootstrap NUC
+  hosts: nuc.lab.net
+  tags: nuc-bootstrap
+  become_method: ansible.builtin.su
+  pre_tasks:
+    - name: Check privilege escalation
+      ansible.builtin.raw: doas -n {{ ansible_python_interpreter }} -V
+      register: nuc_check_privilege_escalation_task
+      failed_when: false
+      changed_when: false
+      check_mode: false
+
+    - name: Get root password
+      when: nuc_check_privilege_escalation_task.rc != 0
+      ansible.builtin.pause:
+        prompt: "Provide root@nuc.lab.net password for su(1)"
+        echo: false
+      no_log: true
+      register: nuc_root_pass_task
+  roles:
+    - role: bootstrap
+      when: nuc_check_privilege_escalation_task.rc != 0
+      vars:
+        ansible_become_password: "{{ nuc_root_pass_task.user_input }}"
+
 - name: Set up system profile
   hosts: nuc.lab.net
   tags: nuc-system
