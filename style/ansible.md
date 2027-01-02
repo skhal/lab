@@ -93,7 +93,7 @@ It reads: `nuc.lab.net` is a PKI CA and has ZFS scrub.
 
 The play lists the roles, without `loop` and `include_role`.
 
-## Playbooks
+## Playbook
 
 The top-level playbook is `site.yml`. It configures the project's hosts by
 importing individual playbooks from the `playbooks/` folder.
@@ -128,7 +128,7 @@ If a playbook has more than one play, tag each play `<playbook>-<play>`:
     - role: lab.infra.pki_cert
 ```
 
-## Variables
+## Variable
 
 Variables belong to roles. Tasks and templates use them.
 
@@ -147,7 +147,7 @@ Use empty collections as default values.
 **Undef**: use `role_var: "{{ undef(hint='...') }}"` to mark required variables,
 such as `resolver_ip` (the `resolver` role must set a nameserver).
 
-## Dependencies
+## Dependency
 
 Use `import_role` tasks instead of `meta/main.yml` dependencies.
 
