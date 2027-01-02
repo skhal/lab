@@ -27,10 +27,9 @@
   tags: bootstrap-nuc
   ansible.builtin.import_playbook: playbooks/bootstrap-nuc.yml
 
-# init-nuc configures NUC basic services such as network, firewall, etc.
-- name: Initialize NUC
-  tags: init-nuc
-  ansible.builtin.import_playbook: playbooks/init-nuc.yml
+- name: Configure NUC
+  tags: nuc
+  ansible.builtin.import_playbook: playbooks/nuc.yml
 
 # create-jails creates a jail template and adds bare thick jails with a FreeBSD
 # environment.

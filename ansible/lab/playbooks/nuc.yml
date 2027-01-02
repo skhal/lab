@@ -4,31 +4,27 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   init-nuc • minimal configuration of fresh OS
+#   nuc - configure basic services on NUC.
 #
 # SYNOPSIS
-#   ansible-playbook ./playbooks/init-nuc.yml
-#
-# DESCRIPTION
-#   init-nuc performs minimal configuration of NUC with a fresh installation
-#   of FreeBSD OS.
+#   ansible-playbook ./playbooks/nuc.yml
 ---
 - name: Set up system profile
   hosts: nuc.lab.net
-  tags: init-nuc-system
+  tags: nuc-system
   roles:
     - role: lab.general.profile_system
     - role: lab.general.powerd
 
 - name: Set up ZFS profile
   hosts: nuc.lab.net
-  tags: init-nuc-zfs
+  tags: nuc-zfs
   roles:
     - role: lab.zfs.profile_zfs
 
 - name: Set up network profile
   hosts: nuc.lab.net
-  tags: init-nuc-network
+  tags: nuc-network
   roles:
     - role: lab.general.profile_network
   post_tasks:
@@ -38,7 +34,7 @@
 
 - name: Set up gateway profile
   hosts: nuc.lab.net
-  tags: init-nuc-gateway
+  tags: nuc-gateway
   roles:
     - role: lab.general.profile_gateway
   post_tasks:
@@ -48,7 +44,7 @@
 
 - name: Set up access profile
   hosts: nuc.lab.net
-  tags: init-nuc-access
+  tags: nuc-access
   roles:
     - role: lab.general.profile_access
   post_tasks:
@@ -61,7 +57,7 @@
 
 - name: Reboot
   hosts: nuc.lab.net
-  tags: init-nuc-reboot
+  tags: nuc-reboot
   tasks:
     - name: Check reboot request
       ansible.builtin.stat:
