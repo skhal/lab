@@ -4,24 +4,23 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   create-ca • creates a Central Authority
+#   ca - create a Certificate Authority and install the CA certificate on the cluster.
 #
 # SYNOPSIS
-#   ansible-playbook ./playbooks/create-ca.yml
+#   ansible-playbook ./playbooks/ca.yml
 #
 # DESCRIPTION
-#   create-ca generates a self-signed certificate for local Central Authority
-#   (CA) and distributes it to all nodes in the cluster.
+#   ca.yml generates a self-signed Certificate Authority (CA) and distributes
+#   the CA certificate to all nodes in the cluster.
 ---
-- name: Create Central Authority
+- name: Create CA
   hosts: ca.lab.net
-  tags: create-ca
+  tags: ca-server
   roles:
     - role: lab.infra.pki_ca
 
 - name: Distribute CA certificate
-  # every node on the cluster except the CA host
   hosts: all:!ca.lab.net
-  tags: ca
+  tags: ca-client
   roles:
     - role: lab.infra.pki_trust

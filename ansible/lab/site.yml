@@ -27,10 +27,9 @@
   tags: jail
   ansible.builtin.import_playbook: playbooks/jail.yml
 
-# create-ca creates a local Central Authority to sign certificates.
 - name: Create Certificate Authority (CA)
-  tags: create-ca
-  ansible.builtin.import_playbook: playbooks/create-ca.yml
+  tags: ca
+  ansible.builtin.import_playbook: playbooks/ca.yml
 
 # create-dns creates an authoritative and caching servers.
 - name: Create Domain Name System (DNS)
