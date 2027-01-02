@@ -4,10 +4,10 @@
 # license that can be found in the LICENSE file.
 
 # NAME
-#   setup-base • master playbook to setup a local cluster on Mac using HVF
+#   site • master playbook to set up a local cluster on Mac using HVF
 #
 # SYNOPSIS
-#   ansible-playbook ./setup-base.yml
+#   ansible-playbook ./site.yml
 ---
 - name: Bootstrap Base
   ansible.builtin.import_playbook: playbooks/bootstrap-base.yml
