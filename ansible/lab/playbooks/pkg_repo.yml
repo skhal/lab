@@ -6,7 +6,7 @@
 ---
 - name: Tune jail params
   hosts: nuc.lab.net
-  tags: create-pkg-repo-jail
+  tags: pkg_repo-jail
   tasks:
     - name: Set jail parameters
       become: true
@@ -26,19 +26,19 @@
 
 - name: Generate certificate
   hosts: pkgbuild.lab.net
-  tags: create-pkg-repo-cert
+  tags: pkg_repo-cert
   roles:
     - role: lab.infra.pki_cert
 
 - name: Create PKG builder
   hosts: pkgbuild.lab.net
-  tags: create-pkg-repo-build
+  tags: pkg_repo-build
   roles:
     - role: lab.infra.pkg_poudriere
 
 - name: Install PKG repository
   hosts: all
-  tags: create-pkg-repo-install
+  tags: pkg_repo-install
   vars:
     pkg_repos_spec:
       lab-ports:

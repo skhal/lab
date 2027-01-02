@@ -44,10 +44,9 @@
   ansible.builtin.import_playbook: playbooks/ldap.yml
 
 # TODO(https://github.com/skhal/lab/issues/503): re-enable
-# create-pkg-repo creates Lab pkg(8) repository.
-# - name: Create PKG repository.
-#   tags: create-pkg-repo
-#   ansible.builtin.import_playbook: playbooks/create-pkg-repo.yml
+# - name: Create PKG repository
+#   tags: pkg_repo
+#   ansible.builtin.import_playbook: playbooks/pkg_repo.yml
 
 # init-dev sets up development environment.
 - name: Configure development environment
