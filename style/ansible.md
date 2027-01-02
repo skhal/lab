@@ -93,6 +93,19 @@ It reads: `nuc.lab.net` is a PKI CA and has ZFS scrub.
 
 The play lists the roles, without `loop` and `include_role`.
 
+## Playbooks
+
+The top-level playbook is `site.yml`. It configures the project's hosts by
+importing individual playbooks from the `playbooks/` folder.
+
+Every playbook describes what the host "is" or "has". Name it with a noun, e.g.
+`playbooks/dns.yml` or `playbooks/pkg_cache.yml`. Use underscores to separate the
+parts of the name.
+
+Ad hoc playbooks are designed to be run manually to complete specific tasks.
+Include the verb in these and keep them in a separate folder:
+`playbooks/x/<verb>_<name>.yml`, e.g. `playbooks/x/upgrade_pkg.yml`.
+
 ## Variables
 
 Variables belong to roles. Tasks and templates use them.
