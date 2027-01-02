@@ -106,6 +106,28 @@ Ad hoc playbooks are designed to be run manually to complete specific tasks.
 Include the verb in these and keep them in a separate folder:
 `playbooks/x/<verb>_<name>.yml`, e.g. `playbooks/x/upgrade_pkg.yml`.
 
+## Tag
+
+Tag imported playbooks with the playbook name:
+
+```yaml
+# file: site.yml
+- name: Configure package caching server
+  tags: pkg_cache
+  ansible.builtin.import_playbook: playbooks/pkg_cache.yml
+```
+
+If a playbook has more than one play, tag each play `<playbook>-<play>`:
+
+```yaml
+# file: playbooks/pkg_cache.yml
+- name: Generate certificate
+  hosts: pkg.lab.net
+  tags: pkg_cache-cert
+  roles:
+    - role: lab.infra.pki_cert
+```
+
 ## Variables
 
 Variables belong to roles. Tasks and templates use them.
