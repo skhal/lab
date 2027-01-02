@@ -15,7 +15,7 @@ license = "BSD-3-Clause"
 authors = [{ name = "Samvel Khalatyan", email = "sn.khalatyan@gmail.com" }]
 
 [dependency-groups]
-dev = ["types-pyyaml (>=6.0.12.20261223,<7.0.0.0)"]
+dev = ["types-pyyaml (>=6.0.12.20261230,<7.0.0.0)"]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]
